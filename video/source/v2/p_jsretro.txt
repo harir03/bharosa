@@ -1,0 +1,36 @@
+// retro build
+const cabs=$('cabs');for(let i=0;i<5;i++){const c=document.createElement('div');c.style.cssText='width:220px;height:540px;background:linear-gradient(90deg,#8d867a,#b5ad9f 50%,#857e72);border:3px solid #3a352c;position:relative;box-shadow:0 20px 40px rgba(0,0,0,.5)';
+ if(i%2===0){for(let r=0;r<2;r++){const reel=document.createElement('div');reel.className='reel';reel.style.cssText=`position:absolute;left:${r?118:12}px;top:40px;width:90px;height:90px;border-radius:50%;background:conic-gradient(#2a261f 0 20deg,#d8d0c0 20deg 100deg,#2a261f 100deg 140deg,#d8d0c0 140deg 220deg,#2a261f 220deg 260deg,#d8d0c0 260deg 340deg,#2a261f 340deg);border:6px solid #3a352c`;c.appendChild(reel)}}
+ const lamps=document.createElement('div');lamps.style.cssText='position:absolute;left:20px;right:20px;top:'+(i%2===0?170:50)+'px;display:grid;grid-template-columns:repeat(6,1fr);gap:10px';for(let k=0;k<36;k++){const l=document.createElement('i');l.className='lamp';l.style.cssText='display:block;width:18px;height:18px;border-radius:50%;background:#5a2b14';lamps.appendChild(l)}c.appendChild(lamps);
+ const slot=document.createElement('div');slot.style.cssText='position:absolute;left:20px;right:20px;bottom:30px;height:120px;background:repeating-linear-gradient(#6e685d 0 6px,#9a9285 6px 14px)';c.appendChild(slot);cabs.appendChild(c)}
+const CRT=["APOLLO GUIDANCE COMPUTER","YEAR ......... 1969","WORKING MEMORY  4 KB",""];
+function retroFx(v){
+  const r=$('retro');const ro=v<5.6?1:0;r.style.display=ro?'block':'none';if(!ro)return;
+  const rn=rng(Math.floor(v*24)*131+7);
+  // film weave + flicker on the old frame
+  const old=v<4.0;$('rframe').style.display=old?'block':'none';
+  $('rframe').style.transform=`translate(${(rn()-.5)*6}px,${(rn()-.5)*8}px)`;
+  $('rframe').style.filter=`sepia(.85) contrast(1.15) brightness(${0.88+rn()*0.14}) saturate(.8)`;
+  if(v>=2.6&&v<4.0) $('rframe').style.filter=`contrast(1.1) brightness(${0.9+rn()*0.12})`;
+  $('r_lead').style.display=v<1.0?'block':'none';
+  $('r_main').style.display=(v>=1.0&&v<2.6)?'block':'none';
+  $('r_crt').style.display=(v>=2.6&&v<4.0)?'block':'none';
+  // leader sweep
+  const f=(v%0.5)/0.5;$('r_sweep').style.background=`conic-gradient(rgba(0,0,0,.45) 0 ${f*360}deg, rgba(200,190,170,.25) ${f*360}deg 360deg)`;$('r_num').textContent=v<0.5?'3':'2';
+  // reels + lamps
+  document.querySelectorAll('.reel').forEach((e,i)=>e.style.transform=`rotate(${v*(i%2?-260:300)}deg)`);
+  const lr=rng(Math.floor(v*8)*97+3);document.querySelectorAll('.lamp').forEach(l=>{l.style.background=lr()>.55?'#FFB347':'#5a2b14';l.style.boxShadow=l.style.background==='rgb(255, 179, 71)'?'0 0 10px #ffb347':'none'});
+  const ms=1+0.05*seg(v,1.0,2.6);$('cabs').style.transform=`scale(${ms})`;$('cabs').style.transformOrigin='50% 50%';
+  // crt type
+  const all=CRT.join('\n');const n=Math.floor(all.length*seg(v,2.7,3.7));$('crttxt').textContent=all.slice(0,n)+((Math.floor(v*4)%2)?'█':' ');
+  // scratches and dust
+  let h='';for(let i=0;i<3;i++){if(rn()>.4){h+=`<div style="position:absolute;left:${rn()*1440}px;top:0;width:${1+rn()*2}px;height:1080px;background:rgba(255,250,235,${.15+rn()*.25})"></div>`}}
+  for(let i=0;i<7;i++){const sz=2+rn()*7;h+=`<div style="position:absolute;left:${rn()*1440}px;top:${rn()*1080}px;width:${sz}px;height:${sz*(.5+rn())}px;border-radius:50%;background:rgba(${rn()>.5?'0,0,0':'255,250,235'},.6)"></div>`}
+  $('r_scr').innerHTML=old&&v>=1.0?h:(v<1.0?h:'');
+  // modern
+  const now=$('r_now');now.style.display=v>=4.0?'block':'none';
+  const fl=1-seg(v,4.0,4.25);now.style.filter=`brightness(${1+fl*2})`;
+  const p=eo(seg(v,4.0,4.6));$('r_ph').style.transform=`scale(${0.85+0.15*p}) translateY(${(1-p)*30}px)`;
+  [['r_n1',4.15],['r_n2',4.35],['r_n3',4.75]].forEach(([id,a])=>{const o=ez(seg(v,a,a+0.35));$(id).style.opacity=o;$(id).style.transform=`translateY(${(1-o)*20}px)`});
+}
+

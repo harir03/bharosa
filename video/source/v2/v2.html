@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#070B14}
+body{font-family:'Inter','Noto Sans','Noto Sans Telugu','Noto Sans Devanagari',sans-serif;color:#EEF2F8;-webkit-font-smoothing:antialiased}
+.te{font-family:'Noto Sans Telugu','Inter',sans-serif}
+.mono{font-family:'DejaVu Sans Mono',monospace}
+#stage{position:absolute;inset:0;overflow:hidden}
+.abs{position:absolute}
+.layer{position:absolute;inset:0}
+#bg{background:
+  radial-gradient(1100px 700px at 15% 20%, rgba(245,165,36,.16), transparent 60%),
+  radial-gradient(900px 700px at 90% 85%, rgba(45,212,191,.13), transparent 60%),
+  linear-gradient(160deg,#0A1020 0%,#0B1324 50%,#070B14 100%)}
+#grid{background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:60px 60px}
+/* brand */
+#brand{left:64px;top:44px;display:flex;align-items:center;gap:14px;font-weight:700;font-size:28px;letter-spacing:.2px}
+.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#FFC24B,#F08A24);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 24px rgba(245,165,36,.35)}
+#pill{right:64px;top:48px;padding:10px 20px;border-radius:999px;border:1.5px solid rgba(255,194,75,.6);color:#FFD27A;font-size:18px;font-weight:600;letter-spacing:2px;background:rgba(255,194,75,.08)}
+/* title */
+.center{left:0;right:0;text-align:center}
+.h-xl{font-family:'Inter Display','Inter',sans-serif;font-weight:800;letter-spacing:-2px}
+.kick{font-size:22px;font-weight:700;letter-spacing:4px;color:#FFC24B;text-transform:uppercase}
+.h1{font-family:'Inter Display','Inter',sans-serif;font-size:66px;line-height:1.08;font-weight:800;letter-spacing:-1.5px}
+.body{font-size:31px;line-height:1.45;color:#C3CDDE}
+.chip{display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);font-size:24px;font-weight:600;color:#E6ECF5;margin:0 12px 12px 0}
+.dot{width:10px;height:10px;border-radius:50%;background:#2DD4BF}
+/* problem */
+.prob{display:flex;gap:28px;justify-content:center}
+.pcard{width:470px;padding:34px 34px;border-radius:28px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);text-align:left}
+.pcard .n{font-size:20px;font-weight:700;color:#FFC24B;letter-spacing:3px}
+.pcard .t{font-size:32px;font-weight:700;margin-top:14px;line-height:1.2}
+.pcard .d{font-size:23px;color:#AEB9CC;margin-top:12px;line-height:1.4}
+/* phone */
+#phone{transform-origin:50% 35%;left:250px;top:92px;width:440px;height:900px;border-radius:64px;background:linear-gradient(145deg,#2A3345,#121826);padding:14px;box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 2px rgba(255,255,255,.08) inset}
+#screen{position:relative;width:412px;height:872px;border-radius:52px;overflow:hidden;background:#0E1526}
+#notch{position:absolute;left:50%;top:12px;width:110px;height:30px;margin-left:-55px;border-radius:20px;background:#05070C;z-index:50}
+.scr{position:absolute;inset:0;overflow:hidden}
+.sb{position:absolute;left:0;right:0;top:0;height:54px;display:flex;justify-content:space-between;align-items:center;padding:14px 32px 0;font-size:17px;font-weight:600;z-index:40}
+.dark{background:linear-gradient(180deg,#121B30,#0B1222);color:#EEF2F8}
+.light{background:#F4F6FA;color:#111827}
+.apphd{position:absolute;top:66px;left:24px;right:24px;display:flex;justify-content:space-between;align-items:center}
+.apphd .nm{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:700}
+.apphd .lg{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#FFC24B,#F08A24)}
+.off{font-size:14px;font-weight:700;padding:6px 12px;border-radius:999px;background:rgba(45,212,191,.15);color:#5EEAD4;letter-spacing:.5px}
+.mic{position:absolute;left:50%;width:190px;height:190px;margin-left:-95px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFD27A,#F08A24);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 18px rgba(245,165,36,.12),0 0 0 40px rgba(245,165,36,.06)}
+.lang{display:flex;gap:10px;justify-content:center}
+.lang span{padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.08);font-size:17px;font-weight:600}
+.bigq{font-size:36px;line-height:1.3;font-weight:700}
+.wave{display:flex;gap:7px;align-items:center;justify-content:center;height:90px}
+.wave i{display:block;width:9px;border-radius:5px;background:#FFC24B}
+.bub{border-radius:24px;padding:18px 22px;font-size:22px;line-height:1.38}
+.bub.b{background:rgba(255,194,75,.12);border:1px solid rgba(255,194,75,.3)}
+.bub.u{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+.row{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-radius:18px;background:rgba(255,255,255,.05);margin-bottom:12px;font-size:21px;font-weight:600}
+.st{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800}
+.spin{border:3px solid rgba(255,255,255,.15);border-top-color:#FFC24B}
+.ok{background:rgba(34,197,94,.18);color:#4ADE80}
+.bad{background:rgba(239,68,68,.2);color:#F87171;width:auto;padding:0 12px;border-radius:999px;font-size:15px;letter-spacing:.5px}
+/* settings light */
+.lhd{position:absolute;top:70px;left:26px;right:26px;font-size:34px;font-weight:700;color:#0F172A;display:flex;align-items:center;gap:14px}
+.lhd .bk{font-size:28px;color:#475569}
+.lrow{display:flex;align-items:center;gap:16px;padding:0 26px;height:76px;font-size:21px;color:#0F172A;border-bottom:1px solid #E5E9F0;background:#fff}
+.lic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#fff}
+.lrow small{display:block;font-size:15px;color:#64748B;margin-top:2px}
+.tog{width:58px;height:34px;border-radius:999px;background:#CBD5E1;position:relative;margin-left:auto;flex:none}
+.tog b{position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.work{position:absolute;left:16px;right:16px;bottom:26px;border-radius:24px;background:rgba(11,18,34,.94);padding:18px 22px;color:#fff;z-index:30;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.work .w1{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;color:#FFC24B;letter-spacing:1px}
+.work .w2{font-size:25px;font-weight:700;margin-top:8px;line-height:1.3}
+.work .w3{font-size:18px;color:#AEB9CC;margin-top:4px}
+#tap{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:4px solid #FFC24B;z-index:45;pointer-events:none}
+.check{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#6EE7A0,#16A34A);display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 0 0 16px rgba(34,197,94,.12)}
+.card{border-radius:22px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);padding:18px 20px;margin-bottom:14px}
+.card .c1{font-size:15px;font-weight:700;letter-spacing:1.5px;color:#FFC24B}
+.card .c2{font-size:24px;font-weight:700;margin-top:6px}
+.card .c3{font-size:19px;color:#B6C2D6;margin-top:4px}
+.btn{display:flex;align-items:center;justify-content:center;height:70px;border-radius:20px;font-size:26px;font-weight:800}
+/* panel */
+#panel{left:820px;top:150px;width:1000px;height:520px}
+.pb{position:absolute;left:0;top:0;width:1000px}
+#log{left:820px;top:660px;width:960px;height:330px;border-radius:26px;background:rgba(5,9,18,.7);border:1px solid rgba(255,255,255,.1);padding:24px 30px;overflow:hidden}
+#log .lt{font-size:16px;font-weight:700;letter-spacing:3px;color:#7DD3C8;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+#lines div{font-size:19px;line-height:1.6;color:#C9D4E5;white-space:pre}
+#lines .k{color:#FFC24B}
+#lines .g{color:#4ADE80}
+#lines .r{color:#F87171}
+/* arch */
+.arow{display:flex;gap:0;justify-content:center;align-items:stretch}
+.abox{width:300px;padding:28px 24px;border-radius:26px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);text-align:left}
+.abox .a1{font-size:18px;font-weight:700;letter-spacing:3px;color:#FFC24B}
+.abox .a2{font-size:30px;font-weight:800;margin-top:10px}
+.abox .a3{font-size:20px;line-height:1.4;color:#AEB9CC;margin-top:10px}
+.arr{width:56px;display:flex;align-items:center;justify-content:center;font-size:34px;color:#5EEAD4}
+</style><style>
+html,body{background:#0A0908}
+#stage{background:#0A0908}
+.ser{font-family:'Noto Serif Display','Noto Serif',serif;font-style:italic;font-weight:400;letter-spacing:-1px}
+.kin{font-family:'Inter Display','Inter',sans-serif;font-weight:700;letter-spacing:-0.045em;line-height:1.0;color:#F4EFE8}
+.kin .w{display:inline-block;white-space:pre;will-change:transform,opacity,filter}
+.cap{font-family:'Inter',sans-serif;font-weight:500;font-size:30px;line-height:1.4;color:#A8A29A;letter-spacing:-.2px}
+.kick2{font-family:'Inter',sans-serif;font-weight:600;font-size:20px;letter-spacing:5px;color:#FF9F1C;text-transform:uppercase}
+.acc{color:#FF9F1C}
+.shot{position:absolute;inset:0;display:none}
+#rig{position:absolute;inset:0;perspective:2600px;perspective-origin:50% 45%}
+#ph{position:absolute;left:740px;top:90px;width:440px;height:900px;border-radius:66px;transform-style:preserve-3d;
+  background:linear-gradient(150deg,#3a3836,#141312 40%,#232120);padding:13px;
+  box-shadow:0 60px 140px rgba(0,0,0,.75),0 0 0 1.5px rgba(255,255,255,.10) inset,0 0 0 3px #090807}
+#ph .key{position:absolute;right:-7px;top:250px;width:7px;height:110px;border-radius:0 6px 6px 0;background:linear-gradient(90deg,#2a2826,#4a4744)}
+#ph .key2{position:absolute;right:-7px;top:120px;width:7px;height:80px;border-radius:0 6px 6px 0;background:linear-gradient(90deg,#2a2826,#4a4744)}
+#keyglow{position:absolute;right:-40px;top:230px;width:70px;height:150px;border-radius:40px;background:radial-gradient(closest-side,rgba(255,159,28,.85),rgba(255,159,28,0));opacity:0}
+#scr2{position:relative;width:414px;height:874px;border-radius:54px;overflow:hidden;background:#000}
+#sheen{position:absolute;inset:0;border-radius:54px;pointer-events:none;z-index:60;mix-blend-mode:screen}
+#floor{position:absolute;left:560px;top:930px;width:800px;height:120px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,159,28,.10),transparent);filter:blur(10px)}
+#dof{position:absolute;inset:0;pointer-events:none;backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px)}
+.dark{background:linear-gradient(180deg,#171513,#0E0D0C)}
+.lgx{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#FFB547,#F07B12)}
+.apphd .lg{background:linear-gradient(135deg,#FFB547,#F07B12)}
+.wave i{background:#FF9F1C}
+.bigcard{position:absolute;width:560px;padding:40px 46px;border-radius:40px;background:#F6F2EC;color:#16130F;box-shadow:0 50px 120px rgba(0,0,0,.6)}
+.bigcard .k{font:600 20px Inter;letter-spacing:4px;color:#B8640A;text-transform:uppercase}
+.bigcard .t{font:700 110px 'Inter Display';letter-spacing:-5px;line-height:1;margin-top:18px}
+.bigcard .s{font:500 30px Inter;color:#4B4640;margin-top:16px}
+#cam{position:absolute;inset:0;transform-origin:50% 50%}
+#lock{background:radial-gradient(800px 700px at 50% 20%,#3b2a1a,#0d0b09 70%)}
+.ybtn{display:flex;align-items:center;justify-content:center;height:150px;border-radius:44px;font:800 56px 'Inter Display';}
+#pill{right:56px;top:44px;padding:9px 18px;border-color:rgba(255,255,255,.28);color:rgba(244,239,232,.78);background:rgba(10,9,8,.35);font-size:16px;letter-spacing:3px;z-index:90}
+</style></head>
+<body><div id="stage">
+<div id="retro" class="layer" style="background:#000">
+  <div id="rframe" class="abs" style="left:240px;top:0;width:1440px;height:1080px;overflow:hidden;background:#1a1712">
+    <!-- leader -->
+    <div id="r_lead" class="layer" style="background:#2b2720">
+      <div class="abs" style="left:720px;top:0;width:2px;height:1080px;background:rgba(0,0,0,.6)"></div>
+      <div class="abs" style="left:0;top:540px;width:1440px;height:2px;background:rgba(0,0,0,.6)"></div>
+      <div id="r_sweep" class="abs" style="left:320px;top:140px;width:800px;height:800px;border-radius:50%"></div>
+      <div class="abs" style="left:395px;top:215px;width:650px;height:650px;border-radius:50%;border:6px solid rgba(240,230,210,.8)"></div>
+      <div class="abs" style="left:445px;top:265px;width:550px;height:550px;border-radius:50%;border:4px solid rgba(240,230,210,.6)"></div>
+      <div id="r_num" class="abs center" style="top:300px;font-family:'DejaVu Serif',serif;font-size:420px;font-weight:700;color:#F3EAD6;line-height:1">3</div>
+    </div>
+    <!-- mainframe -->
+    <div id="r_main" class="layer" style="background:linear-gradient(#4a443a,#2e2a23 70%,#24211c)">
+      <div class="abs" style="left:0;right:0;top:760px;height:320px;background:linear-gradient(#3a352c,#1f1c17)"></div>
+      <div id="cabs" class="abs" style="left:90px;top:200px;display:flex;gap:26px"></div>
+      <div class="abs" id="r_cap1" style="left:0;right:0;bottom:90px;text-align:center;font-family:'Courier 10 Pitch','FreeMono',monospace;font-size:60px;color:#F3EAD6;text-shadow:0 2px 0 #000">1969 · A computer filled a room.</div>
+    </div>
+    <!-- crt -->
+    <div id="r_crt" class="layer" style="background:#0b0d0a">
+      <div class="abs" style="left:170px;top:110px;width:1100px;height:820px;border-radius:60px;background:radial-gradient(ellipse at center,#0d1f12 0%,#06100a 80%);box-shadow:inset 0 0 120px rgba(0,0,0,.9),0 0 0 30px #2a2822,0 0 0 34px #111">
+        <div id="crttxt" class="abs" style="left:90px;top:120px;right:80px;font-family:'DejaVu Sans Mono',monospace;font-size:50px;line-height:1.55;color:#7CFF9E;text-shadow:0 0 12px rgba(80,255,140,.75),0 0 30px rgba(80,255,140,.35);white-space:pre"></div>
+        <div class="layer" style="border-radius:60px;background:repeating-linear-gradient(rgba(0,0,0,.28) 0 2px,transparent 2px 5px)"></div>
+      </div>
+    </div>
+    <div id="r_scr" class="layer" style="pointer-events:none"></div>
+    <div class="layer" style="background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75) 100%)"></div>
+  </div>
+  <!-- modern -->
+  <div id="r_now" class="layer" style="background:radial-gradient(900px 600px at 50% 55%,rgba(255,170,60,.22),transparent 65%),#06080F">
+    <div id="r_ph" class="abs" style="left:880px;top:250px;width:160px;height:330px;border-radius:28px;background:linear-gradient(150deg,#2A3345,#0E1526);box-shadow:0 0 0 2px rgba(255,255,255,.12) inset,0 0 80px rgba(255,180,80,.45)">
+      <div class="abs" style="left:10px;top:10px;right:10px;bottom:10px;border-radius:20px;background:radial-gradient(circle at 50% 40%,#FFC24B,#F08A24 40%,#1a1426 75%)"></div>
+    </div>
+    <div class="abs center kick" id="r_n1" style="top:640px;font-size:26px">2026 · The phone in your pocket</div>
+    <div class="abs center h1" id="r_n2" style="top:690px;font-size:70px">Over a million times that memory.</div>
+    <div class="abs center body" id="r_n3" style="top:800px">And an AI that runs on it, even with no internet.</div>
+  </div>
+</div>
+
+
+<div id="cam">
+<!-- H1 her phone went quiet -->
+<div class="shot" id="h1">
+  <div class="abs kick2" id="h1k" style="left:180px;top:330px">Hyderabad · 7:40 PM</div>
+  <div class="abs kin" id="h1t" style="left:170px;top:390px;font-size:230px"></div>
+</div>
+<!-- H3 she'll wait -->
+<div class="shot" id="h3">
+  <div class="abs kin" id="h3t" style="left:170px;top:300px;width:1600px;font-size:150px;line-height:1.08"></div>
+  <div class="abs cap" id="h3c" style="left:176px;top:770px">Lakshmi garu, 67. The fix is five screens deep, in English.</div>
+</div>
+<!-- R1 reveal -->
+<div class="shot" id="r1">
+  <div class="abs kin" id="r1t" style="left:160px;top:390px;font-size:140px;width:700px;line-height:1.05"></div>
+  <div class="abs cap" id="r1c" style="left:166px;top:735px;width:560px"></div>
+</div>
+<!-- right-side quote for demo shots -->
+<div class="shot" id="q1">
+  <div class="abs kick2" id="q1k" style="left:1060px;top:300px"></div>
+  <div class="abs kin" id="q1t" style="left:1050px;top:350px;width:780px;font-size:96px;line-height:1.15"></div>
+  <div class="abs cap" id="q1c" style="left:1056px;top:640px;width:740px;font-size:34px"></div>
+</div>
+<!-- big type card -->
+<div class="shot" id="bt">
+  <div class="abs kick2" id="btk" style="left:180px;top:300px"></div>
+  <div class="abs kin" id="btt" style="left:170px;top:350px;width:1650px;font-size:170px;line-height:1.04"></div>
+  <div class="abs cap" id="btc" style="left:178px;top:780px;width:1400px;font-size:36px"></div>
+</div>
+<!-- telugu sentence -->
+<div class="shot" id="te">
+  <div class="abs kick2" style="left:180px;top:250px">She says, in Telugu</div>
+  <div class="abs kin te" id="tet" style="left:170px;top:310px;width:1600px;font-family:'Noto Sans Telugu';font-weight:700;font-size:88px;line-height:1.5;letter-spacing:0"></div>
+  <div class="abs cap" id="tec" style="left:178px;top:760px;width:1500px;font-size:34px"></div>
+</div>
+<!-- phone rig -->
+<div class="shot" id="rigshot"><div id="floor"></div><div id="rig"><div id="ph"><div class="key2"></div><div class="key"></div><div id="keyglow"></div><div id="scr2"><div id="notch"></div>
+  <div class="scr" id="lock">
+    <div class="sb"><span></span><span>84%</span></div>
+    <div class="abs center" style="top:120px;font:600 26px Inter;color:#d9cfc2">Tuesday, 15 December</div>
+    <div class="abs center" style="top:150px;font:300 150px 'Inter Display';letter-spacing:-6px;color:#f4ede4">7:40</div>
+    <div class="abs" style="top:420px;left:30px;right:30px;border-radius:28px;background:rgba(255,255,255,.08);padding:22px 24px;color:#cfc6ba;font:500 22px Inter;display:flex;gap:16px;align-items:center">
+      <svg width="34" height="34" viewBox="0 0 24 24"><path d="M12 3a6 6 0 00-6 6v4l-2 3h16l-2-3V9a6 6 0 00-6-6z" fill="none" stroke="#cfc6ba" stroke-width="1.8"/><path d="M3 3l18 18" stroke="#FF9F1C" stroke-width="2"/></svg>
+      <div>No new messages<div style="font-size:17px;color:#8f877c;margin-top:4px">Last one 2 days ago</div></div></div>
+  </div>
+  <div class="scr dark" id="sys">
+    <div class="sb"><span>7:41</span><span>84%</span></div>
+    <div class="abs" style="left:0;right:0;bottom:0;height:520px;background:linear-gradient(transparent,rgba(255,140,20,.28))"></div>
+    <div class="abs center" style="top:300px"><div style="width:150px;height:150px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFC46B,#F07B12);box-shadow:0 0 0 22px rgba(255,159,28,.13),0 0 0 48px rgba(255,159,28,.06)" id="orb"></div></div>
+    <div class="abs center" style="top:540px;font:700 34px 'Inter Display';color:#fff">Listening</div>
+    <div class="abs center te" style="top:590px;font:500 22px 'Noto Sans Telugu';color:#cbbfae">వింటున్నాను · <span style="font-family:'Noto Sans Devanagari'">सुन रहा हूँ</span></div>
+  </div>
+  <!-- home -->
+  <div class="scr dark" id="s_home">
+    <div class="sb"><span>7:42</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off">● OFFLINE READY</div></div>
+    <div class="abs te" style="top:150px;left:30px;right:30px;font-size:34px;font-weight:700">నమస్కారం,<br>లక్ష్మి గారు</div>
+    <div class="abs" style="top:258px;left:30px;font-size:19px;color:#9FB0C8">Good evening, Lakshmi garu</div>
+    <div class="mic" id="homemic" style="top:380px"><svg width="70" height="90" viewBox="0 0 70 90"><rect x="20" y="4" width="30" height="52" rx="15" fill="#fff"/><path d="M8 40c0 15 12 27 27 27s27-12 27-27" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M35 67v16" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg></div>
+    <div class="abs center" style="top:640px;font-size:28px;font-weight:700">Tap and speak</div>
+    <div class="abs center te" style="top:680px;font-size:22px;color:#9FB0C8">మాట్లాడండి · बोलिए</div>
+    <div class="abs lang te" style="top:760px;left:0;right:0"><span>తెలుగు</span><span style="font-family:'Noto Sans Devanagari'">हिन्दी</span><span>English</span></div>
+  </div>
+
+  <!-- listen 1 -->
+  <div class="scr dark" id="s_l1">
+    <div class="sb"><span>7:42</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off">ENGLISH</div></div>
+    <div class="abs" style="top:170px;left:32px;font-size:18px;font-weight:700;letter-spacing:2px;color:#FFC24B">LISTENING…</div>
+    <div class="abs wave" id="wave1" style="top:220px;left:0;right:0"></div>
+    <div class="abs bigq" id="l1txt" style="top:360px;left:32px;right:32px;font-size:44px"></div>
+    <div class="abs" id="l1sub" style="top:560px;left:32px;right:32px;font-size:20px;color:#9FB0C8">Speech recognised on the phone. Nothing is uploaded.</div>
+  </div>
+
+  <!-- check -->
+  <div class="scr dark" id="s_chk">
+    <div class="sb"><span>7:42</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off">CHECKING</div></div>
+    <div class="abs bub b" style="top:130px;left:24px;right:24px;font-size:24px">Let me find out why your messages aren't coming.</div>
+    <div class="abs" style="top:270px;left:24px;right:24px" id="chkrows"></div>
+  </div>
+
+  <!-- settings a -->
+  <div class="scr light" id="s_sa">
+    <div class="sb" style="color:#111"><span>7:43</span><span>✈ &nbsp;84%</span></div>
+    <div class="lhd">Settings</div>
+    <div class="abs" style="top:140px;left:0;right:0">
+      <div class="lrow"><div class="lic" style="background:#3B82F6">N</div><div>Network &amp; internet<small>Airplane mode on</small></div></div>
+      <div class="lrow"><div class="lic" style="background:#8B5CF6">C</div><div>Connected devices<small>Bluetooth</small></div></div>
+      <div class="lrow" id="t_apps"><div class="lic" style="background:#10B981">A</div><div>Apps<small>Recent apps, default apps</small></div></div>
+      <div class="lrow"><div class="lic" style="background:#F59E0B">!</div><div>Notifications<small>History, conversations</small></div></div>
+      <div class="lrow"><div class="lic" style="background:#EF4444">B</div><div>Battery<small>84%</small></div></div>
+      <div class="lrow"><div class="lic" style="background:#64748B">S</div><div>Storage<small>58% used</small></div></div>
+    </div>
+  </div>
+  <!-- settings b -->
+  <div class="scr light" id="s_sb">
+    <div class="sb" style="color:#111"><span>7:43</span><span>✈ &nbsp;84%</span></div>
+    <div class="lhd"><span class="bk">←</span>Apps</div>
+    <div class="abs" style="top:140px;left:0;right:0">
+      <div class="lrow"><div class="lic" style="background:#2563EB">31</div><div>Calendar</div></div>
+      <div class="lrow"><div class="lic" style="background:#334155">◷</div><div>Clock</div></div>
+      <div class="lrow"><div class="lic" style="background:#0EA5E9">M</div><div>Maps</div></div>
+      <div class="lrow" id="t_wa"><div class="lic" style="background:#22C55E">W</div><div>WhatsApp<small>Notifications off</small></div></div>
+      <div class="lrow"><div class="lic" style="background:#E11D48">P</div><div>Photos</div></div>
+      <div class="lrow"><div class="lic" style="background:#7C3AED">Ph</div><div>Phone</div></div>
+    </div>
+  </div>
+  <!-- settings c -->
+  <div class="scr light" id="s_sc">
+    <div class="sb" style="color:#111"><span>7:43</span><span>✈ &nbsp;84%</span></div>
+    <div class="lhd"><span class="bk">←</span>WhatsApp</div>
+    <div class="abs" style="top:132px;left:26px;font-size:17px;color:#64748B;font-weight:600">App info › Notifications</div>
+    <div class="abs" style="top:176px;left:0;right:0">
+      <div class="lrow" id="t_tog" style="height:96px"><div><b style="font-weight:700">All WhatsApp notifications</b><small id="togsub">Off</small></div><div class="tog" id="tog"><b id="togk"></b></div></div>
+      <div class="lrow"><div>Messages<small>Sound, pop on screen</small></div></div>
+      <div class="lrow"><div>Groups<small>Sound, pop on screen</small></div></div>
+      <div class="lrow"><div>Calls<small>Ringtone</small></div></div>
+    </div>
+  </div>
+
+  <!-- done 1 -->
+  <div class="scr dark" id="s_d1">
+    <div class="sb"><span>7:43</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off">● OFFLINE</div></div>
+    <div class="abs" style="top:170px;left:0;right:0"><div class="check" id="ck1"><svg width="80" height="80" viewBox="0 0 80 80"><path d="M18 42l14 14 30-32" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+    <div class="abs center" style="top:370px;font-size:46px;font-weight:800">Fixed</div>
+    <div class="abs" style="top:446px;left:32px;right:32px;font-size:24px;line-height:1.45;color:#D3DBE8;text-align:center">WhatsApp notifications were turned off. I turned them back on. Your messages will come again.</div>
+    <div class="abs" style="top:640px;left:32px;right:32px"><div class="btn" style="border:2px solid rgba(255,255,255,.3);color:#fff">↶ &nbsp;Undo</div></div>
+    <div class="abs center" style="top:740px;font-size:18px;color:#8FA2BF">Done offline · every change can be undone</div>
+  </div>
+
+  <!-- listen 2 (Telugu) -->
+  <div class="scr dark" id="s_l2">
+    <div class="sb"><span>7:45</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off te">తెలుగు</div></div>
+    <div class="abs" style="top:150px;left:32px;font-size:18px;font-weight:700;letter-spacing:2px;color:#FFC24B">LISTENING…</div>
+    <div class="abs wave" id="wave2" style="top:190px;left:0;right:0"></div>
+    <div class="abs te" id="l2txt" style="top:310px;left:30px;right:30px;font-size:31px;line-height:1.55;font-weight:700"></div>
+    <div class="abs" id="l2en" style="top:600px;left:30px;right:30px;font-size:21px;line-height:1.45;color:#9FB0C8">“Remind me to take my BP tablet at 8 every night. Also add my eye doctor appointment on Friday.”</div>
+  </div>
+
+  <!-- plan -->
+  <div class="scr dark" id="s_pl">
+    <div class="sb"><span>7:45</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off">PLAN</div></div>
+    <div class="abs" style="top:124px;left:24px;right:24px">
+      <div class="card" id="pc_a"><div class="c1">1 · ALARM</div><div class="c2">BP tablet, 8:00 PM</div><div class="c3">Every day</div></div>
+      <div class="card" id="pc_b"><div class="c1">2 · CALENDAR</div><div class="c2">Eye doctor, Friday</div><div class="c3" id="pc_bt">Time: not said</div></div>
+      <div class="bub b te" id="pq" style="margin-top:8px">శుక్రవారం ఎన్ని గంటలకు?<div style="font-family:Inter;font-size:17px;color:#C9B98F;margin-top:4px">What time on Friday?</div></div>
+      <div class="bub u te" id="pa" style="margin-top:12px;margin-left:80px">ఉదయం 11 గంటలకు<div style="font-family:Inter;font-size:17px;color:#9FB0C8;margin-top:4px">At 11 in the morning</div></div>
+    </div>
+  </div>
+
+  <!-- alarm -->
+  <div class="scr light" id="s_al">
+    <div class="sb" style="color:#111"><span>7:45</span><span>✈ &nbsp;84%</span></div>
+    <div class="lhd">Clock · New alarm</div>
+    <div class="abs center" id="al_time" style="top:170px;font-size:96px;font-weight:300;color:#0F172A;letter-spacing:-2px">8:00 <span style="font-size:40px;font-weight:600">PM</span></div>
+    <div class="abs" style="top:320px;left:26px;right:26px;display:flex;justify-content:space-between" id="days"></div>
+    <div class="abs" style="top:410px;left:0;right:0">
+      <div class="lrow"><div>Label<small id="al_lab" style="font-size:20px;color:#0F172A;font-weight:600"></small></div></div>
+      <div class="lrow"><div>Repeat<small>Every day</small></div></div>
+      <div class="lrow"><div>Alarm on</div><div class="tog" id="altog"><b id="altogk"></b></div></div>
+    </div>
+  </div>
+
+  <!-- calendar -->
+  <div class="scr light" id="s_ca">
+    <div class="sb" style="color:#111"><span>7:46</span><span>✈ &nbsp;84%</span></div>
+    <div class="lhd">Calendar · New event</div>
+    <div class="abs" style="top:150px;left:0;right:0">
+      <div class="lrow" style="height:90px"><div>Title<small id="ca_title" style="font-size:24px;color:#0F172A;font-weight:700"></small></div></div>
+      <div class="lrow"><div>Date<small id="ca_date" style="font-size:20px;color:#0F172A;font-weight:600"></small></div></div>
+      <div class="lrow"><div>Time<small id="ca_time" style="font-size:20px;color:#0F172A;font-weight:600"></small></div></div>
+    </div>
+    <div class="abs" style="top:470px;left:26px;right:26px"><div class="btn" id="ca_save" style="background:#2563EB;color:#fff">Save</div></div>
+  </div>
+
+  <!-- done 2 -->
+  <div class="scr dark" id="s_d2">
+    <div class="sb"><span>7:46</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off">● SPEAKING</div></div>
+    <div class="abs" style="top:140px;left:0;right:0"><div class="check" style="width:110px;height:110px" id="ck2"><svg width="60" height="60" viewBox="0 0 80 80"><path d="M18 42l14 14 30-32" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+    <div class="abs te" id="d2te" style="top:280px;left:24px;right:24px;font-size:24px;line-height:1.55;font-weight:700;text-align:center"></div>
+    <div class="abs" id="d2en" style="top:520px;left:28px;right:28px;font-size:19px;line-height:1.45;color:#9FB0C8;text-align:center">“Done. Your alarm is set for 8 every night, and your eye doctor is on Friday at 11.”</div>
+    <div class="abs" style="top:640px;left:24px;right:24px">
+      <div class="card" style="padding:14px 18px"><div class="c2" style="font-size:20px;margin:0">⏰ &nbsp;8:00 PM daily · BP tablet</div></div>
+      <div class="card" style="padding:14px 18px"><div class="c2" style="font-size:20px;margin:0">📅 &nbsp;Fri 18 Dec, 11 AM · Eye doctor</div></div>
+    </div>
+  </div>
+
+  <!-- confirm -->
+  <div class="scr dark" id="s_cf">
+    <div class="sb"><span>7:48</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off" style="background:rgba(245,165,36,.18);color:#FFC24B">NEEDS YOUR YES</div></div>
+    <div class="abs" id="cfbox" style="top:150px;left:22px;right:22px;border-radius:30px;background:#18223A;border:1px solid rgba(255,255,255,.14);padding:28px 24px">
+      <div style="font-size:46px">🗑️</div>
+      <div style="font-size:27px;font-weight:800;margin-top:10px;line-height:1.3">Delete 240 old videos to free 3.2 GB?</div>
+      <div style="font-size:19px;color:#AEB9CC;margin-top:10px">This can't be undone, so I'll wait for you.</div>
+      <div class="te" style="font-size:22px;color:#FFC24B;margin-top:14px;font-weight:700">“అవును” అంటేనే చేస్తాను</div>
+      <div style="font-size:16px;color:#C9B98F">I'll only do it if you say “yes”.</div>
+      <div style="display:flex;gap:12px;margin-top:22px"><div class="btn" style="flex:1;background:#F08A24;color:#fff">Yes</div><div class="btn" id="cfno" style="flex:1;border:2px solid rgba(255,255,255,.3)">No</div></div>
+    </div>
+    <div class="abs bub u" id="cfsay" style="top:610px;left:90px;right:24px;font-size:24px">“No, not now.”</div>
+    <div class="abs bub b" id="cfok" style="top:700px;left:24px;right:90px;font-size:22px">Okay. Nothing was deleted.</div>
+  </div>
+
+
+  <div id="tap"></div><div id="sheen"></div>
+</div></div></div></div>
+<!-- object cards -->
+<div class="shot" id="cards">
+  <div class="bigcard" id="cA"><div class="k">Alarm · every day</div><div class="t">8:00 <span style="font-size:52px;letter-spacing:-1px">PM</span></div><div class="s">BP tablet</div></div>
+  <div class="bigcard" id="cB"><div class="k">Calendar · Fri 18 Dec</div><div class="t">11:00 <span style="font-size:52px;letter-spacing:-1px">AM</span></div><div class="s">Eye doctor</div></div>
+  <div class="abs cap" id="cardc" style="left:0;right:0;text-align:center;top:930px;font-size:32px">Clock and Calendar, set by the phone itself. Then it tells her, in Telugu.</div>
+</div>
+<!-- close -->
+<div class="shot" id="cl">
+  <div class="abs center" id="clogo" style="top:300px"><div style="display:inline-flex;align-items:center;gap:34px"><div style="width:130px;height:130px;border-radius:38px;background:linear-gradient(135deg,#FFB547,#F07B12);display:flex;align-items:center;justify-content:center"><svg width="74" height="74" viewBox="0 0 26 26"><path d="M5 13c0-4.4 3.6-8 8-8s8 3.6 8 8-3.6 8-8 8c-1.4 0-2.7-.3-3.8-1L5 21l1-4.1C5.4 15.7 5 14.4 5 13z" fill="#fff"/><path d="M10 13.5l2.2 2.2 4.3-4.6" stroke="#F07B12" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="kin" style="font-size:190px">Bharosa</div></div></div>
+  <div class="abs center te" id="cl2" style="top:540px;font:700 54px 'Noto Sans Telugu';color:#FF9F1C">భరోసా · <span style="font-family:'Noto Sans Devanagari'">भरोसा</span></div>
+  <div class="abs center ser" id="cl3" style="top:640px;font-size:64px;color:#F4EFE8"></div>
+  <div class="abs center cap" id="cl4" style="top:870px;font-size:22px;color:#7d766d;letter-spacing:.5px">Smart Living · iQOO Builders Cup – India Edition 2026<br>Concept demo with mock screens. Working prototype in progress.</div>
+</div>
+</div>
+<div id="dof"></div>
+
+<div id="pill" class="abs">CONCEPT DEMO · PROTOTYPE PREVIEW</div>
+<div id="vig" class="layer" style="pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.55) 100%);z-index:80"></div>
+<canvas id="grain" width="640" height="360" class="layer" style="width:1920px;height:1080px;opacity:.09;mix-blend-mode:overlay;pointer-events:none;image-rendering:pixelated;z-index:85"></canvas>
+</div>
+<script>
+// ===== copy that can change late (integration framing) =====
+const COPY={
+  reveal:['She','~asks','\n','the phone.'],
+  revealCap:'She holds the side key and speaks, in her own words.',
+  integ:['Built into','\n','~OriginOS.','\n','^No app to find.'],
+  integCap2:'Works with no internet. Her screens and messages stay on the phone.',
+  integCap:'Each fix is an Android AppFunction, so the iQOO phone’s own agent can call it. A small model, Qwen3 1.7B, picks the fix on the phone’s NPU.',
+  tagline:'Help that lives inside the phone.'
+};
+const cl=x=>Math.max(0,Math.min(1,x));
+const seg=(t,a,b)=>cl((t-a)/(b-a));
+const ez=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const eo=x=>1-Math.pow(1-x,3);
+const eo5=x=>1-Math.pow(1-x,5);
+const spr=x=>x<=0?0:1-Math.exp(-6.5*x)*Math.cos(8.5*x);
+const lerp=(a,b,p)=>a+(b-a)*p;
+const $=id=>document.getElementById(id);
+const seg8=new Intl.Segmenter('te',{granularity:'grapheme'});
+const gr=s=>[...seg8.segment(s)].map(x=>x.segment);
+const typed=(s,t,a,b)=>{const g=gr(s);const n=Math.round(g.length*cl((t-a)/(b-a)));return g.slice(0,n).join('')};
+function rng(seed){let x=seed|0||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296}}
+
+// kinetic type: words array, '~' serif italic, '^' saffron, '\n' break
+const KC=new Map();
+function kin(el,words,t,start,stg=0.12,dur=0.55){
+  const key=words.join('|');
+  if(el._k!==key){el._k=key;let h='';words.forEach((w,i)=>{if(w==='\n'){h+='<br>';return}if(i>0&&words[i-1]!=='\n')h+='<span class="w"> </span>';h+=`<span class="w${w[0]==='~'?' ser acc':w[0]==='^'?' acc':''}">${(w[0]==='~'||w[0]==='^')?w.slice(1):w}</span>`});el.innerHTML=h;}
+  let i=0;
+  for(const s of el.querySelectorAll('.w')){
+    if(s.textContent===' '){s.style.opacity=1;continue}
+    const p=cl((t-start-i*stg)/dur); const e=eo5(p);
+    s.style.opacity=cl(p*1.8); s.style.transform=`translateY(${(1-e)*0.42}em)`; s.style.filter=`blur(${(1-e)*16}px)`; i++;
+  }
+}
+function fadeIn(el,t,a,d=0.5,dy=18){const p=eo(seg(t,a,a+d));el.style.opacity=p;el.style.transform=`translateY(${(1-p)*dy}px)`;el.style.filter=`blur(${(1-p)*8}px)`}
+
+// phone setup
+for(const id of ['wave1','wave2']){const w=$(id);if(w&&!w.children.length)for(let i=0;i<24;i++){w.appendChild(document.createElement('i'))}}
+function wave(id,t,amp){const bs=$(id).children;for(let i=0;i<bs.length;i++){const h=10+amp*(0.5+0.5*Math.sin(t*9+i*0.9))*(0.4+0.6*Math.abs(Math.sin(t*3.3+i*1.7)))*70;bs[i].style.height=h+'px'}}
+const CHK=['Data saver','Battery saver','Storage space','Do not disturb','WhatsApp notifications'];
+const cr=$('chkrows');cr.innerHTML='';CHK.forEach((c,i)=>{const r=document.createElement('div');r.className='row';r.innerHTML=`<span>${c}</span><span class="st spin" id="cs${i}"></span>`;cr.appendChild(r)});
+$('l1txt').style.fontFamily="'Noto Sans Devanagari','Inter'";
+$('l1sub').textContent='Understood on the phone. Nothing is uploaded.';
+document.querySelector('#s_l1 .off').textContent='हिन्दी';
+document.querySelector('#s_chk .bub').textContent="Let me check why messages aren't coming.";
+['cfsay','cfok'].forEach(i=>$(i).style.display='none');
+const SCR=[...document.querySelectorAll('#scr2 .scr')];
+function screen(id){for(const s of SCR)s.style.display=s.id===id?'block':'none'}
+function pose(x,y,z,rx,ry,rz,s=1){$('ph').style.transform=`translate3d(${x}px,${y}px,${z}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${s})`;
+  $('sheen').style.background=`linear-gradient(${110+ry*2}deg,transparent ${30+ry}%,rgba(255,255,255,.09) ${45+ry}%,transparent ${60+ry}%)`;
+  $('floor').style.transform=`translateX(${x}px) scaleX(${s})`;}
+function camZoom(fx,fy,S,k){$('cam').style.transformOrigin=`${fx}px ${fy}px`;$('cam').style.transform=`translate(${(960-fx)*k}px,${(540-fy)*k}px) scale(${S})`}
+function camPush(S){$('cam').style.transformOrigin='50% 50%';$('cam').style.transform=`scale(${S})`}
+function dof(on,fx,fy,r=260,b=14){const d=$('dof');if(!on){d.style.backdropFilter='none';d.style.webkitMaskImage='none';return}
+  d.style.backdropFilter=`blur(${b}px)`;d.style.webkitMaskImage=`radial-gradient(ellipse ${r*1.7}px ${r}px at ${fx}px ${fy}px,transparent 60%,black 100%)`}
+function rectOf(el){camPush(1);const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}
+
+// ===== shots =====
+const SHOTS=[
+ [0,4.0,'retro'],[4.0,5.6,'now'],[5.6,7.4,'h1'],[7.4,9.2,'lockS'],[9.2,10.8,'h3'],[10.8,13.2,'reveal'],[13.2,16.2,'ask1'],[16.2,19.2,'check'],
+ [19.2,21.6,'toggle'],[21.6,24.6,'fixed'],[24.6,28.2,'tel'],[28.2,30.6,'plan'],[30.6,34.2,'cards'],[34.2,36.6,'one'],
+ [36.6,39.0,'conf'],[39.0,41.4,'yes'],[41.4,44.4,'nothing'],[44.4,47.1,'integ'],[47.1,49.8,'langs'],[49.8,54.6,'close']];
+const LAY=['h1','h3','r1','q1','bt','te','rigshot','cards','cl'];
+function only(...ids){for(const l of LAY)$(l).style.display=ids.includes(l)?'block':'none'}
+function q(kick,words,cap,t,left=1060,top=350,fs=96){const qk=$('q1k'),qt=$('q1t'),qc=$('q1c');qk.style.left=left+10+'px';qt.style.left=left+'px';qc.style.left=left+6+'px';qt.style.top=top+'px';qt.style.fontSize=fs+'px';qk.style.top=(top-50)+'px';
+ qk.textContent=kick;fadeIn(qk,t,0.1,0.4,10);kin(qt,words,t,0.25,0.12);qc.textContent=cap;fadeIn(qc,t,0.9,0.5);qc.style.top=(top+qt.offsetHeight+40)+'px'}
+function bt(kick,words,cap,t,fs=170,capAt=1.0,stg=0.14,ff='',lh=''){dof(false);$('btt').style.fontFamily=ff;$('btt').style.lineHeight=lh;$('btk').textContent=kick;fadeIn($('btk'),t,0.05,0.4,10);const b=$('btt');b.style.fontSize=fs+'px';kin(b,words,t,0.12,stg);$('btc').textContent=cap;fadeIn($('btc'),t,capAt,0.5);$('btc').style.top=(350+b.offsetHeight+50)+'px';camPush(1+0.025*t)}
+
+const S={
+ now(t){only('q1','rigshot');screen('lock');const nt=document.querySelector('#lock .abs:last-child');nt.style.opacity=0;$('keyglow').style.opacity=0;$('ph').style.opacity=1;
+   const fl=1-seg(t,0,0.3);$('cam').style.filter=`brightness(${1+fl*1.5})`;const p=spr(seg(t,0,1.2)*1.3);pose(lerp(420,400,p),lerp(500,20,p),0,lerp(30,6,p),lerp(-40,-16,p),lerp(10,0,p),0.95);
+   q('2026',['Now it fits','\n','in her','~hand.'],'A million times that memory. And an AI that can run on it, even offline.',t,170,360,130);$('q1t').style.fontFamily='';$('q1t').style.lineHeight='';camPush(1+0.02*t);dof(false)},
+ h1(t){$('cam').style.filter='none';document.querySelector('#lock .abs:last-child').style.opacity=1;only('h1');fadeIn($('h1k'),t,0.0,0.4,8);kin($('h1t'),['Her','phone','\n','went','~quiet.'],t,0.1,0.22,0.6);camPush(1+0.02*t)},
+ lockS(t){only('rigshot');screen('lock');const p=ez(seg(t,0,1.8));pose(0,lerp(80,40,p),0,lerp(14,8,p),lerp(-20,-12,p),lerp(-3,-1,p),0.9);
+   camPush(1+0.10*p);dof(true,960,600,360,5*p)},
+ h3(t){only('h3');kin($('h3t'),["She'll",'wait','~two days','\n','for her son','to fix it.'],t,0.05,0.12,0.5);fadeIn($('h3c'),t,0.85,0.4);camPush(1+0.02*t)},
+ reveal(t){only('r1','rigshot');screen('sys');kin($('r1t'),COPY.reveal,t,0.1,0.14);$('r1c').textContent=COPY.revealCap;fadeIn($('r1c'),t,0.9,0.5);
+   const p=spr(seg(t,0.05,1.3)*1.3);pose(lerp(700,330,p),lerp(60,20,p),0,lerp(10,4,p),lerp(-40,-10,p)+Math.sin(t)*1.5,0,0.98);
+   const g=seg(t,0.7,0.9)*(1-seg(t,1.9,2.3));$('keyglow').style.opacity=g*0.55*(0.7+0.3*Math.sin(t*10));
+   const o=1+0.08*Math.sin(t*6)*seg(t,1.0,1.3);$('orb').style.transform=`scale(${o})`;$('orb').parentElement.style.opacity=seg(t,0.95,1.2);camPush(1);dof(false)},
+ ask1(t){only('q1','rigshot');screen('s_l1');$('keyglow').style.opacity=0;const p=ez(seg(t,0,3));pose(lerp(-420,-440,p),20,0,6,lerp(22,16,p),0,1);
+   wave('wave1',t,seg(t,0.2,0.5)*(1-seg(t,2.3,2.6)));$('l1txt').textContent=typed('“मेरे मैसेज नहीं आ रहे।”',t,0.4,2.2);
+   q('She says, in Hindi',['मेरे','मैसेज','\n','^नहीं','^आ','^रहे।'],"“My messages aren't coming.”",t,1010,330,110);$('q1t').style.fontFamily="'Noto Sans Devanagari'";$('q1t').style.lineHeight='1.35';camPush(1);dof(false)},
+ check(t){only('q1','rigshot');screen('s_chk');const p=ez(seg(t,0,2.8));pose(lerp(-360,-470,p),20,0,6,lerp(10,20,p),0,1);
+   for(let i=0;i<5;i++){const e=$('cs'+i);const at=0.4+i*0.42;if(t<at){e.className='st spin';e.textContent='';e.style.transform=`rotate(${t*400}deg)`}else{e.style.transform='none';if(i<4){e.className='st ok';e.textContent='✓'}else{e.className='st bad';e.textContent='OFF'}}}
+   $('q1t').style.fontFamily='';$('q1t').style.lineHeight='';q('On the phone, offline',['It checks','\n','the usual','~causes.'],'',t,1010,330,104);const R=[['heard','messages are not arriving'],['checked','data saver, battery, storage, DND'],['found','WhatsApp notifications are off'],['next','turn them on, and keep an undo']];$('q1c').innerHTML=R.map((r,i)=>`<div style="font:500 24px 'DejaVu Sans Mono';white-space:nowrap;color:${i==2?'#FF9F1C':'#A8A29A'};opacity:${cl((t-0.7-i*0.45)/0.3)};margin-bottom:10px">${r[0].padEnd(8,' ').replace(/ /g,'&nbsp;')}${r[1]}</div>`).join('');$('q1c').style.opacity=1;$('q1c').style.transform='none';$('q1c').style.filter='none';camPush(1);dof(false)},
+ toggle(t){only('rigshot');screen('s_sc');pose(0,0,0,0,0,0,1);const [fx,fy]=rectOf($('tog'));const z=ez(seg(t,0,1.1));camZoom(fx-90,fy,1+1.6*z,z);
+   const on=spr(seg(t,1.25,1.65)*1.6);$('togk').style.left=(3+24*on)+'px';$('tog').style.background=on>.5?'#22C55E':'#CBD5E1';$('togsub').textContent=on>.5?'On':'Off';
+   const tp=$('tap');const ta=seg(t,1.05,1.5);const r=$('tog').getBoundingClientRect(), sr=$('scr2').getBoundingClientRect();
+   tp.style.left=(358)+'px';tp.style.top=($('t_tog').offsetTop+176+48)+'px';tp.style.opacity=ta>0&&ta<1?1-ta:0;tp.style.transform=`scale(${0.6+ta})`;
+   dof(true,960,540,420,7*z)},
+ fixed(t){only('bt');dof(false);bt('WhatsApp notifications back on',['^✓','~Fixed.'],'Done without internet, in seconds. If she says “undo”, the switch goes back.',t,260,0.7)},
+ tel(t){only('te');dof(false);kin($('tet'),'ప్రతి రాత్రి 8 గంటలకు BP మాత్ర గుర్తు చేయి. శుక్రవారం కంటి డాక్టర్ అపాయింట్‌మెంట్ కూడా పెట్టు.'.split(' '),t,0.15,0.17,0.5);
+   $('tec').textContent='“Remind me of my BP tablet at 8 every night. And put in my eye doctor appointment on Friday.”';fadeIn($('tec'),t,1.6,0.5);$('tec').style.top=(310+$('tet').offsetHeight+40)+'px';camPush(1+0.02*t)},
+ plan(t){only('q1','rigshot');screen('s_pl');const p=ez(seg(t,0,2.4));pose(lerp(420,440,p),20,0,6,lerp(-22,-16,p),0,1);
+   [['pc_a',0.1],['pc_b',0.35],['pq',0.75],['pa',1.4]].forEach(([id,a])=>fadeIn($(id),t,a,0.35,14));$('pc_bt').textContent=t>1.7?'11:00 AM':'Time: not said';
+   q('It asks only what is missing',['~What time','\n','on Friday?'],'“ఉదయం 11 గంటలకు.” At 11 in the morning.',t,170,360,120);camPush(1);dof(false)},
+ cards(t){only('cards','rigshot');screen('s_d2');const pb=ez(seg(t,0,1.2));pose(0,lerp(20,60,pb),lerp(0,-500,pb),8,0,0,1);$('ph').style.opacity=1-0.6*pb;
+   const pA=spr(seg(t,0.15,1.15)*1.25),pB=spr(seg(t,0.4,1.4)*1.25);const A=$('cA'),B=$('cB');
+   A.style.left=lerp(680,180,pA)+'px';A.style.top=lerp(340,250,pA)+'px';A.style.transform=`perspective(2000px) rotateY(${lerp(30,8,pA)+Math.sin(t*.8)*2}deg) scale(${lerp(.4,1,pA)})`;A.style.opacity=cl(pA*3);
+   B.style.left=lerp(680,1180,pB)+'px';B.style.top=lerp(340,380,pB)+'px';B.style.transform=`perspective(2000px) rotateY(${lerp(-30,-8,pB)-Math.sin(t*.8)*2}deg) scale(${lerp(.4,1,pB)})`;B.style.opacity=cl(pB*3);
+   fadeIn($('cardc'),t,1.6,0.5);camPush(1+0.02*t);dof(false)},
+ one(t){only('bt');$('ph').style.opacity=1;bt('',['Two apps,','\n','from one sentence','\n','in','~Telugu.'],'',t,150,9,0.2)},
+ conf(t){only('q1','rigshot');screen('s_cf');const p=ez(seg(t,0,2.2));pose(lerp(420,440,p),20,0,5,lerp(-18,-12,p),0,1);
+   q("Some things can't be undone",['Delete 240','\n','~old videos?'],'It stops and waits for her.',t,170,360,120);camPush(1);dof(false)},
+ yes(t){only('rigshot');screen('s_cf');pose(0,0,0,0,0,0,1);const tgt=document.querySelector('#cfbox .te');const [fx,fy]=rectOf(tgt);const z=ez(seg(t,0,1.0));camZoom(fx,fy+40,1+1.35*z,z);dof(true,960,560,320,12*z)},
+ nothing(t){only('bt');dof(false);bt('',['Nothing risky','\n','happens without','\n','her','~yes.'],'Sending, paying or deleting waits for a spoken “అవును” or “yes”. If she says no, it stops.',t,150,1.3,0.16)},
+ integ(t){only('bt');bt('Planned architecture',COPY.integ,COPY.integCap,t,145,1.3,0.18)},
+ langs(t){only('bt');bt('It listens and speaks in',['తెలుగు','\n','^हिन्दी','\n','English'],COPY.integCap2,t,140,1.2,0.22,"'Inter Display','Noto Sans Telugu','Noto Sans Devanagari'",'1.2')},
+ close(t){only('cl');dof(false);const p=eo5(seg(t,0.1,1.0));$('clogo').style.opacity=cl(p*1.5);$('clogo').style.transform=`scale(${lerp(.92,1,p)})`;$('clogo').style.filter=`blur(${(1-p)*20}px)`;
+   fadeIn($('cl2'),t,0.6,0.5);kin($('cl3'),COPY.tagline.split(' '),t,1.1,0.1);fadeIn($('cl4'),t,1.8,0.6,6);camPush(1+0.012*t)}
+};
+function render(v){
+  if(v<4.0){retroFx(v);$('cam').style.display='none';grain(v);return}
+  $('retro').style.display='none';
+  $('cam').style.display='block';
+  for(const [a,b,fn] of SHOTS){if(v>=a&&v<b){S[fn](v-a);break}}
+  grain(v);
+}
+const gctx=$('grain').getContext('2d');const gimg=gctx.createImageData(640,360);
+function grain(v){const r=rng(Math.floor(v*30)*7919+13);const a=gimg.data;for(let i=0;i<a.length;i+=4){const x=r()*255;a[i]=a[i+1]=a[i+2]=x;a[i+3]=255}gctx.putImageData(gimg,0,0)}
+window.render=render;
+
+// retro build
+const cabs=$('cabs');for(let i=0;i<5;i++){const c=document.createElement('div');c.style.cssText='width:220px;height:540px;background:linear-gradient(90deg,#8d867a,#b5ad9f 50%,#857e72);border:3px solid #3a352c;position:relative;box-shadow:0 20px 40px rgba(0,0,0,.5)';
+ if(i%2===0){for(let r=0;r<2;r++){const reel=document.createElement('div');reel.className='reel';reel.style.cssText=`position:absolute;left:${r?118:12}px;top:40px;width:90px;height:90px;border-radius:50%;background:conic-gradient(#2a261f 0 20deg,#d8d0c0 20deg 100deg,#2a261f 100deg 140deg,#d8d0c0 140deg 220deg,#2a261f 220deg 260deg,#d8d0c0 260deg 340deg,#2a261f 340deg);border:6px solid #3a352c`;c.appendChild(reel)}}
+ const lamps=document.createElement('div');lamps.style.cssText='position:absolute;left:20px;right:20px;top:'+(i%2===0?170:50)+'px;display:grid;grid-template-columns:repeat(6,1fr);gap:10px';for(let k=0;k<36;k++){const l=document.createElement('i');l.className='lamp';l.style.cssText='display:block;width:18px;height:18px;border-radius:50%;background:#5a2b14';lamps.appendChild(l)}c.appendChild(lamps);
+ const slot=document.createElement('div');slot.style.cssText='position:absolute;left:20px;right:20px;bottom:30px;height:120px;background:repeating-linear-gradient(#6e685d 0 6px,#9a9285 6px 14px)';c.appendChild(slot);cabs.appendChild(c)}
+const CRT=["APOLLO GUIDANCE COMPUTER","YEAR ......... 1969","WORKING MEMORY  4 KB",""];
+function retroFx(v){
+  const r=$('retro');const ro=v<5.6?1:0;r.style.display=ro?'block':'none';if(!ro)return;
+  const rn=rng(Math.floor(v*24)*131+7);
+  // film weave + flicker on the old frame
+  const old=v<4.0;$('rframe').style.display=old?'block':'none';
+  $('rframe').style.transform=`translate(${(rn()-.5)*6}px,${(rn()-.5)*8}px)`;
+  $('rframe').style.filter=`sepia(.85) contrast(1.15) brightness(${0.88+rn()*0.14}) saturate(.8)`;
+  if(v>=2.6&&v<4.0) $('rframe').style.filter=`contrast(1.1) brightness(${0.9+rn()*0.12})`;
+  $('r_lead').style.display=v<1.0?'block':'none';
+  $('r_main').style.display=(v>=1.0&&v<2.6)?'block':'none';
+  $('r_crt').style.display=(v>=2.6&&v<4.0)?'block':'none';
+  // leader sweep
+  const f=(v%0.5)/0.5;$('r_sweep').style.background=`conic-gradient(rgba(0,0,0,.45) 0 ${f*360}deg, rgba(200,190,170,.25) ${f*360}deg 360deg)`;$('r_num').textContent=v<0.5?'3':'2';
+  // reels + lamps
+  document.querySelectorAll('.reel').forEach((e,i)=>e.style.transform=`rotate(${v*(i%2?-260:300)}deg)`);
+  const lr=rng(Math.floor(v*8)*97+3);document.querySelectorAll('.lamp').forEach(l=>{l.style.background=lr()>.55?'#FFB347':'#5a2b14';l.style.boxShadow=l.style.background==='rgb(255, 179, 71)'?'0 0 10px #ffb347':'none'});
+  const ms=1+0.05*seg(v,1.0,2.6);$('cabs').style.transform=`scale(${ms})`;$('cabs').style.transformOrigin='50% 50%';
+  // crt type
+  const all=CRT.join('\n');const n=Math.floor(all.length*seg(v,2.7,3.7));$('crttxt').textContent=all.slice(0,n)+((Math.floor(v*4)%2)?'█':' ');
+  // scratches and dust
+  let h='';for(let i=0;i<3;i++){if(rn()>.4){h+=`<div style="position:absolute;left:${rn()*1440}px;top:0;width:${1+rn()*2}px;height:1080px;background:rgba(255,250,235,${.15+rn()*.25})"></div>`}}
+  for(let i=0;i<7;i++){const sz=2+rn()*7;h+=`<div style="position:absolute;left:${rn()*1440}px;top:${rn()*1080}px;width:${sz}px;height:${sz*(.5+rn())}px;border-radius:50%;background:rgba(${rn()>.5?'0,0,0':'255,250,235'},.6)"></div>`}
+  $('r_scr').innerHTML=old&&v>=1.0?h:(v<1.0?h:'');
+  // modern
+  const now=$('r_now');now.style.display=v>=4.0?'block':'none';
+  const fl=1-seg(v,4.0,4.25);now.style.filter=`brightness(${1+fl*2})`;
+  const p=eo(seg(v,4.0,4.6));$('r_ph').style.transform=`scale(${0.85+0.15*p}) translateY(${(1-p)*30}px)`;
+  [['r_n1',4.15],['r_n2',4.35],['r_n3',4.75]].forEach(([id,a])=>{const o=ez(seg(v,a,a+0.35));$(id).style.opacity=o;$(id).style.transform=`translateY(${(1-o)*20}px)`});
+}
+
+
+render(0);
+</script></body></html>

@@ -1,0 +1,102 @@
+<style>
+html,body{background:#0A0908}
+#stage{background:#0A0908}
+.ser{font-family:'Noto Serif Display','Noto Serif',serif;font-style:italic;font-weight:400;letter-spacing:-1px}
+.kin{font-family:'Inter Display','Inter',sans-serif;font-weight:700;letter-spacing:-0.045em;line-height:1.0;color:#F4EFE8}
+.kin .w{display:inline-block;white-space:pre;will-change:transform,opacity,filter}
+.cap{font-family:'Inter',sans-serif;font-weight:500;font-size:30px;line-height:1.4;color:#A8A29A;letter-spacing:-.2px}
+.kick2{font-family:'Inter',sans-serif;font-weight:600;font-size:20px;letter-spacing:5px;color:#FF9F1C;text-transform:uppercase}
+.acc{color:#FF9F1C}
+.shot{position:absolute;inset:0;display:none}
+#rig{position:absolute;inset:0;perspective:2600px;perspective-origin:50% 45%}
+#ph{position:absolute;left:740px;top:90px;width:440px;height:900px;border-radius:66px;transform-style:preserve-3d;
+  background:linear-gradient(150deg,#3a3836,#141312 40%,#232120);padding:13px;
+  box-shadow:0 60px 140px rgba(0,0,0,.75),0 0 0 1.5px rgba(255,255,255,.10) inset,0 0 0 3px #090807}
+#ph .key{position:absolute;right:-7px;top:250px;width:7px;height:110px;border-radius:0 6px 6px 0;background:linear-gradient(90deg,#2a2826,#4a4744)}
+#ph .key2{position:absolute;right:-7px;top:120px;width:7px;height:80px;border-radius:0 6px 6px 0;background:linear-gradient(90deg,#2a2826,#4a4744)}
+#keyglow{position:absolute;right:-40px;top:230px;width:70px;height:150px;border-radius:40px;background:radial-gradient(closest-side,rgba(255,159,28,.85),rgba(255,159,28,0));opacity:0}
+#scr2{position:relative;width:414px;height:874px;border-radius:54px;overflow:hidden;background:#000}
+#sheen{position:absolute;inset:0;border-radius:54px;pointer-events:none;z-index:60;mix-blend-mode:screen}
+#floor{position:absolute;left:560px;top:930px;width:800px;height:120px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,159,28,.10),transparent);filter:blur(10px)}
+#dof{position:absolute;inset:0;pointer-events:none;backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px)}
+.dark{background:linear-gradient(180deg,#171513,#0E0D0C)}
+.lgx{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#FFB547,#F07B12)}
+.apphd .lg{background:linear-gradient(135deg,#FFB547,#F07B12)}
+.wave i{background:#FF9F1C}
+.bigcard{position:absolute;width:560px;padding:40px 46px;border-radius:40px;background:#F6F2EC;color:#16130F;box-shadow:0 50px 120px rgba(0,0,0,.6)}
+.bigcard .k{font:600 20px Inter;letter-spacing:4px;color:#B8640A;text-transform:uppercase}
+.bigcard .t{font:700 110px 'Inter Display';letter-spacing:-5px;line-height:1;margin-top:18px}
+.bigcard .s{font:500 30px Inter;color:#4B4640;margin-top:16px}
+#cam{position:absolute;inset:0;transform-origin:50% 50%}
+#lock{background:radial-gradient(800px 700px at 50% 20%,#3b2a1a,#0d0b09 70%)}
+.ybtn{display:flex;align-items:center;justify-content:center;height:150px;border-radius:44px;font:800 56px 'Inter Display';}
+</style>
+<div id="cam">
+<!-- H1 her phone went quiet -->
+<div class="shot" id="h1">
+  <div class="abs kick2" id="h1k" style="left:180px;top:330px">Hyderabad · 7:40 PM</div>
+  <div class="abs kin" id="h1t" style="left:170px;top:390px;font-size:230px"></div>
+</div>
+<!-- H3 she'll wait -->
+<div class="shot" id="h3">
+  <div class="abs kin" id="h3t" style="left:170px;top:300px;width:1600px;font-size:150px;line-height:1.08"></div>
+  <div class="abs cap" id="h3c" style="left:176px;top:770px">Lakshmi garu, 67. The fix is five screens deep, in English.</div>
+</div>
+<!-- R1 reveal -->
+<div class="shot" id="r1">
+  <div class="abs kin" id="r1t" style="left:160px;top:390px;font-size:140px;width:700px;line-height:1.05"></div>
+  <div class="abs cap" id="r1c" style="left:166px;top:735px;width:560px"></div>
+</div>
+<!-- right-side quote for demo shots -->
+<div class="shot" id="q1">
+  <div class="abs kick2" id="q1k" style="left:1060px;top:300px"></div>
+  <div class="abs kin" id="q1t" style="left:1050px;top:350px;width:780px;font-size:96px;line-height:1.15"></div>
+  <div class="abs cap" id="q1c" style="left:1056px;top:640px;width:740px;font-size:34px"></div>
+</div>
+<!-- big type card -->
+<div class="shot" id="bt">
+  <div class="abs kick2" id="btk" style="left:180px;top:300px"></div>
+  <div class="abs kin" id="btt" style="left:170px;top:350px;width:1650px;font-size:170px;line-height:1.04"></div>
+  <div class="abs cap" id="btc" style="left:178px;top:780px;width:1400px;font-size:36px"></div>
+</div>
+<!-- telugu sentence -->
+<div class="shot" id="te">
+  <div class="abs kick2" style="left:180px;top:250px">She says, in Telugu</div>
+  <div class="abs kin te" id="tet" style="left:170px;top:310px;width:1600px;font-family:'Noto Sans Telugu';font-weight:700;font-size:88px;line-height:1.5;letter-spacing:0"></div>
+  <div class="abs cap" id="tec" style="left:178px;top:760px;width:1500px;font-size:34px"></div>
+</div>
+<!-- phone rig -->
+<div class="shot" id="rigshot"><div id="floor"></div><div id="rig"><div id="ph"><div class="key2"></div><div class="key"></div><div id="keyglow"></div><div id="scr2"><div id="notch"></div>
+  <div class="scr" id="lock">
+    <div class="sb"><span></span><span>84%</span></div>
+    <div class="abs center" style="top:120px;font:600 26px Inter;color:#d9cfc2">Tuesday, 15 December</div>
+    <div class="abs center" style="top:150px;font:300 150px 'Inter Display';letter-spacing:-6px;color:#f4ede4">7:40</div>
+    <div class="abs" style="top:420px;left:30px;right:30px;border-radius:28px;background:rgba(255,255,255,.08);padding:22px 24px;color:#cfc6ba;font:500 22px Inter;display:flex;gap:16px;align-items:center">
+      <svg width="34" height="34" viewBox="0 0 24 24"><path d="M12 3a6 6 0 00-6 6v4l-2 3h16l-2-3V9a6 6 0 00-6-6z" fill="none" stroke="#cfc6ba" stroke-width="1.8"/><path d="M3 3l18 18" stroke="#FF9F1C" stroke-width="2"/></svg>
+      <div>No new messages<div style="font-size:17px;color:#8f877c;margin-top:4px">Last one 2 days ago</div></div></div>
+  </div>
+  <div class="scr dark" id="sys">
+    <div class="sb"><span>7:41</span><span>84%</span></div>
+    <div class="abs" style="left:0;right:0;bottom:0;height:520px;background:linear-gradient(transparent,rgba(255,140,20,.28))"></div>
+    <div class="abs center" style="top:300px"><div style="width:150px;height:150px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFC46B,#F07B12);box-shadow:0 0 0 22px rgba(255,159,28,.13),0 0 0 48px rgba(255,159,28,.06)" id="orb"></div></div>
+    <div class="abs center" style="top:540px;font:700 34px 'Inter Display';color:#fff">Listening</div>
+    <div class="abs center te" style="top:590px;font:500 22px 'Noto Sans Telugu';color:#cbbfae">వింటున్నాను · <span style="font-family:'Noto Sans Devanagari'">सुन रहा हूँ</span></div>
+  </div>
+SCREENS_HERE
+  <div id="tap"></div><div id="sheen"></div>
+</div></div></div></div>
+<!-- object cards -->
+<div class="shot" id="cards">
+  <div class="bigcard" id="cA"><div class="k">Alarm · every day</div><div class="t">8:00 <span style="font-size:52px;letter-spacing:-1px">PM</span></div><div class="s">BP tablet</div></div>
+  <div class="bigcard" id="cB"><div class="k">Calendar · Fri 18 Dec</div><div class="t">11:00 <span style="font-size:52px;letter-spacing:-1px">AM</span></div><div class="s">Eye doctor</div></div>
+  <div class="abs cap" id="cardc" style="left:0;right:0;text-align:center;top:930px;font-size:32px">Clock and Calendar, set by the phone itself. Then it tells her, in Telugu.</div>
+</div>
+<!-- close -->
+<div class="shot" id="cl">
+  <div class="abs center" id="clogo" style="top:300px"><div style="display:inline-flex;align-items:center;gap:34px"><div style="width:130px;height:130px;border-radius:38px;background:linear-gradient(135deg,#FFB547,#F07B12);display:flex;align-items:center;justify-content:center"><svg width="74" height="74" viewBox="0 0 26 26"><path d="M5 13c0-4.4 3.6-8 8-8s8 3.6 8 8-3.6 8-8 8c-1.4 0-2.7-.3-3.8-1L5 21l1-4.1C5.4 15.7 5 14.4 5 13z" fill="#fff"/><path d="M10 13.5l2.2 2.2 4.3-4.6" stroke="#F07B12" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="kin" style="font-size:190px">Bharosa</div></div></div>
+  <div class="abs center te" id="cl2" style="top:540px;font:700 54px 'Noto Sans Telugu';color:#FF9F1C">భరోసా · <span style="font-family:'Noto Sans Devanagari'">भरोसा</span></div>
+  <div class="abs center ser" id="cl3" style="top:640px;font-size:64px;color:#F4EFE8"></div>
+  <div class="abs center cap" id="cl4" style="top:870px;font-size:22px;color:#7d766d;letter-spacing:.5px">Smart Living · iQOO Builders Cup – India Edition 2026<br>Concept demo with mock screens. Working prototype in progress.</div>
+</div>
+<div id="dof"></div>
+</div>

@@ -1,0 +1,156 @@
+  <!-- home -->
+  <div class="scr dark" id="s_home">
+    <div class="sb"><span>7:42</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off">● OFFLINE READY</div></div>
+    <div class="abs te" style="top:150px;left:30px;right:30px;font-size:34px;font-weight:700">నమస్కారం,<br>లక్ష్మి గారు</div>
+    <div class="abs" style="top:258px;left:30px;font-size:19px;color:#9FB0C8">Good evening, Lakshmi garu</div>
+    <div class="mic" id="homemic" style="top:380px"><svg width="70" height="90" viewBox="0 0 70 90"><rect x="20" y="4" width="30" height="52" rx="15" fill="#fff"/><path d="M8 40c0 15 12 27 27 27s27-12 27-27" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M35 67v16" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg></div>
+    <div class="abs center" style="top:640px;font-size:28px;font-weight:700">Tap and speak</div>
+    <div class="abs center te" style="top:680px;font-size:22px;color:#9FB0C8">మాట్లాడండి · बोलिए</div>
+    <div class="abs lang te" style="top:760px;left:0;right:0"><span>తెలుగు</span><span style="font-family:'Noto Sans Devanagari'">हिन्दी</span><span>English</span></div>
+  </div>
+
+  <!-- listen 1 -->
+  <div class="scr dark" id="s_l1">
+    <div class="sb"><span>7:42</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off">ENGLISH</div></div>
+    <div class="abs" style="top:170px;left:32px;font-size:18px;font-weight:700;letter-spacing:2px;color:#FFC24B">LISTENING…</div>
+    <div class="abs wave" id="wave1" style="top:220px;left:0;right:0"></div>
+    <div class="abs bigq" id="l1txt" style="top:360px;left:32px;right:32px;font-size:44px"></div>
+    <div class="abs" id="l1sub" style="top:560px;left:32px;right:32px;font-size:20px;color:#9FB0C8">Speech recognised on the phone. Nothing is uploaded.</div>
+  </div>
+
+  <!-- check -->
+  <div class="scr dark" id="s_chk">
+    <div class="sb"><span>7:42</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off">CHECKING</div></div>
+    <div class="abs bub b" style="top:130px;left:24px;right:24px;font-size:24px">Let me find out why your messages aren't coming.</div>
+    <div class="abs" style="top:270px;left:24px;right:24px" id="chkrows"></div>
+  </div>
+
+  <!-- settings a -->
+  <div class="scr light" id="s_sa">
+    <div class="sb" style="color:#111"><span>7:43</span><span>✈ &nbsp;84%</span></div>
+    <div class="lhd">Settings</div>
+    <div class="abs" style="top:140px;left:0;right:0">
+      <div class="lrow"><div class="lic" style="background:#3B82F6">N</div><div>Network &amp; internet<small>Airplane mode on</small></div></div>
+      <div class="lrow"><div class="lic" style="background:#8B5CF6">C</div><div>Connected devices<small>Bluetooth</small></div></div>
+      <div class="lrow" id="t_apps"><div class="lic" style="background:#10B981">A</div><div>Apps<small>Recent apps, default apps</small></div></div>
+      <div class="lrow"><div class="lic" style="background:#F59E0B">!</div><div>Notifications<small>History, conversations</small></div></div>
+      <div class="lrow"><div class="lic" style="background:#EF4444">B</div><div>Battery<small>84%</small></div></div>
+      <div class="lrow"><div class="lic" style="background:#64748B">S</div><div>Storage<small>58% used</small></div></div>
+    </div>
+  </div>
+  <!-- settings b -->
+  <div class="scr light" id="s_sb">
+    <div class="sb" style="color:#111"><span>7:43</span><span>✈ &nbsp;84%</span></div>
+    <div class="lhd"><span class="bk">←</span>Apps</div>
+    <div class="abs" style="top:140px;left:0;right:0">
+      <div class="lrow"><div class="lic" style="background:#2563EB">31</div><div>Calendar</div></div>
+      <div class="lrow"><div class="lic" style="background:#334155">◷</div><div>Clock</div></div>
+      <div class="lrow"><div class="lic" style="background:#0EA5E9">M</div><div>Maps</div></div>
+      <div class="lrow" id="t_wa"><div class="lic" style="background:#22C55E">W</div><div>WhatsApp<small>Notifications off</small></div></div>
+      <div class="lrow"><div class="lic" style="background:#E11D48">P</div><div>Photos</div></div>
+      <div class="lrow"><div class="lic" style="background:#7C3AED">Ph</div><div>Phone</div></div>
+    </div>
+  </div>
+  <!-- settings c -->
+  <div class="scr light" id="s_sc">
+    <div class="sb" style="color:#111"><span>7:43</span><span>✈ &nbsp;84%</span></div>
+    <div class="lhd"><span class="bk">←</span>WhatsApp</div>
+    <div class="abs" style="top:132px;left:26px;font-size:17px;color:#64748B;font-weight:600">App info › Notifications</div>
+    <div class="abs" style="top:176px;left:0;right:0">
+      <div class="lrow" id="t_tog" style="height:96px"><div><b style="font-weight:700">All WhatsApp notifications</b><small id="togsub">Off</small></div><div class="tog" id="tog"><b id="togk"></b></div></div>
+      <div class="lrow"><div>Messages<small>Sound, pop on screen</small></div></div>
+      <div class="lrow"><div>Groups<small>Sound, pop on screen</small></div></div>
+      <div class="lrow"><div>Calls<small>Ringtone</small></div></div>
+    </div>
+  </div>
+
+  <!-- done 1 -->
+  <div class="scr dark" id="s_d1">
+    <div class="sb"><span>7:43</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off">● OFFLINE</div></div>
+    <div class="abs" style="top:170px;left:0;right:0"><div class="check" id="ck1"><svg width="80" height="80" viewBox="0 0 80 80"><path d="M18 42l14 14 30-32" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+    <div class="abs center" style="top:370px;font-size:46px;font-weight:800">Fixed</div>
+    <div class="abs" style="top:446px;left:32px;right:32px;font-size:24px;line-height:1.45;color:#D3DBE8;text-align:center">WhatsApp notifications were turned off. I turned them back on. Your messages will come again.</div>
+    <div class="abs" style="top:640px;left:32px;right:32px"><div class="btn" style="border:2px solid rgba(255,255,255,.3);color:#fff">↶ &nbsp;Undo</div></div>
+    <div class="abs center" style="top:740px;font-size:18px;color:#8FA2BF">Done offline · every change can be undone</div>
+  </div>
+
+  <!-- listen 2 (Telugu) -->
+  <div class="scr dark" id="s_l2">
+    <div class="sb"><span>7:45</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off te">తెలుగు</div></div>
+    <div class="abs" style="top:150px;left:32px;font-size:18px;font-weight:700;letter-spacing:2px;color:#FFC24B">LISTENING…</div>
+    <div class="abs wave" id="wave2" style="top:190px;left:0;right:0"></div>
+    <div class="abs te" id="l2txt" style="top:310px;left:30px;right:30px;font-size:31px;line-height:1.55;font-weight:700"></div>
+    <div class="abs" id="l2en" style="top:600px;left:30px;right:30px;font-size:21px;line-height:1.45;color:#9FB0C8">“Remind me to take my BP tablet at 8 every night. Also add my eye doctor appointment on Friday.”</div>
+  </div>
+
+  <!-- plan -->
+  <div class="scr dark" id="s_pl">
+    <div class="sb"><span>7:45</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off">PLAN</div></div>
+    <div class="abs" style="top:124px;left:24px;right:24px">
+      <div class="card" id="pc_a"><div class="c1">1 · ALARM</div><div class="c2">BP tablet, 8:00 PM</div><div class="c3">Every day</div></div>
+      <div class="card" id="pc_b"><div class="c1">2 · CALENDAR</div><div class="c2">Eye doctor, Friday</div><div class="c3" id="pc_bt">Time: not said</div></div>
+      <div class="bub b te" id="pq" style="margin-top:8px">శుక్రవారం ఎన్ని గంటలకు?<div style="font-family:Inter;font-size:17px;color:#C9B98F;margin-top:4px">What time on Friday?</div></div>
+      <div class="bub u te" id="pa" style="margin-top:12px;margin-left:80px">ఉదయం 11 గంటలకు<div style="font-family:Inter;font-size:17px;color:#9FB0C8;margin-top:4px">At 11 in the morning</div></div>
+    </div>
+  </div>
+
+  <!-- alarm -->
+  <div class="scr light" id="s_al">
+    <div class="sb" style="color:#111"><span>7:45</span><span>✈ &nbsp;84%</span></div>
+    <div class="lhd">Clock · New alarm</div>
+    <div class="abs center" id="al_time" style="top:170px;font-size:96px;font-weight:300;color:#0F172A;letter-spacing:-2px">8:00 <span style="font-size:40px;font-weight:600">PM</span></div>
+    <div class="abs" style="top:320px;left:26px;right:26px;display:flex;justify-content:space-between" id="days"></div>
+    <div class="abs" style="top:410px;left:0;right:0">
+      <div class="lrow"><div>Label<small id="al_lab" style="font-size:20px;color:#0F172A;font-weight:600"></small></div></div>
+      <div class="lrow"><div>Repeat<small>Every day</small></div></div>
+      <div class="lrow"><div>Alarm on</div><div class="tog" id="altog"><b id="altogk"></b></div></div>
+    </div>
+  </div>
+
+  <!-- calendar -->
+  <div class="scr light" id="s_ca">
+    <div class="sb" style="color:#111"><span>7:46</span><span>✈ &nbsp;84%</span></div>
+    <div class="lhd">Calendar · New event</div>
+    <div class="abs" style="top:150px;left:0;right:0">
+      <div class="lrow" style="height:90px"><div>Title<small id="ca_title" style="font-size:24px;color:#0F172A;font-weight:700"></small></div></div>
+      <div class="lrow"><div>Date<small id="ca_date" style="font-size:20px;color:#0F172A;font-weight:600"></small></div></div>
+      <div class="lrow"><div>Time<small id="ca_time" style="font-size:20px;color:#0F172A;font-weight:600"></small></div></div>
+    </div>
+    <div class="abs" style="top:470px;left:26px;right:26px"><div class="btn" id="ca_save" style="background:#2563EB;color:#fff">Save</div></div>
+  </div>
+
+  <!-- done 2 -->
+  <div class="scr dark" id="s_d2">
+    <div class="sb"><span>7:46</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off">● SPEAKING</div></div>
+    <div class="abs" style="top:140px;left:0;right:0"><div class="check" style="width:110px;height:110px" id="ck2"><svg width="60" height="60" viewBox="0 0 80 80"><path d="M18 42l14 14 30-32" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+    <div class="abs te" id="d2te" style="top:280px;left:24px;right:24px;font-size:24px;line-height:1.55;font-weight:700;text-align:center"></div>
+    <div class="abs" id="d2en" style="top:520px;left:28px;right:28px;font-size:19px;line-height:1.45;color:#9FB0C8;text-align:center">“Done. Your alarm is set for 8 every night, and your eye doctor is on Friday at 11.”</div>
+    <div class="abs" style="top:640px;left:24px;right:24px">
+      <div class="card" style="padding:14px 18px"><div class="c2" style="font-size:20px;margin:0">⏰ &nbsp;8:00 PM daily · BP tablet</div></div>
+      <div class="card" style="padding:14px 18px"><div class="c2" style="font-size:20px;margin:0">📅 &nbsp;Fri 18 Dec, 11 AM · Eye doctor</div></div>
+    </div>
+  </div>
+
+  <!-- confirm -->
+  <div class="scr dark" id="s_cf">
+    <div class="sb"><span>7:48</span><span>✈ &nbsp;84%</span></div>
+    <div class="apphd"><div class="nm"><div class="lg"></div>Bharosa</div><div class="off" style="background:rgba(245,165,36,.18);color:#FFC24B">NEEDS YOUR YES</div></div>
+    <div class="abs" id="cfbox" style="top:150px;left:22px;right:22px;border-radius:30px;background:#18223A;border:1px solid rgba(255,255,255,.14);padding:28px 24px">
+      <div style="font-size:46px">🗑️</div>
+      <div style="font-size:27px;font-weight:800;margin-top:10px;line-height:1.3">Delete 240 old videos to free 3.2 GB?</div>
+      <div style="font-size:19px;color:#AEB9CC;margin-top:10px">This can't be undone, so I'll wait for you.</div>
+      <div class="te" style="font-size:22px;color:#FFC24B;margin-top:14px;font-weight:700">“అవును” అంటేనే చేస్తాను</div>
+      <div style="font-size:16px;color:#C9B98F">I'll only do it if you say “yes”.</div>
+      <div style="display:flex;gap:12px;margin-top:22px"><div class="btn" style="flex:1;background:#F08A24;color:#fff">Yes</div><div class="btn" id="cfno" style="flex:1;border:2px solid rgba(255,255,255,.3)">No</div></div>
+    </div>
+    <div class="abs bub u" id="cfsay" style="top:610px;left:90px;right:24px;font-size:24px">“No, not now.”</div>
+    <div class="abs bub b" id="cfok" style="top:700px;left:24px;right:90px;font-size:22px">Okay. Nothing was deleted.</div>
+  </div>
+

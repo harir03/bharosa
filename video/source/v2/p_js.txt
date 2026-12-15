@@ -1,0 +1,123 @@
+
+// ===== copy that can change late (integration framing) =====
+const COPY={
+  reveal:['She','~asks','\n','the phone.'],
+  revealCap:'She holds the side key and speaks, in her own words.',
+  integ:['Built into','\n','~OriginOS.','\n','^No app to find.'],
+  integCap2:'Works with no internet. Her screens and messages stay on the phone.',
+  integCap:'Each fix is an Android AppFunction, so the iQOO phone’s own agent can call it. A small model, Qwen3 1.7B, picks the fix on the phone’s NPU.',
+  tagline:'Help that lives inside the phone.'
+};
+const cl=x=>Math.max(0,Math.min(1,x));
+const seg=(t,a,b)=>cl((t-a)/(b-a));
+const ez=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const eo=x=>1-Math.pow(1-x,3);
+const eo5=x=>1-Math.pow(1-x,5);
+const spr=x=>x<=0?0:1-Math.exp(-6.5*x)*Math.cos(8.5*x);
+const lerp=(a,b,p)=>a+(b-a)*p;
+const $=id=>document.getElementById(id);
+const seg8=new Intl.Segmenter('te',{granularity:'grapheme'});
+const gr=s=>[...seg8.segment(s)].map(x=>x.segment);
+const typed=(s,t,a,b)=>{const g=gr(s);const n=Math.round(g.length*cl((t-a)/(b-a)));return g.slice(0,n).join('')};
+function rng(seed){let x=seed|0||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296}}
+
+// kinetic type: words array, '~' serif italic, '^' saffron, '\n' break
+const KC=new Map();
+function kin(el,words,t,start,stg=0.12,dur=0.55){
+  const key=words.join('|');
+  if(el._k!==key){el._k=key;let h='';words.forEach((w,i)=>{if(w==='\n'){h+='<br>';return}if(i>0&&words[i-1]!=='\n')h+='<span class="w"> </span>';h+=`<span class="w${w[0]==='~'?' ser acc':w[0]==='^'?' acc':''}">${(w[0]==='~'||w[0]==='^')?w.slice(1):w}</span>`});el.innerHTML=h;}
+  let i=0;
+  for(const s of el.querySelectorAll('.w')){
+    if(s.textContent===' '){s.style.opacity=1;continue}
+    const p=cl((t-start-i*stg)/dur); const e=eo5(p);
+    s.style.opacity=cl(p*1.8); s.style.transform=`translateY(${(1-e)*0.42}em)`; s.style.filter=`blur(${(1-e)*16}px)`; i++;
+  }
+}
+function fadeIn(el,t,a,d=0.5,dy=18){const p=eo(seg(t,a,a+d));el.style.opacity=p;el.style.transform=`translateY(${(1-p)*dy}px)`;el.style.filter=`blur(${(1-p)*8}px)`}
+
+// phone setup
+for(const id of ['wave1','wave2']){const w=$(id);if(w&&!w.children.length)for(let i=0;i<24;i++){w.appendChild(document.createElement('i'))}}
+function wave(id,t,amp){const bs=$(id).children;for(let i=0;i<bs.length;i++){const h=10+amp*(0.5+0.5*Math.sin(t*9+i*0.9))*(0.4+0.6*Math.abs(Math.sin(t*3.3+i*1.7)))*70;bs[i].style.height=h+'px'}}
+const CHK=['Data saver','Battery saver','Storage space','Do not disturb','WhatsApp notifications'];
+const cr=$('chkrows');cr.innerHTML='';CHK.forEach((c,i)=>{const r=document.createElement('div');r.className='row';r.innerHTML=`<span>${c}</span><span class="st spin" id="cs${i}"></span>`;cr.appendChild(r)});
+$('l1txt').style.fontFamily="'Noto Sans Devanagari','Inter'";
+$('l1sub').textContent='Understood on the phone. Nothing is uploaded.';
+document.querySelector('#s_l1 .off').textContent='हिन्दी';
+document.querySelector('#s_chk .bub').textContent="Let me check why messages aren't coming.";
+['cfsay','cfok'].forEach(i=>$(i).style.display='none');
+const SCR=[...document.querySelectorAll('#scr2 .scr')];
+function screen(id){for(const s of SCR)s.style.display=s.id===id?'block':'none'}
+function pose(x,y,z,rx,ry,rz,s=1){$('ph').style.transform=`translate3d(${x}px,${y}px,${z}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${s})`;
+  $('sheen').style.background=`linear-gradient(${110+ry*2}deg,transparent ${30+ry}%,rgba(255,255,255,.09) ${45+ry}%,transparent ${60+ry}%)`;
+  $('floor').style.transform=`translateX(${x}px) scaleX(${s})`;}
+function camZoom(fx,fy,S,k){$('cam').style.transformOrigin=`${fx}px ${fy}px`;$('cam').style.transform=`translate(${(960-fx)*k}px,${(540-fy)*k}px) scale(${S})`}
+function camPush(S){$('cam').style.transformOrigin='50% 50%';$('cam').style.transform=`scale(${S})`}
+function dof(on,fx,fy,r=260,b=14){const d=$('dof');if(!on){d.style.backdropFilter='none';d.style.webkitMaskImage='none';return}
+  d.style.backdropFilter=`blur(${b}px)`;d.style.webkitMaskImage=`radial-gradient(ellipse ${r*1.7}px ${r}px at ${fx}px ${fy}px,transparent 60%,black 100%)`}
+function rectOf(el){camPush(1);const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}
+
+// ===== shots =====
+const SHOTS=[
+ [0,4.0,'retro'],[4.0,5.6,'now'],[5.6,7.4,'h1'],[7.4,9.2,'lockS'],[9.2,10.8,'h3'],[10.8,13.2,'reveal'],[13.2,16.2,'ask1'],[16.2,19.2,'check'],
+ [19.2,21.6,'toggle'],[21.6,24.6,'fixed'],[24.6,28.2,'tel'],[28.2,30.6,'plan'],[30.6,34.2,'cards'],[34.2,36.6,'one'],
+ [36.6,39.0,'conf'],[39.0,41.4,'yes'],[41.4,44.4,'nothing'],[44.4,47.1,'integ'],[47.1,49.8,'langs'],[49.8,54.6,'close']];
+const LAY=['h1','h3','r1','q1','bt','te','rigshot','cards','cl'];
+function only(...ids){for(const l of LAY)$(l).style.display=ids.includes(l)?'block':'none'}
+function q(kick,words,cap,t,left=1060,top=350,fs=96){const qk=$('q1k'),qt=$('q1t'),qc=$('q1c');qk.style.left=left+10+'px';qt.style.left=left+'px';qc.style.left=left+6+'px';qt.style.top=top+'px';qt.style.fontSize=fs+'px';qk.style.top=(top-50)+'px';
+ qk.textContent=kick;fadeIn(qk,t,0.1,0.4,10);kin(qt,words,t,0.25,0.12);qc.textContent=cap;fadeIn(qc,t,0.9,0.5);qc.style.top=(top+qt.offsetHeight+40)+'px'}
+function bt(kick,words,cap,t,fs=170,capAt=1.0,stg=0.14,ff='',lh=''){dof(false);$('btt').style.fontFamily=ff;$('btt').style.lineHeight=lh;$('btk').textContent=kick;fadeIn($('btk'),t,0.05,0.4,10);const b=$('btt');b.style.fontSize=fs+'px';kin(b,words,t,0.12,stg);$('btc').textContent=cap;fadeIn($('btc'),t,capAt,0.5);$('btc').style.top=(350+b.offsetHeight+50)+'px';camPush(1+0.025*t)}
+
+const S={
+ now(t){only('q1','rigshot');screen('lock');const nt=document.querySelector('#lock .abs:last-child');nt.style.opacity=0;$('keyglow').style.opacity=0;$('ph').style.opacity=1;
+   const fl=1-seg(t,0,0.3);$('cam').style.filter=`brightness(${1+fl*1.5})`;const p=spr(seg(t,0,1.2)*1.3);pose(lerp(420,400,p),lerp(500,20,p),0,lerp(30,6,p),lerp(-40,-16,p),lerp(10,0,p),0.95);
+   q('2026',['Now it fits','\n','in her','~hand.'],'A million times that memory. And an AI that can run on it, even offline.',t,170,360,130);$('q1t').style.fontFamily='';$('q1t').style.lineHeight='';camPush(1+0.02*t);dof(false)},
+ h1(t){$('cam').style.filter='none';document.querySelector('#lock .abs:last-child').style.opacity=1;only('h1');fadeIn($('h1k'),t,0.0,0.4,8);kin($('h1t'),['Her','phone','\n','went','~quiet.'],t,0.1,0.22,0.6);camPush(1+0.02*t)},
+ lockS(t){only('rigshot');screen('lock');const p=ez(seg(t,0,1.8));pose(0,lerp(80,40,p),0,lerp(14,8,p),lerp(-20,-12,p),lerp(-3,-1,p),0.9);
+   camPush(1+0.10*p);dof(true,960,600,360,5*p)},
+ h3(t){only('h3');kin($('h3t'),["She'll",'wait','~two days','\n','for her son','to fix it.'],t,0.05,0.12,0.5);fadeIn($('h3c'),t,0.85,0.4);camPush(1+0.02*t)},
+ reveal(t){only('r1','rigshot');screen('sys');kin($('r1t'),COPY.reveal,t,0.1,0.14);$('r1c').textContent=COPY.revealCap;fadeIn($('r1c'),t,0.9,0.5);
+   const p=spr(seg(t,0.05,1.3)*1.3);pose(lerp(700,330,p),lerp(60,20,p),0,lerp(10,4,p),lerp(-40,-10,p)+Math.sin(t)*1.5,0,0.98);
+   const g=seg(t,0.7,0.9)*(1-seg(t,1.9,2.3));$('keyglow').style.opacity=g*0.55*(0.7+0.3*Math.sin(t*10));
+   const o=1+0.08*Math.sin(t*6)*seg(t,1.0,1.3);$('orb').style.transform=`scale(${o})`;$('orb').parentElement.style.opacity=seg(t,0.95,1.2);camPush(1);dof(false)},
+ ask1(t){only('q1','rigshot');screen('s_l1');$('keyglow').style.opacity=0;const p=ez(seg(t,0,3));pose(lerp(-420,-440,p),20,0,6,lerp(22,16,p),0,1);
+   wave('wave1',t,seg(t,0.2,0.5)*(1-seg(t,2.3,2.6)));$('l1txt').textContent=typed('“मेरे मैसेज नहीं आ रहे।”',t,0.4,2.2);
+   q('She says, in Hindi',['मेरे','मैसेज','\n','^नहीं','^आ','^रहे।'],"“My messages aren't coming.”",t,1010,330,110);$('q1t').style.fontFamily="'Noto Sans Devanagari'";$('q1t').style.lineHeight='1.35';camPush(1);dof(false)},
+ check(t){only('q1','rigshot');screen('s_chk');const p=ez(seg(t,0,2.8));pose(lerp(-360,-470,p),20,0,6,lerp(10,20,p),0,1);
+   for(let i=0;i<5;i++){const e=$('cs'+i);const at=0.4+i*0.42;if(t<at){e.className='st spin';e.textContent='';e.style.transform=`rotate(${t*400}deg)`}else{e.style.transform='none';if(i<4){e.className='st ok';e.textContent='✓'}else{e.className='st bad';e.textContent='OFF'}}}
+   $('q1t').style.fontFamily='';$('q1t').style.lineHeight='';q('On the phone, offline',['It checks','\n','the usual','~causes.'],'',t,1010,330,104);const R=[['heard','messages are not arriving'],['checked','data saver, battery, storage, DND'],['found','WhatsApp notifications are off'],['next','turn them on, and keep an undo']];$('q1c').innerHTML=R.map((r,i)=>`<div style="font:500 24px 'DejaVu Sans Mono';white-space:nowrap;color:${i==2?'#FF9F1C':'#A8A29A'};opacity:${cl((t-0.7-i*0.45)/0.3)};margin-bottom:10px">${r[0].padEnd(8,' ').replace(/ /g,'&nbsp;')}${r[1]}</div>`).join('');$('q1c').style.opacity=1;$('q1c').style.transform='none';$('q1c').style.filter='none';camPush(1);dof(false)},
+ toggle(t){only('rigshot');screen('s_sc');pose(0,0,0,0,0,0,1);const [fx,fy]=rectOf($('tog'));const z=ez(seg(t,0,1.1));camZoom(fx-90,fy,1+1.6*z,z);
+   const on=spr(seg(t,1.25,1.65)*1.6);$('togk').style.left=(3+24*on)+'px';$('tog').style.background=on>.5?'#22C55E':'#CBD5E1';$('togsub').textContent=on>.5?'On':'Off';
+   const tp=$('tap');const ta=seg(t,1.05,1.5);const r=$('tog').getBoundingClientRect(), sr=$('scr2').getBoundingClientRect();
+   tp.style.left=(358)+'px';tp.style.top=($('t_tog').offsetTop+176+48)+'px';tp.style.opacity=ta>0&&ta<1?1-ta:0;tp.style.transform=`scale(${0.6+ta})`;
+   dof(true,960,540,420,7*z)},
+ fixed(t){only('bt');dof(false);bt('WhatsApp notifications back on',['^✓','~Fixed.'],'Done without internet, in seconds. If she says “undo”, the switch goes back.',t,260,0.7)},
+ tel(t){only('te');dof(false);kin($('tet'),'ప్రతి రాత్రి 8 గంటలకు BP మాత్ర గుర్తు చేయి. శుక్రవారం కంటి డాక్టర్ అపాయింట్‌మెంట్ కూడా పెట్టు.'.split(' '),t,0.15,0.17,0.5);
+   $('tec').textContent='“Remind me of my BP tablet at 8 every night. And put in my eye doctor appointment on Friday.”';fadeIn($('tec'),t,1.6,0.5);$('tec').style.top=(310+$('tet').offsetHeight+40)+'px';camPush(1+0.02*t)},
+ plan(t){only('q1','rigshot');screen('s_pl');const p=ez(seg(t,0,2.4));pose(lerp(420,440,p),20,0,6,lerp(-22,-16,p),0,1);
+   [['pc_a',0.1],['pc_b',0.35],['pq',0.75],['pa',1.4]].forEach(([id,a])=>fadeIn($(id),t,a,0.35,14));$('pc_bt').textContent=t>1.7?'11:00 AM':'Time: not said';
+   q('It asks only what is missing',['~What time','\n','on Friday?'],'“ఉదయం 11 గంటలకు.” At 11 in the morning.',t,170,360,120);camPush(1);dof(false)},
+ cards(t){only('cards','rigshot');screen('s_d2');const pb=ez(seg(t,0,1.2));pose(0,lerp(20,60,pb),lerp(0,-500,pb),8,0,0,1);$('ph').style.opacity=1-0.6*pb;
+   const pA=spr(seg(t,0.15,1.15)*1.25),pB=spr(seg(t,0.4,1.4)*1.25);const A=$('cA'),B=$('cB');
+   A.style.left=lerp(680,180,pA)+'px';A.style.top=lerp(340,250,pA)+'px';A.style.transform=`perspective(2000px) rotateY(${lerp(30,8,pA)+Math.sin(t*.8)*2}deg) scale(${lerp(.4,1,pA)})`;A.style.opacity=cl(pA*3);
+   B.style.left=lerp(680,1180,pB)+'px';B.style.top=lerp(340,380,pB)+'px';B.style.transform=`perspective(2000px) rotateY(${lerp(-30,-8,pB)-Math.sin(t*.8)*2}deg) scale(${lerp(.4,1,pB)})`;B.style.opacity=cl(pB*3);
+   fadeIn($('cardc'),t,1.6,0.5);camPush(1+0.02*t);dof(false)},
+ one(t){only('bt');$('ph').style.opacity=1;bt('',['Two apps,','\n','from one sentence','\n','in','~Telugu.'],'',t,150,9,0.2)},
+ conf(t){only('q1','rigshot');screen('s_cf');const p=ez(seg(t,0,2.2));pose(lerp(420,440,p),20,0,5,lerp(-18,-12,p),0,1);
+   q("Some things can't be undone",['Delete 240','\n','~old videos?'],'It stops and waits for her.',t,170,360,120);camPush(1);dof(false)},
+ yes(t){only('rigshot');screen('s_cf');pose(0,0,0,0,0,0,1);const tgt=document.querySelector('#cfbox .te');const [fx,fy]=rectOf(tgt);const z=ez(seg(t,0,1.0));camZoom(fx,fy+40,1+1.35*z,z);dof(true,960,560,320,12*z)},
+ nothing(t){only('bt');dof(false);bt('',['Nothing risky','\n','happens without','\n','her','~yes.'],'Sending, paying or deleting waits for a spoken “అవును” or “yes”. If she says no, it stops.',t,150,1.3,0.16)},
+ integ(t){only('bt');bt('Planned architecture',COPY.integ,COPY.integCap,t,145,1.3,0.18)},
+ langs(t){only('bt');bt('It listens and speaks in',['తెలుగు','\n','^हिन्दी','\n','English'],COPY.integCap2,t,140,1.2,0.22,"'Inter Display','Noto Sans Telugu','Noto Sans Devanagari'",'1.2')},
+ close(t){only('cl');dof(false);const p=eo5(seg(t,0.1,1.0));$('clogo').style.opacity=cl(p*1.5);$('clogo').style.transform=`scale(${lerp(.92,1,p)})`;$('clogo').style.filter=`blur(${(1-p)*20}px)`;
+   fadeIn($('cl2'),t,0.6,0.5);kin($('cl3'),COPY.tagline.split(' '),t,1.1,0.1);fadeIn($('cl4'),t,1.8,0.6,6);camPush(1+0.012*t)}
+};
+function render(v){
+  if(v<4.0){retroFx(v);$('cam').style.display='none';grain(v);return}
+  $('retro').style.display='none';
+  $('cam').style.display='block';
+  for(const [a,b,fn] of SHOTS){if(v>=a&&v<b){S[fn](v-a);break}}
+  grain(v);
+}
+const gctx=$('grain').getContext('2d');const gimg=gctx.createImageData(640,360);
+function grain(v){const r=rng(Math.floor(v*30)*7919+13);const a=gimg.data;for(let i=0;i<a.length;i+=4){const x=r()*255;a[i]=a[i+1]=a[i+2]=x;a[i+3]=255}gctx.putImageData(gimg,0,0)}
+window.render=render;

@@ -1,0 +1,37 @@
+<div id="retro" class="layer" style="background:#000">
+  <div id="rframe" class="abs" style="left:240px;top:0;width:1440px;height:1080px;overflow:hidden;background:#1a1712">
+    <!-- leader -->
+    <div id="r_lead" class="layer" style="background:#2b2720">
+      <div class="abs" style="left:720px;top:0;width:2px;height:1080px;background:rgba(0,0,0,.6)"></div>
+      <div class="abs" style="left:0;top:540px;width:1440px;height:2px;background:rgba(0,0,0,.6)"></div>
+      <div id="r_sweep" class="abs" style="left:320px;top:140px;width:800px;height:800px;border-radius:50%"></div>
+      <div class="abs" style="left:395px;top:215px;width:650px;height:650px;border-radius:50%;border:6px solid rgba(240,230,210,.8)"></div>
+      <div class="abs" style="left:445px;top:265px;width:550px;height:550px;border-radius:50%;border:4px solid rgba(240,230,210,.6)"></div>
+      <div id="r_num" class="abs center" style="top:300px;font-family:'DejaVu Serif',serif;font-size:420px;font-weight:700;color:#F3EAD6;line-height:1">3</div>
+    </div>
+    <!-- mainframe -->
+    <div id="r_main" class="layer" style="background:linear-gradient(#4a443a,#2e2a23 70%,#24211c)">
+      <div class="abs" style="left:0;right:0;top:760px;height:320px;background:linear-gradient(#3a352c,#1f1c17)"></div>
+      <div id="cabs" class="abs" style="left:90px;top:200px;display:flex;gap:26px"></div>
+      <div class="abs" id="r_cap1" style="left:0;right:0;bottom:90px;text-align:center;font-family:'Courier 10 Pitch','FreeMono',monospace;font-size:60px;color:#F3EAD6;text-shadow:0 2px 0 #000">1969 · A computer filled a room.</div>
+    </div>
+    <!-- crt -->
+    <div id="r_crt" class="layer" style="background:#0b0d0a">
+      <div class="abs" style="left:170px;top:110px;width:1100px;height:820px;border-radius:60px;background:radial-gradient(ellipse at center,#0d1f12 0%,#06100a 80%);box-shadow:inset 0 0 120px rgba(0,0,0,.9),0 0 0 30px #2a2822,0 0 0 34px #111">
+        <div id="crttxt" class="abs" style="left:90px;top:120px;right:80px;font-family:'DejaVu Sans Mono',monospace;font-size:50px;line-height:1.55;color:#7CFF9E;text-shadow:0 0 12px rgba(80,255,140,.75),0 0 30px rgba(80,255,140,.35);white-space:pre"></div>
+        <div class="layer" style="border-radius:60px;background:repeating-linear-gradient(rgba(0,0,0,.28) 0 2px,transparent 2px 5px)"></div>
+      </div>
+    </div>
+    <div id="r_scr" class="layer" style="pointer-events:none"></div>
+    <div class="layer" style="background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75) 100%)"></div>
+  </div>
+  <!-- modern -->
+  <div id="r_now" class="layer" style="background:radial-gradient(900px 600px at 50% 55%,rgba(255,170,60,.22),transparent 65%),#06080F">
+    <div id="r_ph" class="abs" style="left:880px;top:250px;width:160px;height:330px;border-radius:28px;background:linear-gradient(150deg,#2A3345,#0E1526);box-shadow:0 0 0 2px rgba(255,255,255,.12) inset,0 0 80px rgba(255,180,80,.45)">
+      <div class="abs" style="left:10px;top:10px;right:10px;bottom:10px;border-radius:20px;background:radial-gradient(circle at 50% 40%,#FFC24B,#F08A24 40%,#1a1426 75%)"></div>
+    </div>
+    <div class="abs center kick" id="r_n1" style="top:640px;font-size:26px">2026 · The phone in your pocket</div>
+    <div class="abs center h1" id="r_n2" style="top:690px;font-size:70px">Over a million times that memory.</div>
+    <div class="abs center body" id="r_n3" style="top:800px">And an AI that runs on it, even with no internet.</div>
+  </div>
+</div>
