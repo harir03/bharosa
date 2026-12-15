@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bharosa · Engineer's notebook · The phone that fixes itself when an elder asks</title>
+<meta name="description" content="Bharosa is a repair agent designed to be built into the phone. An older or first-time user says what is wrong in Telugu, Hindi or English, and the phone finds the cause and fixes it in Settings, offline. An engineer's notebook walk-through with an interactive prototype.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%2312352b'/><path d='M20 34c0-8 5-14 12-14s12 6 12 14' stroke='%23e9f3e4' stroke-width='5' fill='none' stroke-linecap='round'/><circle cx='32' cy='42' r='5' fill='%23e8a317'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="diary.css">
+</head>
+<body class="diary">
+
+<div class="margin-rule" aria-hidden="true"></div>
+<div class="pen-cursor" id="pen-cursor" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 2v12M20 26v12M2 20h12M26 20h12" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="20" r="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span id="pen-xy">x 000 · y 000</span></div>
+
+<header class="dtop">
+  <div class="wrap dtop-in">
+    <a class="brand" href="#">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M20 34c0-8 5-14 12-14s12 6 12 14" stroke="#e9f3e4" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="32" cy="42" r="5" fill="#e8a317"/></svg></span>
+      <span>Bharosa <small>engineer's notebook</small></span>
+    </a>
+    <nav>
+      <a href="#sheet-problem">01 Problem</a>
+      <a href="#sheet-build">02 How it's built</a>
+      <a href="#sheet-stack">03 Stack</a>
+      <a href="#demo">04 Try it</a>
+      <a href="#sheet-use">05 Where it helps</a>
+      <a href="#sheet-judge">06 Scorecard</a>
+    </nav>
+  </div>
+  <div class="scroll-meter"><i id="scroll-meter"></i></div>
+</header>
+
+<!-- SHEET 00: cover -->
+<section class="sheet cover">
+  <div class="wrap cover-in">
+    <div class="cover-text">
+      <div class="stamp">Smart Living · iQOO Builders Cup – India Edition · designed for OriginOS</div>
+      <h1>Say it once.<br><span class="ink-accent">The phone fixes itself.</span></h1>
+      <p class="lead">Bharosa is a repair agent designed to be built into the phone, for elders and first-time smartphone users in India. They say what's wrong in Telugu, Hindi or English, like “my messages aren't coming”. A small model on the phone picks a tested fix and carries it out in Settings, saying each step aloud. It works in airplane mode, because a broken connection is often the problem, and it waits for a spoken yes before anything risky. It also handles everyday jobs like medicine alarms.</p>
+      <div class="cover-cta">
+        <a class="btn ink" href="#sheet-build">Scroll the build</a>
+        <a class="btn ghost" href="#demo">Break it and fix it</a>
+        <a class="btn ghost" href="#sheet-stack">The on-device stack</a>
+      </div>
+      <div class="hand-notes">
+        <span>“నా మెసేజ్‌లు రావడం లేదు”</span>
+        <span>“मेरा इंटरनेट नहीं चल रहा”</span>
+        <span>“Remind me to take my BP tablet at 8”</span>
+      </div>
+    </div>
+    <figure class="cover-fig">
+      <svg id="cover-svg" viewBox="0 0 420 460" aria-label="Isometric sketch of a phone with a speech bubble"></svg>
+      <figcaption class="hand">fig. 0: one sentence in, the fix comes out</figcaption>
+    </figure>
+  </div>
+  <div class="wrap titleblock">
+    <div><small>Project</small><b>Bharosa</b></div>
+    <div><small>Track</small><b>Smart Living</b></div>
+    <div><small>Runs on</small><b>Inside the phone, offline</b></div>
+    <div><small>Languages</small><b>తెలుగు · हिन्दी · English</b></div>
+    <div><small>Sheet</small><b>00 of 06</b></div>
+  </div>
+</section>
+
+<!-- SHEET 01: problem -->
+<section class="sheet" id="sheet-problem">
+  <div class="wrap">
+    <div class="sheet-head"><span class="sheet-no">01</span><h2>The problem</h2><span class="hand">why we built this</span></div>
+    <div class="prob-grid">
+      <div class="note-card big">
+        <p>For many older and first-time smartphone users in India, the phone is a daily source of dependence. When notifications stop, mobile data won't connect or storage fills up, the fix is a setting several screens deep, written in English.</p>
+        <p>So they wait for a son, a daughter or a neighbour, or they go to a service centre. Help pages and chatbots only explain where to tap, and they need the internet, which is often the very thing that's broken.</p>
+      </div>
+      <div class="note-card path">
+        <div class="ctl-label">What fixing "WhatsApp messages aren't coming" takes today</div>
+        <ol class="taps" id="taps">
+          <li>Open Settings</li><li>Find "Apps"</li><li>Scroll to WhatsApp</li><li>Open Notifications</li><li>Turn on "All notifications"</li><li>Go back</li><li>Open "App battery usage"</li><li>Choose "Unrestricted"</li>
+        </ol>
+        <div class="taps-vs"><b>8 screens</b>, in English, for a cause they can't see.<br><span class="ink-accent">With Bharosa, they say one sentence.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SHEET 02: scroll-built architecture -->
+<section class="sheet build" id="sheet-build">
+  <div class="build-pin">
+    <div class="wrap build-in">
+      <div class="build-stage">
+        <div class="sheet-head small"><span class="sheet-no">02</span><h2>How it's built</h2><span class="hand">keep scrolling, the pen draws each layer</span></div>
+        <svg id="build-svg" viewBox="0 0 640 620" aria-label="Isometric diagram of Bharosa's layers being drawn one by one"></svg>
+        <div class="build-steps" id="build-steps"></div>
+      </div>
+      <aside class="build-panel" id="build-panel" aria-live="polite">
+        <div class="bp-no" id="bp-no">Layer 1 of 8</div>
+        <h3 id="bp-title">Voice in</h3>
+        <p class="bp-one" id="bp-one"></p>
+        <div class="bp-row"><div class="ctl-label">What it does</div><p id="bp-does"></p></div>
+        <div class="bp-row"><div class="ctl-label">Where it helps</div><p id="bp-helps"></p></div>
+        <div class="bp-spec" id="bp-spec"></div>
+        <div class="bp-say hand" id="bp-say"></div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- SHEET 03: the on-device stack -->
+<section class="sheet" id="sheet-stack">
+  <div class="wrap">
+    <div class="sheet-head"><span class="sheet-no">03</span><h2>The on-device stack</h2><span class="hand">what's proven, and what we still have to prove</span></div>
+    <p class="sheet-lead">Everything runs on the phone, with no cloud. The small model never drives the phone freely: it only picks a tested recipe and fills in its details. Each row says how far that part is proven today.</p>
+    <div class="st-legend">
+      <span class="st st-shown">Proven</span><span class="st-note">a public page shows it measured or documented</span>
+      <span class="st st-ours">Our design</span><span class="st-note">ours to build and show</span>
+      <span class="st st-assume">Assumed</span><span class="st-note">we test it on the phone before saying it on stage</span>
+    </div>
+    <div class="stack-list">
+      <div class="stack-row rv">
+        <div class="sr-k"><b>1 Way in</b><span>app process</span></div>
+        <div class="sr-c">Bharosa as the phone's default digital assistant on a long press of the side key, plus a big home-screen tile and a floating mic.</div>
+        <div class="sr-s"><span class="st st-shown">Proven</span><span class="st st-assume">Assumed</span></div>
+        <div class="sr-e">Android's assistant role is a standard API. Whether OriginOS in India lets the side key open an assistant other than its own is not yet checked.</div>
+      </div>
+      <div class="stack-row rv">
+        <div class="sr-k"><b>2 Hear</b><span>CPU, 2 to 4 threads</span></div>
+        <div class="sr-c">Silero VAD, then AI4Bharat IndicConformer (int8, one model per language) through sherpa-onnx. Each sentence is capped at about 10 s, which keeps memory near 350 MB.</div>
+        <div class="sr-s"><span class="st st-shown">Proven</span><span class="st st-assume">Assumed</span></div>
+        <div class="sr-e">Hindi: 14.2% word error on 25 FLEURS clips, and one sentence decoded in 236 ms on a OnePlus phone's CPU. Telugu is the weak spot: the small model scored 45% word error on real field clips. The 600M model scored 11.5% on synthetic dialogues, so we use it and test it on real speakers before quoting a number.</div>
+      </div>
+      <div class="stack-row rv">
+        <div class="sr-k"><b>3 Understand</b><span>Hexagon NPU, CPU fallback</span></div>
+        <div class="sr-c">Qwen3 1.7B (Q4_0) through llama.cpp's Hexagon backend, or Qualcomm GenieX with the same file. It only returns a recipe name and its details as JSON, about 20 to 40 tokens. Plan B: Gemma 4 E2B through LiteRT-LM on the GPU. If no model can answer, a keyword matcher picks the recipe.</div>
+        <div class="sr-s"><span class="st st-shown">Proven</span><span class="st st-assume">Assumed</span></div>
+        <div class="sr-e">Qwen3 1.7B: 45.1 tokens a second on the NPU and 35.6 on the CPU, measured on a Snapdragon 8 Elite Gen 5 phone. Gemma 4 E2B: 52 tokens a second, 0.3 s to the first token, on a Galaxy S26 Ultra. At last edition's finale, one team reported about 60 tokens a second for Qwen3 1.7B on the iQOO 15's NPU; that figure is theirs, not independently measured. The iQOO 16's new chip has no public numbers yet, and Qwen3's Telugu understanding isn't verified.</div>
+      </div>
+      <div class="stack-row rv">
+        <div class="sr-k"><b>4 Check</b><span>CPU</span></div>
+        <div class="sr-c">A rule-based gate: send, pay, delete, call and share are risky. Bharosa reads the action back and waits for a spoken “haan”, “avunu” or “yes”.</div>
+        <div class="sr-s"><span class="st st-ours">Our design</span></div>
+        <div class="sr-e">A fixed rule list decides what counts as risky, so a model mistake can't skip the question.</div>
+      </div>
+      <div class="stack-row rv">
+        <div class="sr-k"><b>5 Do</b><span>app process</span></div>
+        <div class="sr-c">Tested recipes run the steps, most reliable tool first: Android intents and Settings panels, then settings writes (WRITE_SECURE_SETTINGS granted once by adb), then other apps' AppFunctions, and the accessibility service only where no API exists, with a screen check after each tap.</div>
+        <div class="sr-s"><span class="st st-shown">Proven</span><span class="st st-ours">Our design</span></div>
+        <div class="sr-e">The Android APIs are documented. The library of 10 fixes and 10 tasks is ours to build; this web prototype runs six of them on mock screens. An app installed by adb needs “Allow restricted settings” before accessibility can be turned on.</div>
+      </div>
+      <div class="stack-row rv">
+        <div class="sr-k"><b>6 Speak</b><span>CPU</span></div>
+        <div class="sr-c">Android text to speech with an installed Telugu or Hindi voice, and large captions. Fallback: Piper or Indic tiny TTS through sherpa-onnx.</div>
+        <div class="sr-s"><span class="st st-shown">Proven</span><span class="st st-assume">Assumed</span></div>
+        <div class="sr-e">The voice models exist. Which Telugu and Hindi voices OriginOS in India ships is not yet checked.</div>
+      </div>
+      <div class="stack-row rv">
+        <div class="sr-k"><b>7 Built into the phone</b><span>app process</span></div>
+        <div class="sr-c">Every recipe is also published as an Android AppFunction, so a system agent such as vivo's Blue Heart Small V can call it.</div>
+        <div class="sr-s"><span class="st st-shown">Proven</span><span class="st st-assume">Assumed</span></div>
+        <div class="sr-e">vivo's Blue Heart Intelligent Open Platform already takes outside AppFunctions in China, and its guide recommends them for Android 17 and later. That India's iQOO 16 will do the same is assumed. A true system app would need vivo's signing keys, and iQOO has not agreed to anything.</div>
+      </div>
+      <div class="stack-row rv">
+        <div class="sr-k"><b>8 Measure</b><span>app process</span></div>
+        <div class="sr-c">Our own meter shows each stage's time, battery used and phone temperature, beside iQOO's HackTracker log.</div>
+        <div class="sr-s"><span class="st st-shown">Proven</span><span class="st st-ours">Our design</span></div>
+        <div class="sr-e">HackTracker's fields (battery, heat, memory, CPU and GPU load, agent steps) are listed on the Builders Cup rules page. Our budget per request, about 1 s to hear, 1 s to understand and 1 to 5 s to act, is a target to measure.</div>
+      </div>
+      <div class="stack-row rv">
+        <div class="sr-k"><b>9 Show</b><span>app process, laptop to mirror</span></div>
+        <div class="sr-c">A live readout of each step: what Bharosa heard, which recipe it picked and how, each check, each fix and the milliseconds per stage, mirrored to the stage screen. The app is built without Android's internet permission.</div>
+        <div class="sr-s"><span class="st st-shown">Proven</span><span class="st st-assume">Assumed</span></div>
+        <div class="sr-e">Without that permission Android blocks every network socket from Bharosa, and a judge can see it in App info. Whether a laptop may mirror the loaner phone at the finale is not yet confirmed with the organisers.</div>
+      </div>
+    </div>
+    <div class="stack-foot">
+      <div class="note-card"><div class="ctl-label">Memory while listening</div><p>About 2 to 3 GB in all, loaded only while Bharosa is listening: speech in about 350 MB (more with the 600M Telugu model), the planner about 1.1 to 1.5 GB, speech out about 50 to 150 MB. These are estimates from the figures above.</p></div>
+      <div class="note-card"><div class="ctl-label">If the model can't answer</div><p>Bharosa tries four steps in order: Qwen3 on the NPU, the same file on the CPU, a keyword matcher with no model at all, and a big-button list of the 20 recipes read aloud. When the phone reports severe heat, it skips to the keyword matcher. The readout shows which step answered.</p></div>
+      <div class="note-card"><div class="ctl-label">How a fix is found</div><p>Each fix reads the fault through a public Android API before it touches anything: Do Not Disturb from the notification manager, silent mode from the audio manager, Data Saver from the connectivity manager, text size from system settings. Then it fixes it and reads the setting back.</p></div>
+      <div class="note-card"><div class="ctl-label">First tests on a Snapdragon phone</div><p>Both models on 30 real Telugu and Hindi requests, the Telugu speech model on real speakers, 20 tasks back to back for battery and heat, each step of the fallback ladder forced on purpose, and whether OriginOS lets Bharosa own the side key.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- SHEET 04: demo -->
+<section id="demo" class="sheet demo">
+  <div class="wrap">
+    <div class="sheet-head"><span class="sheet-no">04</span><h2>Break it, then let Bharosa fix it</h2><span class="hand">the way a judge would try it</span></div>
+    <p class="sheet-lead">At the finale, a judge switches a setting off, puts the phone in airplane mode and says one sentence. This page simulates that in a browser. Pick a problem the phone has, or type what an elder would say. Bharosa finds the cause and fixes it on a mock Android phone, and the meter on the right counts the steps, the seconds and the cloud calls.</p>
+    <div class="demo-grid">
+      <!-- Controls -->
+      <aside class="panel controls">
+        <div class="ctl-block">
+          <div class="ctl-label">Language the user speaks</div>
+          <div class="seg" id="lang">
+            <button data-lang="te">తెలుగు</button>
+            <button data-lang="hi">हिन्दी</button>
+            <button data-lang="en" class="on">English</button>
+          </div>
+        </div>
+
+        <div class="ctl-block">
+          <div class="ctl-label">Fix: something on the phone is broken (start here)</div>
+          <div class="chips" id="chips-fix"></div>
+        </div>
+        <div class="ctl-block">
+          <div class="ctl-label">Do: everyday tasks</div>
+          <div class="chips" id="chips-do"></div>
+        </div>
+
+        <div class="ctl-block">
+          <div class="ctl-label">Or type what they would say</div>
+          <form id="ask" class="ask">
+            <input id="ask-in" type="text" autocomplete="off" placeholder="e.g. my phone storage is full">
+            <button type="button" id="mic" class="icon-btn" title="Speak (uses your browser's speech service)" aria-label="Speak">
+              <svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12z"/></svg>
+            </button>
+            <button type="submit" class="btn primary sm">Ask</button>
+          </form>
+          <div class="hint" id="ask-hint">Works in Telugu, Hindi or English.</div>
+        </div>
+
+        <div class="ctl-row">
+          <label class="switch"><input type="checkbox" id="tts"><span></span> Speak aloud</label>
+          <button class="btn ghost sm" id="reset">Reset phone</button>
+        </div>
+      </aside>
+
+      <!-- Phone -->
+      <div class="phone-col">
+        <div class="phone" id="phone">
+          <div class="cam"></div>
+          <div class="screen">
+            <div class="statusbar" id="statusbar"></div>
+            <div class="view" id="view"></div>
+            <div class="agent" id="agent">
+              <div class="agent-top">
+                <div class="orb" id="orb"><i></i><i></i><i></i></div>
+                <div class="agent-name">Bharosa <small id="agent-state">listening</small></div>
+              </div>
+              <div class="you" id="you"></div>
+              <div class="caption" id="caption">Tap a problem or a task to begin.</div>
+              <div class="confirm" id="confirm" hidden>
+                <button class="yes" id="yes">Yes</button>
+                <button class="no" id="no">No</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="phone-note">Interactive prototype of the Android app. The screens are mock-ups and all data is sample data.</div>
+      </div>
+
+      <!-- Trace -->
+      <aside class="panel trace">
+        <div class="trace-head">
+          <h3>What the agent is doing</h3>
+          <span class="badge-off" id="offline">Offline · on-device</span>
+        </div>
+        <div class="proof" id="proof" aria-live="polite">
+          <div><small>Steps</small><b id="pf-steps">0</b></div>
+          <div><small>Time</small><b id="pf-time">0.0 s</b></div>
+          <div><small>Cloud calls</small><b id="pf-cloud">0</b></div>
+        </div>
+        <ol class="pipe" id="pipe">
+          <li data-k="asr"><b>Speech to text</b><span>On-device recognition</span></li>
+          <li data-k="plan"><b>Planner</b><span>Small on-device LLM</span></li>
+          <li data-k="recipe"><b>Recipe</b><span id="recipe-name">tested fix or task</span></li>
+          <li data-k="act"><b>Act</b><span>Accessibility service and intents</span></li>
+          <li data-k="verify"><b>Check and speak</b><span>Verify, then text to speech</span></li>
+        </ol>
+        <div class="plan" id="plan" hidden>
+          <div class="ctl-label">Plan</div>
+          <ol id="plan-list"></ol>
+        </div>
+        <div class="ctl-label">Action log</div>
+        <div class="log" id="log"><div class="muted">Waiting for a request…</div></div>
+        <button class="btn ghost sm undo" id="undo" hidden>Undo what Bharosa changed</button>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- SHEET 05: where it helps -->
+<section class="sheet" id="sheet-use">
+  <div class="wrap">
+    <div class="sheet-head"><span class="sheet-no">05</span><h2>Where it helps</h2><span class="hand">who picks up the phone and says it</span></div>
+    <div class="use-grid">
+      <div class="note-card use"><div class="use-ico">👵</div><h3>Elders living alone</h3><p>Fix the phone without waiting for a family visit or a call. Medicine alarms and doctor appointments are set by voice.</p></div>
+      <div class="note-card use"><div class="use-ico">📱</div><h3>First-time smartphone users</h3><p>No English menus to learn. They say what is wrong in their own language and hear each step as it happens.</p></div>
+      <div class="note-card use"><div class="use-ico">📶</div><h3>Places with weak signal</h3><p>Speech, planning and voice run on the phone, so the fix works when the internet itself is what's broken.</p></div>
+      <div class="note-card use"><div class="use-ico">👨‍👩‍👧</div><h3>The family who gets the calls</h3><p>Fewer "my phone isn't working" calls. Every change is logged and can be undone in one sentence.</p></div>
+    </div>
+    <div class="two">
+      <div class="note-card">
+        <span class="tag fix">Fix</span>
+        <h3>Phone problems it repairs</h3>
+        <ul class="ticks">
+          <li>Messages not arriving: app notifications off, battery limits on the app</li>
+          <li>No internet: airplane mode on, Data Saver on, mobile data off</li>
+          <li>Storage full: clears temporary files, asks before deleting anything</li>
+          <li>Phone silent or on Do Not Disturb, screen text too small</li>
+          <li>Version one: ten common problems, each a tested recipe</li>
+        </ul>
+      </div>
+      <div class="note-card">
+        <span class="tag do">Do</span>
+        <h3>Everyday tasks it completes</h3>
+        <ul class="ticks">
+          <li>“Remind me to take my BP tablet at 8 every night”</li>
+          <li>“Add my eye doctor appointment on Friday at 11”</li>
+          <li>“Show me the way to the hospital”</li>
+          <li>Uses Android intents first, so common tasks don't depend on tapping through menus</li>
+          <li>Version one: ten everyday tasks, each a tested recipe</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SHEET 06: judges -->
+<section class="sheet" id="sheet-judge">
+  <div class="wrap">
+    <div class="sheet-head"><span class="sheet-no">06</span><h2>For the judges</h2><span class="hand">our case, criterion by criterion</span></div>
+    <div class="score-grid">
+      <div class="note-card score"><div class="score-k">Innovation</div><p>Phone agents that tap through apps already exist, from Gemini's new UI automation to open hackathon projects. None that we found repairs the phone itself. Bharosa's core is repair, offline, in Telugu and Hindi.</p></div>
+      <div class="note-card score"><div class="score-k">Mobile relevance</div><p>It works where only a phone can: inside Settings, through the accessibility service and system intents, with its models on the Snapdragon NPU. It has to run offline, because a broken connection is often the problem.</p></div>
+      <div class="note-card score"><div class="score-k">Feasibility</div><p>Standard Android APIs and small open models already measured on last year's Snapdragon chip, with a CPU fallback for the model. Version one is 20 tested recipes, not open-ended control of the phone.</p></div>
+      <div class="note-card score"><div class="score-k">Impact and business</div><p>Elders stop waiting for family or a service centre over small problems. For iQOO, each fix is a support call or a service-centre visit avoided. It can ship as an OriginOS feature or be licensed to other brands and telecom support apps.</p></div>
+    </div>
+    <div class="faq">
+      <div class="note-card"><div class="ctl-label">Why not Gemini?</div><p>Gemini's UI automation, previewed on the Galaxy S26 and Pixel 10, runs tasks inside food, grocery and ride apps. It doesn't claim to repair the phone, or to work offline in Telugu and Hindi.</p></div>
+      <div class="note-card"><div class="ctl-label">Why built in, not a Play Store app?</div><p>Google Play bars AI that plans and acts through the accessibility service on its own, unless the app is an accessibility tool. Bharosa's model only picks tested recipes, and every recipe is also an Android AppFunction, the standard vivo's own agent platform accepts in China. So vivo could ship the recipe library as a system feature without rebuilding it.</p></div>
+      <div class="note-card"><div class="ctl-label">What if the model gets it wrong?</div><p>It can only choose among tested recipes. Each recipe checks before and after it acts, risky steps wait for a spoken yes, and one sentence undoes every change.</p></div>
+    </div>
+    <div class="note-card demo-plan rv">
+      <div class="ctl-label">The finale demo</div>
+      <p>A judge switches off WhatsApp notifications or turns on Data Saver, puts the phone in airplane mode, and says “my messages aren't coming” in Telugu or Hindi. Bharosa finds the cause and fixes it on screen, while the big screen shows each step, the time it took and zero cloud calls. Then the judge asks for a nightly BP tablet reminder and an eye doctor appointment on Friday, and Bharosa sets both.</p>
+    </div>
+    <div class="safety-strip">
+      <div><b>Spoken yes first</b><span>Anything that sends, pays, deletes or could lose data waits for a spoken yes.</span></div>
+      <div><b>Undo</b><span>Every change is recorded, so one sentence puts the phone back.</span></div>
+      <div><b>Private</b><span>The screens it reads hold contacts and messages. None of it leaves the phone.</span></div>
+      <div><b>Offline</b><span>Bharosa has no internet permission. A map route is handed to the Maps app, which uses its own connection.</span></div>
+    </div>
+  </div>
+</section>
+
+<footer class="dfoot">
+  <div class="wrap dfoot-in">
+    <div><b>Bharosa</b> · Smart Living track, iQOO Builders Cup – India Edition</div>
+    <div class="muted">This page is an interactive web prototype of the Android app. The real app runs on the phone; the screens here are mock-ups with sample data.</div>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+<script src="story.js"></script>
+</body>
+</html>
