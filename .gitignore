@@ -1,0 +1,5 @@
+# Rendered video files are large; the source to rebuild them is in video/source
+*.mp4
+*.wav
+node_modules/
+.DS_Store
