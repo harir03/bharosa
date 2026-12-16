@@ -1,0 +1,10 @@
+# Template, not run yet. Replace appId once the app package exists.
+# Before running: .\tools\test\faults.ps1 dnd-on
+# Run: maestro test tools/test/maestro/fix_dnd.yaml
+appId: in.bharosa.app
+---
+- launchApp
+- tapOn: "Test request"          # debug button that plays a WAV instead of the mic
+- assertVisible: "Do Not Disturb is on"
+- tapOn: "Yes"                   # stands in for the spoken yes
+- assertVisible: "Fixed"
