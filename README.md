@@ -14,20 +14,89 @@ Shortlisted for Round 2, the prototype round. The five links (prototype, demo vi
 | [`docs/WIN_STRATEGY.md`](docs/WIN_STRATEGY.md) | How each criterion is won, the weak spots and what we do about each |
 | [`docs/PLAN.md`](docs/PLAN.md) | The day-by-day build plan with checkpoints and a cut list |
 
-### Build plan in short
+The build plan in simple steps, with the tool for each step, is under [Implementation plan](#implementation-plan-in-simple-steps) below.
 
-1. **17 Dec, skeleton that can't fail:** app with mic button, text box and live readout; keyword matcher; four real Fix recipes (Do Not Disturb, silent mode, Data Saver, an app's notifications), each with detect, fix and check.
-2. **18 Dec, voice:** sherpa-onnx Hindi and English (Telugu if the 600M model holds up), Android TTS, the spoken yes before risky steps, and three Do recipes (alarm, calendar, route).
-3. **19 Dec, model and ladder:** Qwen3 1.7B on the CPU through llama.cpp, picking only from the fixed recipe list; fallback to the keyword matcher and a big-button list; heat check; pass rate on 30 real requests; battery and heat over 20 tasks.
-4. **19 to 20 Dec, proof and submission:** short tests with older relatives, team video, demo video in airplane mode, deck with real numbers, APK in a GitHub Release, submitted by 8:00 PM IST on 20 Dec.
+## How Bharosa works
 
-NPU work (Hexagon or GenieX) waits for the Final; Round 2 allows any Android phone.
+![How one request moves through Bharosa, and which open-source tool does each step](docs/img/architecture.svg)
+
+Everything in the picture runs on the phone. The app asks for no INTERNET permission, so nothing the elder says leaves the phone.
+
+1. **Mic:** the elder taps one big button and speaks. Android's own `AudioRecord` records it.
+2. **Hear:** Silero VAD (run by sherpa-onnx) notices when speech starts and stops, so the elder doesn't have to press anything again. Each request is capped at about 10 seconds.
+3. **Speech to text:** IndicConformer (run by sherpa-onnx) turns Hindi, Telugu or English speech into text, offline.
+4. **Recipe picker:** Bharosa never invents steps. It only picks one recipe from a fixed list of tested fixes, plus its details (for example which app). It tries four ways in order, and the readout shows which one answered:
+   - a) Qwen3 1.7B through llama.cpp, allowed to answer only in a fixed JSON shape;
+   - b) a small embedding model that finds the closest recipe by meaning;
+   - c) a keyword matcher that knows the trigger words in all three scripts;
+   - d) a list of big buttons the elder can tap.
+5. **Heat check:** if the phone is too hot, Bharosa skips the model and goes straight to step b or c, so it never makes a hot phone worse.
+6. **Risk gate:** anything that sends, pays, deletes or calls is read back first. It goes ahead only on a spoken "haan", "avunu" or "yes". Anything else cancels.
+7. **Executors:** the fix itself. First choice is a plain Android intent or settings page, then a direct settings write, and only as a last resort an accessibility tap.
+8. **Check:** Bharosa reads the setting or the screen again to make sure the fix really worked, and says so if it didn't.
+9. **Speak:** Android's text-to-speech tells the elder what was wrong and what it fixed. sherpa-onnx TTS is the backup if the phone has no voice for that language.
+10. **Readout and log:** every step and its time in milliseconds shows live on screen and is saved to a file, so a judge can see exactly what happened.
+
+## The open-source tools and what each one is for
+
+Each tool below was checked for licence, network use and size in [`docs/OSS_REVIEW.md`](docs/OSS_REVIEW.md). Each has a GitHub issue where Hari decides whether we use it. Nothing is merged into `main` until he says so.
+
+| Step | Tool | What it does for Bharosa | Decision |
+| --- | --- | --- | --- |
+| 2, 3, 9 | sherpa-onnx (Apache-2.0) | Runs the speech detector, the speech-to-text model and the backup voice, all offline | [#2](https://github.com/harir03/bharosa/issues/2) |
+| 4a | llama.cpp (MIT) | Runs Qwen3 on the phone's CPU, and limits its answer to our recipe JSON | [#3](https://github.com/harir03/bharosa/issues/3) |
+| 4a | llama-bro, core modules only (Apache-2.0) | Kotlin wrapper so the app can call llama.cpp; also opens the NPU path for the Final | [#4](https://github.com/harir03/bharosa/issues/4) |
+| 4a | SmolChat's `smollm` module (Apache-2.0) | Backup Kotlin wrapper if llama-bro gives trouble | [#5](https://github.com/harir03/bharosa/issues/5) |
+| 4a, plan B | LiteRT-LM with Gemma 4 (Apache-2.0 code; Gemma 4 licence still to re-check) | Second way to run a model if llama.cpp is too slow | [#6](https://github.com/harir03/bharosa/issues/6) |
+| 4 | Ideas from Google's gallery app (FunctionGemma) | Shows how a small model picks one action from a list; we copy the idea, not the app | [#7](https://github.com/harir03/bharosa/issues/7) |
+| 4b | Sentence-Embeddings-Android + multilingual-e5-small | Picks a recipe by meaning without a language model | [#8](https://github.com/harir03/bharosa/issues/8) |
+| 7 | Shizuku API (optional) | Lets some settings change without accessibility, but needs setup after each reboot | [#9](https://github.com/harir03/bharosa/issues/9) |
+| 7, 8 | One file from droidpilot (MIT) | Starting point for the accessibility service that taps and reads the screen | [#10](https://github.com/harir03/bharosa/issues/10) |
+| Testing | Emulator, adb fault switches, Maestro | Create each fault on demand and replay the fix on a PC before the phone | [#11](https://github.com/harir03/bharosa/issues/11) |
+| Not used | Kev decision models | English only and no Android build yet; dropped for Round 2 | [#12](https://github.com/harir03/bharosa/issues/12) |
+
+## Implementation plan in simple steps
+
+The full day-by-day plan with checkpoints is in [`docs/PLAN.md`](docs/PLAN.md). This is the same order, with the tool each step uses. After step 1 the app can always be submitted; each later step is an upgrade we can drop if it slips.
+
+**Step 0, setup (16 Dec night)**
+- Make the Android project (Kotlin, Compose, no INTERNET permission) and pick the test phone.
+- Write 30 test requests in Hindi, English and Telugu with the recipe each should pick.
+- Set up the PC test kit: emulator, `tools/test/faults.ps1` to switch faults on and off, Maestro flows ([#11](https://github.com/harir03/bharosa/issues/11)).
+
+**Step 1, the part that can't fail (17 Dec)**
+- Home screen: big mic button, a text box, and the live readout.
+- Recipes as JSON files, and the keyword matcher (ladder step c). No model yet.
+- Four Fix recipes, each with detect, fix and check: Do Not Disturb, silent mode, Data Saver, one app's notifications.
+- The accessibility service for the notifications fix, started from the droidpilot file ([#10](https://github.com/harir03/bharosa/issues/10)).
+- Check: each fault, switched on with the adb script, is fixed from a typed request 10 times in a row.
+
+**Step 2, voice in and out (18 Dec)**
+- Add sherpa-onnx with Silero VAD and IndicConformer, Hindi first, then English, then Telugu if it holds up ([#2](https://github.com/harir03/bharosa/issues/2)).
+- Android text-to-speech for replies.
+- The risk gate with the spoken yes.
+- Three Do recipes: medicine alarm, doctor's visit in the calendar, route to a hospital.
+- Check: a spoken Hindi request is fixed and answered aloud in airplane mode.
+
+**Step 3, the model and the ladder (19 Dec, until 6 PM)**
+- Qwen3 1.7B on the CPU through llama.cpp and llama-bro, answering only in recipe JSON ([#3](https://github.com/harir03/bharosa/issues/3), [#4](https://github.com/harir03/bharosa/issues/4)). SmolChat or LiteRT-LM only if that fails ([#5](https://github.com/harir03/bharosa/issues/5), [#6](https://github.com/harir03/bharosa/issues/6)).
+- Wire the ladder: model, then embeddings ([#8](https://github.com/harir03/bharosa/issues/8), optional), then keywords, then big buttons.
+- Heat check that skips the model when the phone is hot.
+- Run the 30 test requests through each picker and write the pass rates here.
+- Check: pull the model file out and the app still works through the lower steps.
+
+**Step 4, proof and submission (19 to 20 Dec)**
+- Short tests with older relatives, the team video, and the demo video in airplane mode.
+- Deck with real numbers, APK in a GitHub Release, the five links checked.
+- Submit by 8 PM IST on 20 Dec.
+
+NPU work (llama.cpp's Hexagon backend through llama-bro) waits for the Final; Round 2 allows any Android phone.
 
 ## What is in this repo
 
 | Folder or file | What it holds |
 | --- | --- |
-| `docs/` | Deadlines, win strategy and the build plan for the prototype round |
+| `docs/` | Deadlines, win strategy, the build plan, the open-source review and the architecture picture (`docs/img/`) |
 | `stack.md` | The technical stack: on-device planner, recipes, fallbacks and the numbers behind each choice |
 | `source/` | The script that builds the pitch deck (`build.js`, PptxGenJS) and its slide images |
 | `Bharosa_iQOO_Builders_Cup.pptx` / `.pdf` | The exported pitch deck |
