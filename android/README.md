@@ -49,16 +49,45 @@ First run on a phone: allow the microphone, then the app opens Do Not Disturb ac
 | Thu 17 | Speech in: IndicConformer (Hindi int8, Telugu 600M int8) through sherpa-onnx, model files pushed with `adb push` (too big for the APK). Add 2 Do recipes: calendar reminder, call a saved contact (risky, spoken yes) | Same 10 requests by voice in airplane mode; write down speech time per request |
 | Fri 18 | Qwen3 1.7B Q4_0 through llama.cpp (CPU first, NPU if time) returns `{recipe, slots}` JSON from the fixed list; ladder picks model, then keywords; heat check skips the model at SEVERE | 30 written Telugu and Hindi requests: how many the model gets right vs the keyword matcher |
 | Sat 19 | Fix what failed. Two or three older relatives try 5 Fix and 5 Do requests, if the team can arrange it. Record the team video | Video recorded, README updated with real numbers |
-| Sun 20 | Buffer. Submit repo, video and deck as the portal asks | Submitted |
+| Sun 20 | Buffer. Team lead sends the five links from the portal before 23:59 IST | Five links sent |
 
-## Team video plan (one take, about 3 minutes, the real app)
+## The five Round 2 links (due Sun 20 Dec, 23:59 IST)
 
-1. **0:00** Each teammate on camera, name and role (15 s).
-2. **0:15** The phone on the table: airplane mode on, App info showing Bharosa has no internet permission.
-3. **0:35** A teammate breaks the phone on camera: turns on Do Not Disturb and silent. An elder (or teammate) says in Telugu "ఫోన్ మోగట్లేదు". The readout on the laptop mirror shows the checks, Bharosa asks, the person says "అవును", and the re-check passes. Someone calls the phone and it rings.
-4. **1:20** Hindi: "व्हाट्सएप के मैसेज नहीं आ रहे" opens WhatsApp's notification page and says which switch to press.
-5. **1:50** "అక్షరాలు చిన్నగా ఉన్నాయి" makes the text bigger; "టార్చ్ వెయ్యి" turns on the torch.
-6. **2:15** A request it doesn't understand: it says so and shows the big-button list instead of guessing.
-7. **2:35** What's next: speech and model numbers measured on the phone, and the AppFunctions path into OriginOS, stated as a plan, not a claim.
+The shortlist mail (Reskilll, 16 Dec) says the team lead sends these five links from the portal:
+
+1. **Prototype:** the debug APK from CI (or a laptop build), with install steps.
+2. **Demo video:** the real app doing the Fix and Do requests, outline below.
+3. **Team video:** 60 to 120 seconds, outline below.
+4. **Code repository:** this repo, with `android/` merged to main.
+5. **Pitch deck:** outline below, built from the Round 1 slide text.
+
+## Team video plan (one take, about 90 seconds, hard limit 120)
+
+1. **0:00** Each teammate on camera, name and role (20 s).
+2. **0:20** Why Bharosa: one line each on the elder in your family who calls you to fix their phone (20 s).
+3. **0:40** The phone on the table in airplane mode. A teammate turns on silent, the elder says "ఫోన్ మోగట్లేదు", says "అవును" when asked, and someone calls the phone and it rings (35 s).
+4. **1:15** What the four days built and what comes next, stated as plan, not claim (15 s).
+
+Film in one take with no cuts. Time it before recording; anything past 2:00 gets cut from step 2 first.
+
+## Demo video outline (one take, about 3 minutes, the real app)
+
+1. **0:00** Airplane mode on, App info showing Bharosa has no internet permission.
+2. **0:20** Telugu: silent phone fixed with a spoken yes, then re-checked; the phone rings.
+3. **1:00** Hindi: "व्हाट्सएप के मैसेज नहीं आ रहे" opens WhatsApp's notification page and says which switch to press.
+4. **1:30** "అక్షరాలు చిన్నగా ఉన్నాయి" makes text bigger; "టార్చ్ వెయ్యి" turns on the torch; an alarm by voice.
+5. **2:10** A request it doesn't understand: it says so and shows the big-button list.
+6. **2:30** The step log and thermal readout on the laptop mirror.
 
 Film the phone and the mirrored readout together (laptop beside the phone, one camera), with no cuts, so the judges see that nothing is staged.
+
+## Pitch deck outline (about 8 slides)
+
+1. Problem: elders depend on family to fix everyday phone faults.
+2. Bharosa: a voice helper in Telugu, Hindi and English that checks, asks, fixes and re-checks.
+3. Why offline: no internet permission, nothing leaves the phone.
+4. What works today: the five Fix and three Do recipes, with the demo video link.
+5. How it works: matcher, Fix recipes through public Android APIs, spoken yes gate, step log.
+6. Measured on the phone: speech accuracy, response time and heat, filled in only from real tests.
+7. Next: on-device model, more recipes, the AppFunctions path into OriginOS, as plan.
+8. Team.
