@@ -52,3 +52,31 @@ None of the remaining picks blocks a merge on licence or security grounds, provi
 - Removed submodules: android-vad, Shizuku (app), Mika, Kev. `.gitmodules`, the picks doc and the notices updated to match.
 - `docs/OSS_PICKS.md`: Mika's commit date said 17 Dec UTC; it's 16 Dec 2026 16:21 UTC (17 Dec 00:21 in China). Fixed while marking it dropped. Added the module limits for llama-bro, SmolChat and gallery.
 - `THIRD_PARTY_NOTICES.md`: added the Gemma notice line for if FunctionGemma ships, and the Qualcomm line for llama-bro's Hexagon libraries.
+
+## Second pass: testing doc, adb fault switches, Maestro flow (scout commit 3579c71)
+
+Reviewed 16 Dec 2026. The scout's commit is cherry-picked onto this branch, followed by my fixes. Nothing here was run: this environment has no adb, no PowerShell and no emulator.
+
+### What each adb command changes on a device
+
+| Fault | Command | What it changes | Undo | Verdict |
+|---|---|---|---|---|
+| datasaver-on/off | `cmd netpolicy set restrict-background true/false` | Turns on Data Saver for the whole phone: every app loses background data | `datasaver-off` | Keep |
+| dnd-on/off | `cmd notification set_dnd priority/off` | Turns Do Not Disturb to "priority only" / off | `dnd-off` | Keep |
+| font-small/normal | `settings put system font_scale 0.85/1.0` | Writes the phone's own font size setting; stays after the test | `font-normal`, or `restore` if the phone was not at 1.0 | Keep |
+| dim | `settings put system screen_brightness 10` | Writes the brightness setting. **Was a no-op with auto-brightness on**, so I added `screen_brightness_mode 0` first | `restore` (there was no undo before) | Fixed |
+| timeout-short | `settings put system screen_off_timeout 15000` | Screen sleeps after 15 s; stays after the test | `restore` (there was no undo before) | Fixed |
+| hot | `cmd thermalservice override-status 4` | Locks the thermal status every app sees until reset or reboot. **The doc called 4 "severe"; in Android's constants 4 is critical and 3 is severe** | `cool` | Fixed: `hot` is now 3, `critical` is 4 |
+| cool | `cmd thermalservice reset` | Clears the override | | Keep |
+
+Nothing in the script is destructive: no install, uninstall, `pm clear`, file deletion or factory reset. Everything runs as adb's shell user, which only needs USB or wireless debugging turned on; no root and no extra app. The real risk was leaving a borrowed or judge's phone changed, because three settings had no undo. So I added `save` (records font, brightness, brightness mode and timeout to `tools/test/saved-settings.txt`, git-ignored) and `restore` (puts them back and turns off Data Saver, DND and the thermal override), plus a `-Serial` option for when the emulator and a phone are both connected.
+
+Two command sources are thin: the DND values come from a user forum post that shows `priority` and `off` only, and `override-status` from an AOSP-based tree (e Foundation's fork), whose help says it "sets and locks the thermal status". Neither is confirmed on OriginOS.
+
+### Maestro template
+
+Keep. The flow is valid Maestro syntax with a placeholder `appId`. One rule added as a comment: the "Test request" button (plays a WAV instead of the mic) and the tappable "Yes" must exist only in debug builds. In a release build they would let anyone skip the spoken yes before a risky step.
+
+### Testing doc
+
+Keep, with the thermal line corrected and a "save first, restore after" line added. Its main claim, that no PC tool reproduces OriginOS and that speed numbers need the real phone, is sound. I did not re-check its outside facts (device-farm free tiers, the Firebase Test Lab shutdown date, Samsung Remote Test Lab models, vivo's cloud service); treat them as the scout's reading on 16 Dec.

@@ -58,14 +58,14 @@ Emulator controls that matter for Bharosa (developer.android.com, "Extended cont
 
 ## 4. Making faults and heat on purpose (adb, emulator or phone)
 
-`tools/test/faults.ps1` wraps these for Windows PowerShell. None was run in this pass; test each on the emulator first.
+`tools/test/faults.ps1` wraps these for Windows PowerShell. None was run in this pass; test each on the emulator first. Run `.\faults.ps1 save` before the first fault and `.\faults.ps1 restore` after, so a borrowed phone goes back the way it came (brightness, font and timeout are written into the phone's own settings and stay after the test).
 
 | Fault | Command | Source |
 |---|---|---|
 | Data Saver on / off | `adb shell cmd netpolicy set restrict-background true` / `false` | developer.android.com, "Optimize network data usage" |
 | Do Not Disturb on / off | `adb shell cmd notification set_dnd priority` / `off` | forum.mudita.com, "How to: Do not disturb with ADB" |
 | Font size, brightness, screen timeout | `adb shell settings put system font_scale 0.85`, `... screen_brightness 10`, `... screen_off_timeout 15000` | Standard `settings` keys named in stack.md section 3a |
-| Phone hot (for the fallback ladder) | `adb shell cmd thermalservice override-status 4` (4 = severe), then `adb shell cmd thermalservice reset` | `override-status` and `reset` appear in the thermal service's shell commands in an AOSP-based tree (e Foundation's android_frameworks_base commit fd769f99); availability on OriginOS **not checked** |
+| Phone hot (for the fallback ladder) | `adb shell cmd thermalservice override-status 3` (3 = severe; 4 = critical; never 5 or 6, which mean emergency and shutdown), then `adb shell cmd thermalservice reset`. The override locks the reported status until reset or a reboot, so other apps see it too | `override-status` and `reset` appear in the thermal service's shell commands in an AOSP-based tree (e Foundation's android_frameworks_base commit fd769f99); availability on OriginOS **not checked** |
 | Phone on silent | No ADB command confirmed. Set it in the emulator or phone by hand, or let Bharosa's own debug screen call `AudioManager.setRingerMode` | – |
 
 ## 5. Test frameworks
