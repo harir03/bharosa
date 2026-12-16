@@ -2,10 +2,6 @@
 	path = third_party/hear/sherpa-onnx
 	url = https://github.com/k2-fsa/sherpa-onnx
 	shallow = true
-[submodule "third_party/hear/android-vad"]
-	path = third_party/hear/android-vad
-	url = https://github.com/gkonovalov/android-vad
-	shallow = true
 [submodule "third_party/understand/llama.cpp"]
 	path = third_party/understand/llama.cpp
 	url = https://github.com/ggml-org/llama.cpp
@@ -34,19 +30,7 @@
 	path = third_party/do/Shizuku-API
 	url = https://github.com/RikkaApps/Shizuku-API
 	shallow = true
-[submodule "third_party/do/Shizuku"]
-	path = third_party/do/Shizuku
-	url = https://github.com/RikkaApps/Shizuku
-	shallow = true
 [submodule "third_party/do/droidpilot"]
 	path = third_party/do/droidpilot
 	url = https://github.com/youichi-uda/droidpilot
-	shallow = true
-[submodule "third_party/do/Mika"]
-	path = third_party/do/Mika
-	url = https://github.com/wangzan101/Mika
-	shallow = true
-[submodule "third_party/research/kev"]
-	path = third_party/research/kev
-	url = https://github.com/jaredpalmer/kev
 	shallow = true
