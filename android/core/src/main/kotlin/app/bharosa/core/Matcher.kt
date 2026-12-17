@@ -150,7 +150,7 @@ object Matcher {
             // Slot evidence counts only beside a real keyword, so "Monday" or
             // "8" alone never picks a recipe.
             if (hits.isNotEmpty() && id == RecipeId.CALENDAR_ADD && Slots.day(norm) != null) bonus++
-            if (hits.isNotEmpty() && id == RecipeId.SET_ALARM && Slots.time(norm) != null) bonus++
+            if (hits.isNotEmpty() && id == RecipeId.SET_ALARM && (Slots.time(norm) ?: Slots.inMinutes(norm)) != null) bonus++
             if (id == RecipeId.CALLS_SILENT && isMakeCall(tokens, hits)) return@map Match(id, 0, emptyList())
             val at = hits.map { Slots.indexOf(tokens, it) }.minOrNull() ?: -1
             Match(id, hits.sumOf { weight(it) } + bonus, hits, at = at)
@@ -280,6 +280,8 @@ object Matcher {
             RecipeId.APP_NOTIFICATIONS -> findApp(norm)?.let { slots["package"] = it }
             RecipeId.SET_ALARM -> {
                 time()
+                // "in 10 minutes": no clock hour; the alarm recipe asks for the time until it reads inMinutes.
+                if ("hour" !in slots) Slots.inMinutes(norm)?.let { slots["inMinutes"] = it.toString() }
                 Slots.repeat(norm)?.let { slots["repeat"] = it }
                 Slots.label(norm)?.let { slots["label"] = it }
             }

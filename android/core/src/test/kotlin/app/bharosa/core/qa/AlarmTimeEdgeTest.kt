@@ -6,7 +6,6 @@ import app.bharosa.core.fix.Alarm
 import app.bharosa.core.fix.Spoken
 import app.bharosa.core.match.Slots
 import java.time.LocalDateTime
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -59,20 +58,17 @@ class AlarmTimeEdgeTest {
         assertEquals(LocalDateTime.of(2026, 12, 19, 0, 30), Alarm.nextRing(LocalDateTime.of(2026, 12, 18, 0, 30, 10), 0, 30))
     }
 
-    @Ignore("BUG: '12 at night' / 'रात 12 बजे' / 'రాత్రి 12 గంటలకు' give 12:00 (noon), not 00:00: Slots.time only maps 12 to 0 for 'am'/'midnight' (core/match/Slots.kt:197-198)")
     @Test fun twelveAtNightIsMidnight() {
         assertEquals(0 to 0, t("alarm at 12 at night"))
         assertEquals(0 to 0, t("रात 12 बजे अलार्म"))
         assertEquals(0 to 0, t("రాత్రి 12 గంటలకు అలారం"))
     }
 
-    @Ignore("BUG: 'take 2 tablets at 8 pm' gives hour 14: Slots.time takes the first 1-2 digit number in the sentence, not the one after 'at'/'baje' (core/match/Slots.kt:180-182)")
     @Test fun aCountBeforeTheTimeIsNotTheHour() {
         assertEquals(20 to 0, t("remind me to take 2 tablets at 8 pm"))
         assertEquals(20 to 0, t("रात 8 बजे 2 गोली याद दिलाना"))
     }
 
-    @Ignore("BUG: 'remind me in 10 minutes' gives an alarm at 10:00; relative times are not read and the number is taken as the hour (core/match/Slots.kt:180-182)")
     @Test fun relativeTimeIsNotAClockHour() {
         assertNull(t("remind me in 10 minutes"))
     }

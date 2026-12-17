@@ -140,20 +140,39 @@ object Slots {
 
     // ---- time -----------------------------------------------------------
 
-    private val evening = listOf("pm", "evening", "night", "tonight", "शाम", "रात", "sham", "shaam", "raat",
-        "సాయంత్రం", "రాత్రి", "sayantram", "ratri", "raatri").map(::norm)
+    /** Words that make 1-11 an afternoon or evening hour. */
+    private val pmWords = listOf("pm", "evening", "afternoon", "शाम", "दोपहर", "sham", "shaam", "dopahar",
+        "dopehar", "సాయంత్రం", "మధ్యాహ్నం", "sayantram", "madhyahnam").map(::norm)
+    /** Night words: 12 at night is 00:00, 1-3 at night stay early morning, 4-11 add 12. */
+    private val nightWords = listOf("night", "tonight", "रात", "raat", "rat", "రాత్రి", "ratri", "raatri",
+        "rathri").map(::norm)
+    private val evening = pmWords + nightWords
     private val partOfDay = evening + listOf("am", "morning", "सुबह", "subah", "subha", "ఉదయం", "udayam",
         "పొద్దున", "podduna", "at", "by").map(::norm)
-    private val hourCue = listOf("baje", "बजे", "o", "oclock", "am", "pm", "గంట", "ganta", "gantalaku",
-        "gantaki").map(::norm)
+    private val hourCue = listOf("baje", "बजे", "o", "oclock", "am", "pm", "గంట", "గంటలకు", "గంటకు", "గంటకి", "ganta",
+        "gantalaku", "gantaki").map(::norm)
+
+    /** A number followed by one of these is a length of time ("in 10 minutes"), never a clock hour. */
+    private val minuteUnits = listOf("minute", "minutes", "min", "mins", "minat", "minit", "मिनट", "मिनिट",
+        "నిమిష", "నిముష", "nimisham", "nimishala", "nimishallo").map(::norm)
+    private val hourUnits = listOf("hour", "hours", "hr", "hrs", "ghanta", "ghante", "ghanton", "घंटा", "घंटे",
+        "घंटों", "గంటల్లో", "గంటలో", "gantallo", "gantalo").map(::norm)
+    /** Telugu "2 గంటల తర్వాత" (after 2 hours): గంటల is a length only before "after". */
+    private val teluguHoursThenAfter = listOf("గంటల", "gantala").map(::norm)
+    private val afterWords = listOf("తర్వాత", "తరువాత", "tarvata", "taruvata").map(::norm)
+    /** A number followed by one of these is a count ("2 tablets"), never a clock hour. */
+    private val countNouns = listOf("tablet", "tablets", "pill", "pills", "goli", "goliyan", "गोली", "गोलियां",
+        "गोलियाँ", "మాత్ర", "matra", "mathra", "times", "baar", "बार", "సార్లు", "sarlu", "days", "din", "दिन",
+        "రోజు", "roju", "glass", "गिलास", "spoon", "चम्मच").map(::norm)
 
     private val numberWords: Map<String, Int> = buildMap {
         listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
             .forEachIndexed { i, w -> put(w, i + 1) }
+        put("fifteen", 15); put("twenty", 20); put("thirty", 30)
         // Roman "do" (two) is left out: it is also the Hindi "please" verb ending.
         listOf("एक", "दो", "तीन", "चार", "पांच", "छह", "सात", "आठ", "नौ", "दस", "ग्यारह", "बारह")
             .forEachIndexed { i, w -> put(norm(w), i + 1) }
-        put(norm("पाँच"), 5); put(norm("छः"), 6)
+        put(norm("पाँच"), 5); put(norm("छः"), 6); put(norm("पंद्रह"), 15); put(norm("बीस"), 20); put(norm("तीस"), 30)
         listOf("ek", "", "teen", "char", "paanch", "chhe", "saat", "aath", "nau", "das", "gyarah", "barah")
             .forEachIndexed { i, w -> if (w.isNotEmpty()) put(w, i + 1) }
         listOf("ఒకటి", "రెండు", "మూడు", "నాలుగు", "ఐదు", "ఆరు", "ఏడు", "ఎనిమిది", "తొమ్మిది", "పది", "పదకొండు", "పన్నెండు")
@@ -162,41 +181,110 @@ object Slots {
             "padakondu", "pannendu").forEachIndexed { i, w -> put(w, i + 1) }
     }
 
+    /** One number heard in the sentence, at token `at`. */
+    private class Num(val at: Int, val value: Int, val minute: Int?, val suffix: String, val digits: Boolean)
+
+    private fun digitsToAscii(norm: String) =
+        norm.map { if (it.isDigit() && it.code >= 128) '0' + Character.getNumericValue(it) else it }.joinToString("")
+
+    private val digitToken = Regex("^(\\d{1,2})(?::(\\d{2}))?(\\D*)$")
+
+    private fun numbers(t: List<String>): List<Num> {
+        val out = mutableListOf<Num>()
+        var i = 0
+        while (i < t.size) {
+            val d = digitToken.find(t[i])
+            if (d != null) {
+                var minute = d.groupValues[2].takeIf { it.isNotEmpty() }?.toInt()
+                val suffix = d.groupValues[3]
+                // "7 30": a bare two-digit number right after the hour is its minutes.
+                val next = t.getOrNull(i + 1)
+                var used = 1
+                if (minute == null && suffix.isEmpty() && next != null && Regex("^\\d{2}$").matches(next)) {
+                    minute = next.toInt(); used = 2
+                }
+                out += Num(i, d.groupValues[1].toInt(), minute, suffix, true)
+                i += used; continue
+            }
+            if (t[i].any { it.isDigit() }) { i++; continue }   // 3+ digits, phone numbers and the like
+            val n = numberWords[t[i]] ?: numberWords.entries.firstOrNull { (w, _) ->
+                w.any { it.code >= 128 } && t[i].startsWith(w) && t[i].length - w.length <= 3
+            }?.value
+            if (n != null) out += Num(i, n, null, t[i].removePrefix(numberWords.keys.firstOrNull { t[i].startsWith(it) } ?: ""), false)
+            i++
+        }
+        return out
+    }
+
+    private fun isAny(token: String?, words: List<String>) = token != null && words.any { tokenIs(token, it) }
+
+    /** Minutes from now when the number is a length of time, else null. */
+    private fun lengthMinutes(n: Num, t: List<String>): Int? {
+        val next = t.getOrNull(n.at + if (n.digits && n.minute != null && !t[n.at].contains(':')) 2 else 1)
+        val unit = n.suffix.ifEmpty { next }
+        return when {
+            isAny(unit, minuteUnits) -> n.value
+            isAny(unit, hourUnits) -> n.value * 60
+            isAny(unit, teluguHoursThenAfter) && isAny(t.getOrNull(n.at + 2), afterWords) -> n.value * 60
+            else -> null
+        }
+    }
+
+    private fun isCount(n: Num, t: List<String>) = isAny(n.suffix.ifEmpty { t.getOrNull(n.at + 1) }, countNouns)
+
+    /** Said next to a time word: "at 8", "8 baje", "8 pm", "8:30", "రాత్రి 8", "8 గంటలకు". */
+    private fun isCued(n: Num, t: List<String>): Boolean {
+        if (n.minute != null && n.digits) return true
+        val after = if (n.minute != null) t.getOrNull(n.at + 2) else t.getOrNull(n.at + 1)
+        val prev = t.getOrNull(n.at - 1)
+        return isAny(n.suffix.takeIf { it.isNotEmpty() }, hourCue + listOf("కి", "కు")) ||
+            isAny(after, hourCue) || isAny(prev, partOfDay)
+    }
+
     /**
      * Reads a time such as "7", "7:30", "7 30", "7 baje", "subah 6", "8 baje
      * raat", "రాత్రి 8", "ఉదయం 6", "शाम 7", "आठ बजे", "రాత్రి ఎనిమిది గంటలకు".
-     * Digits in Devanagari or Telugu script are read too. Evening words add
-     * 12 hours. A number written as a word counts only beside a time word,
-     * so "do" or "ek" in ordinary speech is never an hour. Returns null when
-     * there is no hour, and the alarm recipe then asks for it. "Half past" /
-     * "साढ़े" are not read yet.
+     * Digits in Devanagari or Telugu script are read too.
+     *
+     * Which number is the hour: a number next to a time word wins ("take 2
+     * tablets at 8 pm" is 20:00). A length of time ("in 10 minutes",
+     * "10 मिनट में", "10 నిమిషాల్లో") or a count ("2 tablets") is never the
+     * hour; see [inMinutes] for the length. With no time word, the first
+     * other digit number counts ("alarm 7"); a number written as a word counts
+     * only beside a time word, so "do" or "ek" in ordinary speech is never an hour.
+     *
+     * Part of day: "pm"/evening words add 12 to 1-11. Night words add 12 to
+     * 4-11, keep 1-3 (two at night is 02:00) and make 12 midnight (00:00),
+     * as do "am" and "midnight". Returns null when there is no hour, and the
+     * alarm recipe then asks for it. "Half past" / "साढ़े" are not read yet.
      */
     fun time(norm: String): Pair<Int, Int>? {
-        val s = norm.map { if (it.isDigit() && it.code >= 128) '0' + Character.getNumericValue(it) else it }
-            .joinToString("")
-        val t = tokens(s)
-        var hour: Int? = null
-        var minute = 0
-        val m = Regex("(?<!\\d)(\\d{1,2})(?:[: ](\\d{2}))?(?!\\d)").find(s)
-        if (m != null) {
-            hour = m.groupValues[1].toInt()
-            minute = m.groupValues[2].ifEmpty { "0" }.toInt()
-        } else {
-            for (i in t.indices) {
-                val n = numberWords[t[i]] ?: numberWords.entries.firstOrNull { (w, _) ->
-                    w.any { it.code >= 128 } && t[i].startsWith(w) && t[i].length - w.length <= 3
-                }?.value ?: continue
-                val next = t.getOrNull(i + 1)
-                val prev = t.getOrNull(i - 1)
-                val cued = (next != null && hourCue.any { tokenIs(next, it) }) ||
-                    (prev != null && partOfDay.any { tokenIs(prev, it) })
-                if (cued) { hour = n; break }
-            }
+        val t = tokens(digitsToAscii(norm))
+        val nums = numbers(t).filter { lengthMinutes(it, t) == null && !isCount(it, t) }
+        val pick = nums.firstOrNull { isCued(it, t) } ?: nums.firstOrNull { it.digits } ?: return null
+        var hour = pick.value
+        val minute = pick.minute ?: 0
+        if (hour > 23 || minute > 59) return null
+        val pm = pmWords.any { indexOf(t, it) >= 0 } || pick.suffix == "pm"
+        val am = indexOf(t, "am") >= 0 || pick.suffix == "am"
+        val night = nightWords.any { indexOf(t, it) >= 0 }
+        when {
+            hour == 12 && (am || indexOf(t, "midnight") >= 0 || (night && !pm)) -> hour = 0
+            hour in 1..11 && pm -> hour += 12
+            hour in 4..11 && night && !am -> hour += 12
         }
-        if (hour == null || hour > 23 || minute > 59) return null
-        if (hour in 1..11 && evening.any { indexOf(t, it) >= 0 }) hour += 12
-        if (hour == 12 && (indexOf(t, "am") >= 0 || indexOf(t, "midnight") >= 0)) hour = 0
         return hour to minute
+    }
+
+    /**
+     * Minutes from now for a relative time: "in 10 minutes", "after 2 hours",
+     * "10 मिनट में", "2 घंटे बाद", "10 నిమిషాల్లో", "2 గంటల తర్వాత". Null when
+     * none is said. The matcher puts it in slot "inMinutes" and leaves hour
+     * empty, so the alarm recipe asks for a clock time until it reads this slot.
+     */
+    fun inMinutes(norm: String): Int? {
+        val t = tokens(digitsToAscii(norm))
+        return numbers(t).firstNotNullOfOrNull { lengthMinutes(it, t) }?.takeIf { it in 1..24 * 60 }
     }
 
     private fun norm(s: String): String = app.bharosa.core.Matcher.normalize(s)

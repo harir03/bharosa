@@ -72,3 +72,9 @@ te-r-22,te,"phone sound raavatledu, evaru call chesina vinipinchatledu",CALLS_SI
 hi-r-23,hi,beta ko call karo,NONE,
 te-23,te,మా అబ్బాయికి కాల్ చేయి,NONE,
 te-24,te,కాల్ వస్తే ఫోన్ మోగట్లేదు,CALLS_SILENT,
+en-22,en,Remind me to take 2 tablets at 8 pm,SET_ALARM,hour=20;minute=0
+en-23,en,Remind me in 10 minutes,SET_ALARM,inMinutes=10
+en-25,en,Set an alarm for 12 at night,SET_ALARM,hour=0;minute=0
+hi-26,hi,10 मिनट में अलार्म लगा दो,SET_ALARM,inMinutes=10
+te-26,te,10 నిమిషాల్లో అలారం పెట్టు,SET_ALARM,inMinutes=10
+te-27,te,రాత్రి 12 గంటలకు అలారం పెట్టు,SET_ALARM,hour=0;minute=0
