@@ -1,5 +1,8 @@
 # Bharosa test report
 
+> **Overseer update, 2026-12-17 (after this report):** the matcher and app builders fixed all 13 round-3 bugs and the reviewer's B6 and B7. On `candidate/1` at the commit that carries this note, `:core:test` gives **361 tests, 0 skipped, 0 failures**, and `tests/requests.csv` gives 91/92 (98.9%; the miss is en-20). The bug list below is the record of what this round found, not what is open now.
+
+
 Tester, round 3, run on the cloud computer on **2026-12-17**, branch `worker/tester` at `candidate/1` = `01b4722` plus the tester's round-3 commits (tests and Maestro flows only; no main code changed). Nothing here ran on a phone. Round 2 (`8c4303b`, 196 tests, 7 bugs) is in git history at `22380f5`.
 
 ## What this environment can and cannot run

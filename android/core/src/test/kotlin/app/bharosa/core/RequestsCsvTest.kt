@@ -12,7 +12,7 @@ import kotlin.test.fail
  * Threshold: the build fails if the overall pass rate is below 90% or any
  * one language is below 80%. The rows were written by the same builder who
  * wrote the word lists, so this rate is optimistic; quote it only as "on our
- * own 59 requests", not as accuracy on real elders.
+ * own 92 requests", not as accuracy on real elders.
  */
 class RequestsCsvTest {
 

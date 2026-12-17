@@ -20,7 +20,7 @@ The build plan in simple steps, with the tool for each step, is under [Implement
 
 ![How one request moves through Bharosa, and which open-source tool does each step](docs/img/architecture.svg)
 
-Everything in the picture runs on the phone. The app asks for no INTERNET permission, so nothing the elder says leaves the phone.
+Everything in the picture runs on the phone. The app asks for no INTERNET permission, so Bharosa itself sends nothing. Speech is heard on the phone by sherpa-onnx once its models are installed; until then, or for a language it has no model for, the phone's own speech service is used, which may use the internet unless airplane mode is on.
 
 1. **Mic:** the elder taps one big button and speaks. Android's own `AudioRecord` records it.
 2. **Hear:** Silero VAD (run by sherpa-onnx) notices when speech starts and stops, so the elder doesn't have to press anything again. Each request is capped at about 10 seconds.
