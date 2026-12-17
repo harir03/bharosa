@@ -1,0 +1,2 @@
+# Everything fetch_models.* downloads: native libraries and model weights. Never commit.
+out/
