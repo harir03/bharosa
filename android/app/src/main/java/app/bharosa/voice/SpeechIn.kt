@@ -1,0 +1,39 @@
+package app.bharosa.voice
+
+import app.bharosa.Lang
+import app.bharosa.core.voice.ListenTiming
+
+/**
+ * Speech in: listens for one utterance in [Lang] (capped at about 10 s, see
+ * core's ListenLimits) and hands back the text.
+ *
+ * Contract for every implementation:
+ * - [listen] calls `onText` once, on the main thread, with the text or null
+ *   when nothing usable was heard.
+ * - After [stop], the pending `onText` is not called.
+ * - A new [listen] cancels the one before it.
+ */
+interface SpeechIn {
+    /** True if this can listen at all on this phone (for some language). */
+    val available: Boolean
+
+    fun listen(lang: Lang, onText: (String?) -> Unit)
+
+    fun stop()
+
+    /** Engine and model this would use for [lang], one line for the readout. */
+    fun engineFor(lang: Lang): String
+
+    /** Timings of the last finished listen, or null before the first. */
+    val lastTiming: ListenTiming?
+}
+
+/** Speech out: says [text] in [lang], then calls `then` on the main thread (at once if it cannot speak). */
+interface SpeechOut {
+    fun say(lang: Lang, text: String, then: () -> Unit = {})
+
+    fun shutdown()
+}
+
+/** Language code used for model folders: te, hi, en. */
+val Lang.code: String get() = locale.language
