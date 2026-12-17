@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -17,14 +18,15 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import app.bharosa.core.Confirm
+import app.bharosa.core.Ladder
 import app.bharosa.core.RecipeId
 import app.bharosa.core.Stage
 import app.bharosa.core.Step
+import app.bharosa.core.flow.BigButtons
 import app.bharosa.core.flow.Did
 import app.bharosa.core.flow.Flow
 import app.bharosa.core.flow.FlowPort
 import app.bharosa.core.flow.Found
-import app.bharosa.core.flow.MatcherPicker
 import app.bharosa.core.flow.Meter
 import app.bharosa.core.flow.MeterSample
 import app.bharosa.core.flow.Readout
@@ -34,14 +36,18 @@ import app.bharosa.ui.FirstRun
 import app.bharosa.ui.PhoneMeter
 import app.bharosa.ui.RecipeBridge
 import app.bharosa.ui.StepLog
+import app.bharosa.voice.VoiceSet
+import app.bharosa.voice.Voices
 import java.io.File
 
 /**
  * One screen: pick a language, tap the mic (or type, or tap a problem), and
- * watch the readout. The request itself runs in core's Flow; this Activity is
- * its FlowPort (recipes, speech, the Yes/No buttons) and draws every Step on
- * screen and into files/steps.jsonl, so a judge on the mirrored big screen
- * sees what the phone understood, what it did and how long each stage took.
+ * watch the readout. The request itself runs in core's Flow over the fallback
+ * ladder (keywords only today; rungs skipped while the phone is SEVERE hot or
+ * worse); this Activity is its FlowPort (recipes, speech, the Yes/No buttons,
+ * undo) and draws every Step on screen and into files/steps.jsonl, so a judge
+ * on the mirrored big screen sees what the phone understood, which rung
+ * answered, what it did and how long each stage took.
  *
  * Phone-only, untested: everything in this file. It compiles against
  * android-all (API 35) on the cloud computer; it has not run on a phone.
@@ -49,8 +55,9 @@ import java.io.File
 class MainActivity : Activity() {
 
     private var lang = Lang.TE
-    private lateinit var ear: Ear
-    private lateinit var mouth: Mouth
+    private lateinit var voices: VoiceSet
+    /** voices.input.engineFor(lang), read when the language changes, after a listen and on resume. */
+    private var engine = "?"
     private lateinit var bridge: RecipeBridge
     private lateinit var phone: PhoneMeter
     private lateinit var log: StepLog
@@ -84,29 +91,42 @@ class MainActivity : Activity() {
         log = StepLog(File(filesDir, "steps.jsonl"))
         bridge = RecipeBridge(this)
         phone = PhoneMeter(this)
-        flow = Flow(port, MatcherPicker::pick)   // swap in the matcher builder's Ladder when it lands
-        ear = Ear(this) { t -> runOnUiThread { flow.note(t) } }
-        mouth = Mouth(this) { t -> runOnUiThread { flow.note(t) } }
+        flow = Flow(port, Ladder.keywordsOnly()) { hot() }
+        voices = Voices.create(this, ::line)
+        voices.input.prepare(lang)
+        engine = voices.input.engineFor(lang)
         home = buildHome()
         if (FirstRun.done(this)) showHome() else showFirstRun()
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
         flow.note("Bharosa $version. No internet permission. Log: ${log.file.path}")
+        flow.note("Voice in (${lang.tag}): $engine")
     }
+
+    /** A line from the voice engines; they may call from a background thread. */
+    private fun line(t: String) = runOnUiThread { flow.note(t) }
+
+    /** Ladder rule: heavy rungs are skipped at THERMAL_STATUS_SEVERE or worse. Read fresh for every request. */
+    private fun hot(): Boolean = (phone.thermal() ?: PowerManager.THERMAL_STATUS_NONE) >= PowerManager.THERMAL_STATUS_SEVERE
 
     override fun onResume() {
         super.onResume()
         firstRun?.refresh()
+        // Back from a Settings page a fix opened: read it back and log a VERIFY step.
+        flow.back()
+        engine = voices.input.engineFor(lang)
         main.removeCallbacks(ticker)
         main.post(ticker)
     }
 
     override fun onPause() {
+        flow.left()
         main.removeCallbacks(ticker)
         super.onPause()
     }
 
     override fun onDestroy() {
-        ear.stop(); mouth.shutdown(); log.close()
+        main.removeCallbacks(ticker)
+        voices.release(); log.close()
         super.onDestroy()
     }
 
@@ -134,18 +154,22 @@ class MainActivity : Activity() {
         override fun detect(id: RecipeId, slots: Map<String, String>): Found = bridge.detect(id, slots)
         override fun fix(id: RecipeId, slots: Map<String, String>): Did = bridge.fix(id, slots)
         override fun verify(id: RecipeId, slots: Map<String, String>): Found? = bridge.verify(id, slots)
+        override fun undo(id: RecipeId): Did? = bridge.undo(id)
+        override fun verifyDelayMs(id: RecipeId): Long = bridge.verifyDelayMs(id)
+        /** Posted on the main looper, so the flow never blocks the main thread while it waits. */
+        override fun later(ms: Long, then: () -> Unit) { main.postDelayed({ then() }, ms) }
 
         override fun say(text: String, then: () -> Unit) {
             caption.text = text
-            mouth.say(lang, text, then)
+            voices.output.say(lang, text, then)
         }
 
         /** Listens for haan / avunu / yes; the on-screen Yes and No buttons answer too. */
         override fun askYes(then: (Reply) -> Unit) {
             awaiting = then
             yesNo.visibility = View.VISIBLE
-            if (hasMic() && ear.available) {
-                ear.listen(lang) { text ->
+            if (hasMic() && voices.input.available) {
+                voices.input.listen(lang) { text ->
                     if (awaiting == null) return@listen          // already answered by a tap
                     if (text.isNullOrBlank()) {
                         // Nothing heard: keep Yes/No up and wait for a tap. Silence never acts.
@@ -159,7 +183,7 @@ class MainActivity : Activity() {
 
         override fun stopAsking() {
             awaiting = null
-            ear.stop()
+            voices.input.stop()
             yesNo.visibility = View.GONE
         }
 
@@ -197,7 +221,7 @@ class MainActivity : Activity() {
     private fun deliver(reply: Reply) {
         val cb = awaiting ?: return
         awaiting = null
-        ear.stop()
+        voices.input.stop()
         yesNo.visibility = View.GONE
         cb(reply)
     }
@@ -225,7 +249,7 @@ class MainActivity : Activity() {
 
     private fun refreshHeader() {
         header.text = Readout.header(reading.thermal, reading.batteryPct, reading.tempC, lastTotalMs, flow.elapsedMs())
-        status.text = "Language: ${lang.label}  ·  Picker: keyword matcher (no model loaded, tokens/s —)  ·  Offline"
+        status.text = "Language: ${lang.label}  ·  Voice in: $engine  ·  Picker: ladder, keyword matcher (no model in this build, tokens/s —)  ·  Offline"
     }
 
     // ---- input ------------------------------------------------------------
@@ -234,9 +258,17 @@ class MainActivity : Activity() {
 
     private fun mic() {
         if (!hasMic()) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC); return }
+        val ear = voices.input
         if (!ear.available) { flow.note("No speech recognizer on this phone; type or tap instead"); return }
         val t0 = System.nanoTime()
-        ear.listen(lang) { flow.heard(it, "voice", (System.nanoTime() - t0) / 1e6) }
+        val before = ear.lastTiming
+        ear.listen(lang) { text ->
+            // HEARD shows the wait the speaker feels: ms from the end of speech to text, when the engine reports it.
+            val t = ear.lastTiming?.takeIf { it !== before }
+            val ms = t?.afterSpeechMs?.toDouble() ?: t?.totalMs?.toDouble() ?: ((System.nanoTime() - t0) / 1e6)
+            engine = ear.engineFor(lang)
+            flow.heard(text, "voice", ms, t?.line())
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -297,7 +329,13 @@ class MainActivity : Activity() {
         for (l in Lang.entries) {
             langs.addView(Button(this).apply {
                 text = l.label; textSize = 18f; isAllCaps = false
-                setOnClickListener { lang = l; refreshHeader(); flow.note("Language: ${l.tag}") }
+                setOnClickListener {
+                    lang = l
+                    voices.input.prepare(l)          // load the speech model for this language early, if there is one
+                    engine = voices.input.engineFor(l)
+                    refreshHeader()
+                    flow.note("Language: ${l.tag}. Voice in: $engine")
+                }
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
         col.addView(langs)
@@ -325,7 +363,14 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(90), 1f))
         col.addView(yesNo, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
-        col.addView(title("Step readout"))
+        val readoutRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        readoutRow.addView(title("Step readout"), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        // Puts back what the last request changed (same as saying "undo", "वापस करो", "వెనక్కి").
+        readoutRow.addView(Button(this).apply {
+            text = "↩ వెనక్కి · वापस · Undo"; textSize = 16f; isAllCaps = false   // needs native check
+            setOnClickListener { flow.undo("tap") }
+        })
+        col.addView(readoutRow)
         readout = TextView(this).apply {
             typeface = Typeface.MONOSPACE; textSize = 12f
             setBackgroundColor(Color.rgb(20, 20, 20)); setTextColor(Color.rgb(170, 255, 170))
@@ -339,9 +384,7 @@ class MainActivity : Activity() {
             col.addView(Button(this).apply {
                 textSize = 18f; isAllCaps = false; gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 text = "${label.te}  ·  ${label.hi}  ·  ${label.en}"
-                setOnClickListener {
-                    flow.tapped(id, if (id == RecipeId.SET_ALARM) mapOf("hour" to "6", "minute" to "0") else emptyMap())
-                }
+                setOnClickListener { flow.tapped(id, BigButtons.slots(id)) }
             })
         }
         col.addView(Button(this).apply {

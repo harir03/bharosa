@@ -9,6 +9,7 @@ import app.bharosa.Say
 import app.bharosa.core.RecipeId
 import app.bharosa.core.flow.Did
 import app.bharosa.core.flow.Found
+import app.bharosa.core.flow.VerifyPolicy
 import app.bharosa.core.flow.Words
 
 fun Say.words() = Words(en, hi, te)
@@ -16,9 +17,9 @@ fun Check.found() = Found(fault, readout, say.words())
 fun Outcome.did() = Did(done, readout, say.words(), opened)
 
 /**
- * The flow's detect, fix and verify, over Recipes.all. A RecipeId with no
- * recipe yet (CALENDAR_ADD and NAVIGATE until the recipes builder adds them)
- * throws, and the flow reports that as an ERROR step without changing anything.
+ * The flow's detect, fix, verify and undo, over Recipes.all. A RecipeId with
+ * no recipe throws, and the flow reports that as an ERROR step without
+ * changing anything (today every RecipeId has one; VerifyPolicyTest checks).
  */
 class RecipeBridge(private val ctx: Context, private val recipes: Map<RecipeId, Recipe> = Recipes.all) {
 
@@ -33,11 +34,19 @@ class RecipeBridge(private val ctx: Context, private val recipes: Map<RecipeId, 
     fun fix(id: RecipeId, slots: Map<String, String>): Did = recipe(id).fix(ctx, slots).did()
 
     /**
-     * Fix recipes read their setting again through Recipe.verify. Do recipes
-     * get null ("no read-back"): their detect, which verify defaults to,
-     * always reports the task as still to do, so it would read as a FAIL.
-     * Flip this once Do recipes have a real verify (see the report).
+     * Every Fix recipe, and the Do recipes that override verify (SET_ALARM,
+     * CALENDAR_ADD; list in core VerifyPolicy, checked against Recipes.kt by
+     * VerifyPolicyTest), read back through Recipe.verify. TORCH_ON, VOLUME_UP
+     * and NAVIGATE get null ("no read-back"): their verify is the default
+     * detect, which always reports the task as still to do, so it would read
+     * as a FAIL.
      */
     fun verify(id: RecipeId, slots: Map<String, String>): Found? =
-        if (id.kind == RecipeId.Kind.DO) null else recipe(id).verify(ctx, slots).found()
+        if (VerifyPolicy.hasVerify(id)) recipe(id).verify(ctx, slots).found() else null
+
+    /** The clock app sets an alarm after ACTION_SET_ALARM returns; wait this long before reading it back. */
+    fun verifyDelayMs(id: RecipeId): Long = VerifyPolicy.delayMs(id)
+
+    /** Recipe.undo; null when the recipe cannot undo (DATA_SAVER, CALENDAR_ADD, NAVIGATE). */
+    fun undo(id: RecipeId): Did? = recipe(id).undo(ctx)?.did()
 }
