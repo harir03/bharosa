@@ -55,6 +55,19 @@ Each tool below was checked for licence, network use and size in [`docs/OSS_REVI
 | Testing | Emulator, adb fault switches, Maestro | Create each fault on demand and replay the fix on a PC before the phone | [#11](https://github.com/harir03/bharosa/issues/11) |
 | Not used | Kev decision models | English only and no Android build yet; dropped for Round 2 | [#12](https://github.com/harir03/bharosa/issues/12) |
 
+### Reference apps for the parts still to build
+
+Four open-source Android voice agents were read on 17 Dec 2026 (all MIT). Three send the screen and voice to OpenAI and the fourth needs a Mac, so we borrow how they built the phone side, not their code paths. [`docs/REFERENCES.md`](docs/REFERENCES.md) has the details and the build order.
+
+| Step | Pattern we follow | From |
+| --- | --- | --- |
+| Open | Pick Bharosa as the digital assistant, so the side key opens it; Quick Settings tile and home widget | reference app C, reference app A |
+| 1-2 | Stop talking as soon as the elder talks over a read-back | reference app C |
+| 6 | At the yes, check the screen is unchanged; never tap pay, send or delete buttons; stop on OTP or card screens | reference app B |
+| 7 | Accessibility service that clicks the switch by its label, never in a locked phone, a permission dialog or a password field | reference app B, reference app A |
+| 7 | A see-through pointer shows which switch is about to be tapped, before the yes | reference app A |
+| 8 | Re-read the switch after each tap | reference app B |
+
 ## Implementation plan in simple steps
 
 The full day-by-day plan with checkpoints is in [`docs/PLAN.md`](docs/PLAN.md). This is the same order, with the tool each step uses. After step 1 the app can always be submitted; each later step is an upgrade we can drop if it slips.
