@@ -38,7 +38,13 @@ internal class QaPort(var lang: String = "en-IN") : FlowPort {
     override fun verify(id: RecipeId, slots: Map<String, String>): Found? {
         calls += "verify $id"; return Found(false, listOf("ok"), Words("", "", ""))
     }
-    override fun say(text: String, then: () -> Unit) { nanos += 1_000_000; then() }
+    /** Undo is recorded like a fix, so a test can prove it never ran. */
+    override fun undo(id: RecipeId): Did {
+        calls += "undo $id"; nanos += 1_000_000
+        return Did(true, "put back $id", Words("Put back.", "वापस कर दिया।", "వెనక్కి పెట్టాను."))
+    }
+    val said = mutableListOf<String>()
+    override fun say(text: String, then: () -> Unit) { said += text; nanos += 1_000_000; then() }
     override fun askYes(then: (Reply) -> Unit) { calls += "ask"; pendingAsk = then }
     override fun stopAsking() { calls += "stopAsking"; pendingAsk = null }
     override fun showButtons() { buttonsShown++ }
@@ -48,4 +54,5 @@ internal class QaPort(var lang: String = "en-IN") : FlowPort {
 
     fun answer(r: Reply) { val cb = pendingAsk ?: error("no ask pending"); pendingAsk = null; cb(r) }
     val fixed: Boolean get() = calls.any { it.startsWith("fix ") }
+    val undone: Boolean get() = calls.any { it.startsWith("undo ") }
 }
