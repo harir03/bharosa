@@ -1,0 +1,71 @@
+# Bharosa test requests. Columns: id,lang,text,expected_recipe,expected_slots
+# lang: en = English, hi = Hindi (Devanagari, or Roman/Hinglish when the id has -r), te = Telugu (script, or Roman when the id has -r).
+# expected_recipe: a RecipeId, NONE (must give no match, so the app shows the big-button list), or A+B for a compound request.
+# expected_slots: key=value pairs joined by ';' (only these keys are checked); for a compound request, one group per recipe joined by '|'.
+# Written by the matcher builder (Claude), not by elders or native speakers. Hindi and Telugu rows NEED A NATIVE SPEAKER CHECK before any number from them is quoted.
+id,lang,text,expected_recipe,expected_slots
+en-01,en,My phone does not ring when someone calls,CALLS_SILENT,
+en-02,en,WhatsApp messages have stopped coming,APP_NOTIFICATIONS,package=com.whatsapp
+en-03,en,The internet is not working on my phone,DATA_SAVER,
+en-04,en,"The letters are too small, I cannot read",TEXT_TOO_SMALL,
+en-05,en,"The screen is very dark, I can hardly see",SCREEN_DIM,
+en-06,en,"Turn on the torch, it is dark here",TORCH_ON,
+en-07,en,Wake me up at 5 in the morning,SET_ALARM,hour=5;minute=0
+en-08,en,"Make the volume louder, I can't hear anything",VOLUME_UP,
+en-09,en,Remind me to take my BP tablet at 8 every night,SET_ALARM,hour=20;minute=0;repeat=daily;label=bp tablet
+en-10,en,Add my eye doctor appointment on Friday,CALENDAR_ADD,day=FRIDAY;title=eye doctor
+en-11,en,Show me the way to the hospital,NAVIGATE,destination=hospital
+en-12,en,Remind me to take my BP tablet at 8 every night and add my eye doctor on Friday,SET_ALARM+CALENDAR_ADD,hour=20;minute=0;repeat=daily|day=FRIDAY;title=eye doctor
+en-13,en,My son is coming home on Sunday,NONE,
+en-14,en,What a lovely morning,NONE,
+en-15,en,Please take me to the medical shop,NAVIGATE,destination=pharmacy
+en-16,en,Set an alarm for 6:30 am every day,SET_ALARM,hour=6;minute=30;repeat=daily
+en-17,en,Notifications from PhonePe are not showing,APP_NOTIFICATIONS,package=com.phonepe.app
+en-18,en,"Nobody can call me, the phone stays silent",CALLS_SILENT,
+en-19,en,Call my son Ravi,NONE,
+hi-01,hi,"फोन की घंटी नहीं बजती, कॉल का पता नहीं चलता",CALLS_SILENT,
+hi-02,hi,व्हाट्सएप पर मैसेज नहीं आ रहे,APP_NOTIFICATIONS,package=com.whatsapp
+hi-r-03,hi,mere phone mein internet nahi chal raha,DATA_SAVER,
+hi-04,hi,"अक्षर बहुत छोटे हैं, पढ़ नहीं पाती",TEXT_TOO_SMALL,
+hi-r-05,hi,screen bahut andhera ho gaya hai,SCREEN_DIM,
+hi-06,hi,टॉर्च जला दो,TORCH_ON,
+hi-07,hi,सुबह 6 बजे का अलार्म लगा दो,SET_ALARM,hour=6;minute=0
+hi-r-08,hi,"awaaz badha do, kuch sunai nahi deta",VOLUME_UP,
+hi-09,hi,रोज़ रात 8 बजे बीपी की गोली की याद दिलाना,SET_ALARM,hour=20;minute=0;repeat=daily;label=बीपी की गोली
+hi-10,hi,शुक्रवार को आँख के डॉक्टर का अपॉइंटमेंट जोड़ दो,CALENDAR_ADD,day=FRIDAY;title=आँख के डॉक्टर
+hi-r-11,hi,aspatal ka rasta batao,NAVIGATE,destination=hospital
+hi-r-12,hi,har raat 8 baje BP ki goli yaad dilana aur shukravar ko aankh ke doctor ka appointment daal do,SET_ALARM+CALENDAR_ADD,hour=20;minute=0;repeat=daily;label=bp ki goli|day=FRIDAY;title=aankh ke doctor
+hi-13,hi,मेरा पोता कल आएगा,NONE,
+hi-r-14,hi,aaj mausam bahut accha hai,NONE,
+hi-r-15,hi,mujhe hospital le chalo,NAVIGATE,destination=hospital
+hi-r-16,hi,phone ka volume badhao,VOLUME_UP,
+hi-17,hi,नेट बहुत धीमा चल रहा है,DATA_SAVER,
+hi-r-18,hi,"phone silent pe chala gaya, call nahi sunai deti",CALLS_SILENT,
+hi-19,hi,रात आठ बजे दवाई का अलार्म लगा दो,SET_ALARM,hour=20;minute=0
+hi-20,hi,मंदिर का रास्ता बताओ,NAVIGATE,destination=temple
+te-01,te,ఫోన్ కి కాల్ వస్తే మోగట్లేదు,CALLS_SILENT,
+te-02,te,వాట్సాప్ మెసేజులు రావట్లేదు,APP_NOTIFICATIONS,package=com.whatsapp
+te-r-03,te,naa phone lo internet raavatledu,DATA_SAVER,
+te-04,te,"అక్షరాలు చాలా చిన్నగా ఉన్నాయి, చదవలేకపోతున్నాను",TEXT_TOO_SMALL,
+te-r-05,te,screen chala cheekatiga undi,SCREEN_DIM,
+te-r-06,te,torch veyyi,TORCH_ON,
+te-07,te,ఉదయం 5 గంటలకు అలారం పెట్టు,SET_ALARM,hour=5;minute=0
+te-r-08,te,"volume penchu, emi vinapadatledu",VOLUME_UP,
+te-09,te,ప్రతి రోజు రాత్రి 8 గంటలకు బీపీ మాత్ర వేసుకోమని గుర్తు చేయి,SET_ALARM,hour=20;minute=0;repeat=daily;label=బీపీ మాత్ర
+te-10,te,శుక్రవారం కంటి డాక్టర్ అపాయింట్‌మెంట్ క్యాలెండర్ లో పెట్టు,CALENDAR_ADD,day=FRIDAY;title=కంటి డాక్టర్
+te-11,te,ఆసుపత్రికి దారి చూపించు,NAVIGATE,destination=hospital
+te-12,te,ప్రతి రోజు రాత్రి 8 గంటలకు బీపీ మాత్ర గుర్తు చేయి శుక్రవారం కంటి డాక్టర్ ని క్యాలెండర్ లో పెట్టు,SET_ALARM+CALENDAR_ADD,hour=20;minute=0;repeat=daily|day=FRIDAY;title=కంటి డాక్టర్
+te-r-13,te,prathi roju ratri 8 ki bp matra gurthu cheyyi mariyu sukravaram kanti doctor appointment pettu,SET_ALARM+CALENDAR_ADD,hour=20;minute=0;repeat=daily;label=bp matra|day=FRIDAY;title=kanti doctor
+te-14,te,మా అబ్బాయి ఆదివారం వస్తాడు,NONE,
+te-15,te,ఈరోజు వాతావరణం బాగుంది,NONE,
+te-r-16,te,naaku hospital ki daari cheppu,NAVIGATE,destination=hospital
+te-17,te,"స్క్రీన్ చాలా డిమ్ గా ఉంది, ఏమీ కనిపించట్లేదు",SCREEN_DIM,
+te-18,te,ఫోన్‌పే నోటిఫికేషన్లు రావట్లేదు,APP_NOTIFICATIONS,package=com.phonepe.app
+te-19,te,రాత్రి ఎనిమిది గంటలకు అలారం పెట్టు,SET_ALARM,hour=20;minute=0
+te-r-20,te,maa intiki daari chupinchu,NAVIGATE,destination=home
+en-20,en,I am not getting any sound when my daughter phones me,CALLS_SILENT,
+en-21,en,Please put my knee doctor visit on Monday in the calendar,CALENDAR_ADD,day=MONDAY;title=knee doctor
+hi-r-21,hi,kal subah 7 baje utha dena,SET_ALARM,hour=7;minute=0
+hi-22,hi,डॉक्टर के पास ले चलो,NAVIGATE,destination=hospital
+te-21,te,నా ఫోన్ లో అక్షరాలు పెద్దగా చేయి,TEXT_TOO_SMALL,
+te-r-22,te,"phone sound raavatledu, evaru call chesina vinipinchatledu",CALLS_SILENT,
