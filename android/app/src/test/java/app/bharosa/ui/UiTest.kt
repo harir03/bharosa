@@ -67,7 +67,7 @@ class UiTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(FirstRun.done(app))
         assertTrue(texts(a.window.decorView).any { it.contains("Step readout") })
-        assertTrue(texts(a.window.decorView).any { it.startsWith("Cloud calls: 0") })
+        assertTrue(texts(a.window.decorView).any { it.startsWith("Bharosa network calls: 0") })
     }
 
     @Test fun typedRequestRunsTheFlowAndWritesTheLog() {

@@ -35,6 +35,18 @@ class ManifestTest {
         assertEquals("@xml/data_extraction_rules", app.getAttributeNS(android, "dataExtractionRules"))
     }
 
+    /** Review B3: a FONT_SCALE fix (and dark mode, display size) must not recreate the Activity mid-request. */
+    @Test fun mainActivityHandlesItsOwnConfigChanges() {
+        val act = manifest.all("activity").single { it.getAttributeNS(android, "name") == ".MainActivity" }
+        val changes = act.getAttributeNS(android, "configChanges").split('|').toSet()
+        val needed = setOf("fontScale", "density", "uiMode", "locale", "layoutDirection", "orientation",
+            "screenSize", "screenLayout", "smallestScreenSize", "keyboardHidden")
+        assertTrue(changes.containsAll(needed), "missing from configChanges: ${needed - changes}")
+        val main = file("app/src/main/java/app/bharosa/MainActivity.kt").readText()
+        assertTrue(main.contains("override fun onConfigurationChanged("), "MainActivity must redraw on a config change")
+        assertTrue(main.contains("main.removeCallbacksAndMessages(null)"), "onDestroy must drop posted callbacks")
+    }
+
     @Test fun queriesCoverEveryPackageTheMatcherCanName() {
         val queried = manifest.all("queries").single().all("package").map { it.getAttributeNS(android, "name") }.toSet()
         val matcher = file("core/src/main/kotlin/app/bharosa/core/Matcher.kt").readText()

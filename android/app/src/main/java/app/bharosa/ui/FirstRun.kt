@@ -16,6 +16,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import app.bharosa.core.flow.VoiceClaims
 import app.bharosa.core.flow.Words
 import app.bharosa.service
 
@@ -49,11 +50,8 @@ class FirstRun(private val activity: Activity, private val onDone: () -> Unit) {
     val items: List<Item> = listOf(
         Item(
             Words("Microphone", "माइक्रोफ़ोन", "మైక్రోఫోన్"),
-            Words(
-                "So Bharosa can hear you. It listens only after you tap the big button, and nothing leaves the phone.",
-                "ताकि भरोसा आपकी बात सुन सके। यह सिर्फ़ बड़ा बटन दबाने के बाद सुनता है, और कुछ भी फ़ोन से बाहर नहीं जाता।",  // needs native check
-                "భరోసా మీ మాట వినడానికి. పెద్ద బటన్ నొక్కిన తర్వాతే వింటుంది, ఏదీ ఫోన్ నుండి బయటకు వెళ్ళదు.",              // needs native check
-            ),
+            // Review B4: the mic also opens by itself to hear a yes, and the phone's speech service may use the internet.
+            VoiceClaims.MIC_WHY,
             { hasMic(activity) },
             ::openMic,
         ),

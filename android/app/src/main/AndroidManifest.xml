@@ -44,9 +44,14 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         tools:targetApi="31">
+        <!-- configChanges (review B3): the TEXT_TOO_SMALL fix writes FONT_SCALE, which
+             would otherwise destroy and recreate this Activity mid-request (speech cut
+             off, readout and undo lost). MainActivity.onConfigurationChanged redraws
+             the screen instead. "keyboard" covers a hardware keyboard (scrcpy) attaching. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:configChanges="fontScale|density|uiMode|locale|layoutDirection|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

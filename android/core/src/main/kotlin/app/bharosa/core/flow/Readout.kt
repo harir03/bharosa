@@ -25,8 +25,11 @@ object Readout {
     }
 
     /**
-     * The header line judges read on the mirrored screen. Cloud calls is a
-     * constant 0: the app has no INTERNET permission, so it cannot make one.
+     * The header line judges read on the mirrored screen. "Bharosa network
+     * calls" is a constant 0 and says only what is true: Bharosa has no
+     * INTERNET permission, so it cannot make one. It does not claim the
+     * phone's own speech service stays offline; [VoiceClaims] says that per
+     * request (review B4).
      */
     fun header(
         thermalStatus: Int?,
@@ -35,7 +38,7 @@ object Readout {
         lastTotalMs: Double?,
         liveMs: Double?,
     ): String = buildString {
-        append("Cloud calls: 0")
+        append(VoiceClaims.NETWORK)
         append("  ·  Heat: ").append(thermalStatus?.let { Meter.thermalName(it) } ?: "?")
         batteryTempC?.let { append(String.format(Locale.US, " (%.1f °C)", it)) }
         append("  ·  Battery: ").append(batteryPct?.let { "$it%" } ?: "?")

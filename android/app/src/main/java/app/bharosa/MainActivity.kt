@@ -3,6 +3,7 @@ package app.bharosa
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -10,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
@@ -32,6 +34,9 @@ import app.bharosa.core.flow.MeterSample
 import app.bharosa.core.flow.Readout
 import app.bharosa.core.flow.Reply
 import app.bharosa.core.flow.Summary
+import app.bharosa.core.flow.TypedInput
+import app.bharosa.core.flow.VoiceClaims
+import app.bharosa.core.voice.Engine
 import app.bharosa.ui.FirstRun
 import app.bharosa.ui.PhoneMeter
 import app.bharosa.ui.RecipeBridge
@@ -58,6 +63,10 @@ class MainActivity : Activity() {
     private lateinit var voices: VoiceSet
     /** voices.input.engineFor(lang), read when the language changes, after a listen and on resume. */
     private var engine = "?"
+    /** Which engine serves [lang] now (sherpa = on this phone, Android = the phone's speech service), for the privacy lines (review B4). */
+    private var engineKind = Engine.ANDROID
+    /** Set in onDestroy: callbacks that arrive later (TTS, the alarm's delayed verify, voice threads) do nothing. */
+    private var destroyed = false
     private lateinit var bridge: RecipeBridge
     private lateinit var phone: PhoneMeter
     private lateinit var log: StepLog
@@ -94,16 +103,43 @@ class MainActivity : Activity() {
         flow = Flow(port, Ladder.keywordsOnly()) { hot() }
         voices = Voices.create(this, ::line)
         voices.input.prepare(lang)
-        engine = voices.input.engineFor(lang)
+        readEngine()
         home = buildHome()
         if (FirstRun.done(this)) showHome() else showFirstRun()
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
         flow.note("Bharosa $version. No internet permission. Log: ${log.file.path}")
-        flow.note("Voice in (${lang.tag}): $engine")
+        flow.note("Voice in (${lang.tag}): ${VoiceClaims.voiceIn(engineKind)}. $engine")
     }
 
     /** A line from the voice engines; they may call from a background thread. */
-    private fun line(t: String) = runOnUiThread { flow.note(t) }
+    private fun line(t: String) = runOnUiThread { if (!destroyed) flow.note(t) }
+
+    private fun readEngine() {
+        engine = voices.input.engineFor(lang)
+        engineKind = voices.input.choice(lang).engine
+    }
+
+    /**
+     * Review B3: the manifest declares configChanges, so a font-size fix
+     * (FONT_SCALE), display size, dark mode or rotation no longer destroys
+     * the Activity mid-request; Flow (with its undo), the voices and the
+     * readout lines survive. Text sizes were turned into pixels when the
+     * views were built, so the screen is built again here with the new
+     * configuration, keeping what it showed. Phone-only, untested.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (destroyed) return
+        val captionText = caption.text
+        val typedText = typed.text.toString()
+        val yesNoShown = yesNo.visibility
+        home = buildHome()
+        caption.text = captionText
+        typed.setText(typedText)
+        yesNo.visibility = yesNoShown
+        if (firstRun != null) showFirstRun() else showHome()
+        flow.note("Screen settings changed (text size, display size, dark mode or rotation): screen redrawn, request kept")
+    }
 
     /** Ladder rule: heavy rungs are skipped at THERMAL_STATUS_SEVERE or worse. Read fresh for every request. */
     private fun hot(): Boolean = (phone.thermal() ?: PowerManager.THERMAL_STATUS_NONE) >= PowerManager.THERMAL_STATUS_SEVERE
@@ -113,7 +149,7 @@ class MainActivity : Activity() {
         firstRun?.refresh()
         // Back from a Settings page a fix opened: read it back and log a VERIFY step.
         flow.back()
-        engine = voices.input.engineFor(lang)
+        readEngine()
         main.removeCallbacks(ticker)
         main.post(ticker)
     }
@@ -125,7 +161,11 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        main.removeCallbacks(ticker)
+        destroyed = true
+        // Review B3 / should-fix 10: drop every posted callback (ticker, the alarm's delayed verify),
+        // so nothing runs against this Activity or writes to the closed log after this.
+        main.removeCallbacksAndMessages(null)
+        awaiting = null
         voices.release(); log.close()
         super.onDestroy()
     }
@@ -157,18 +197,22 @@ class MainActivity : Activity() {
         override fun undo(id: RecipeId): Did? = bridge.undo(id)
         override fun verifyDelayMs(id: RecipeId): Long = bridge.verifyDelayMs(id)
         /** Posted on the main looper, so the flow never blocks the main thread while it waits. */
-        override fun later(ms: Long, then: () -> Unit) { main.postDelayed({ then() }, ms) }
+        override fun later(ms: Long, then: () -> Unit) { main.postDelayed({ if (!destroyed) then() }, ms) }
 
         override fun say(text: String, then: () -> Unit) {
+            if (destroyed) return
             caption.text = text
             voices.output.say(lang, text, then)
         }
 
         /** Listens for haan / avunu / yes; the on-screen Yes and No buttons answer too. */
         override fun askYes(then: (Reply) -> Unit) {
+            if (destroyed) return
             awaiting = then
             yesNo.visibility = View.VISIBLE
             if (hasMic() && voices.input.available) {
+                readEngine()
+                flow.note(VoiceClaims.listeningForYes(engineKind))
                 voices.input.listen(lang) { text ->
                     if (awaiting == null) return@listen          // already answered by a tap
                     if (text.isNullOrBlank()) {
@@ -249,7 +293,7 @@ class MainActivity : Activity() {
 
     private fun refreshHeader() {
         header.text = Readout.header(reading.thermal, reading.batteryPct, reading.tempC, lastTotalMs, flow.elapsedMs())
-        status.text = "Language: ${lang.label}  ·  Voice in: $engine  ·  Picker: ladder, keyword matcher (no model in this build, tokens/s —)  ·  Offline"
+        status.text = VoiceClaims.status(lang.label, engineKind)
     }
 
     // ---- input ------------------------------------------------------------
@@ -262,12 +306,16 @@ class MainActivity : Activity() {
         if (!ear.available) { flow.note("No speech recognizer on this phone; type or tap instead"); return }
         val t0 = System.nanoTime()
         val before = ear.lastTiming
+        val chosen = ear.choice(lang).engine
         ear.listen(lang) { text ->
+            if (destroyed) return@listen
             // HEARD shows the wait the speaker feels: ms from the end of speech to text, when the engine reports it.
             val t = ear.lastTiming?.takeIf { it !== before }
             val ms = t?.afterSpeechMs?.toDouble() ?: t?.totalMs?.toDouble() ?: ((System.nanoTime() - t0) / 1e6)
             engine = ear.engineFor(lang)
-            flow.heard(text, "voice", ms, t?.line())
+            // Review B4: the engine that actually produced this text, so the readout says where the audio went.
+            engineKind = t?.engine ?: chosen
+            flow.heard(text, "voice", ms, VoiceClaims.heardDetail(engineKind, t?.line()))
         }
     }
 
@@ -278,8 +326,9 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Should-fix 8: a blank box sends nothing, so a stray Go or Enter never cancels a pending yes. */
     private fun go() {
-        val t = typed.text.toString()
+        val t = TypedInput.text(typed.text.toString()) ?: return
         typed.setText("")
         flow.heard(t, "typed")
     }
@@ -332,9 +381,9 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     lang = l
                     voices.input.prepare(l)          // load the speech model for this language early, if there is one
-                    engine = voices.input.engineFor(l)
+                    readEngine()
                     refreshHeader()
-                    flow.note("Language: ${l.tag}. Voice in: $engine")
+                    flow.note("Language: ${l.tag}. Voice in: ${VoiceClaims.voiceIn(engineKind)}. $engine")
                 }
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
@@ -350,7 +399,16 @@ class MainActivity : Activity() {
         val typeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         typed = EditText(this).apply {
             hint = "Or type what's wrong"; textSize = 18f; imeOptions = EditorInfo.IME_ACTION_GO; isSingleLine = true
-            setOnEditorActionListener { _, _, _ -> go(); true }
+            // Should-fix 8: a hardware Enter (scrcpy) arrives as key down and key up; send once, on down.
+            setOnEditorActionListener { _, actionId, event ->
+                val key = when {
+                    event == null -> null
+                    event.action == KeyEvent.ACTION_DOWN -> TypedInput.Key.DOWN
+                    else -> TypedInput.Key.UP
+                }
+                if (TypedInput.sends(actionId == EditorInfo.IME_ACTION_GO, key)) go()
+                true
+            }
         }
         typeRow.addView(typed, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         typeRow.addView(Button(this).apply { text = "Go"; setOnClickListener { go() } })

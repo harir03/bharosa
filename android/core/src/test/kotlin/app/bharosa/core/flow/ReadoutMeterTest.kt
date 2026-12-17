@@ -21,12 +21,12 @@ class ReadoutMeterTest {
         assertEquals("2.41 s", Readout.millis(2414.0))
     }
 
-    @Test fun headerAlwaysSaysZeroCloudCalls() {
+    @Test fun headerAlwaysSaysZeroBharosaNetworkCalls() {
         assertEquals(
-            "Cloud calls: 0  ·  Heat: light (36.5 °C)  ·  Battery: 87%  ·  Last request: 2.41 s  ·  Now: 0.4 ms",
+            "Bharosa network calls: 0  ·  Heat: light (36.5 °C)  ·  Battery: 87%  ·  Last request: 2.41 s  ·  Now: 0.4 ms",
             Readout.header(1, 87, 36.5, 2414.0, 0.42),
         )
-        assertEquals("Cloud calls: 0  ·  Heat: ?  ·  Battery: ?  ·  Last request: —", Readout.header(null, null, null, null, null))
+        assertEquals("Bharosa network calls: 0  ·  Heat: ?  ·  Battery: ?  ·  Last request: —", Readout.header(null, null, null, null, null))
     }
 
     @Test fun thermalNamesFollowPowerManager() {
