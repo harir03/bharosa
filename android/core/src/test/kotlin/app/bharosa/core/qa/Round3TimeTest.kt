@@ -85,7 +85,6 @@ class Round3TimeTest {
      * normalize turns the dots into spaces, so "p" and "m" are two tokens and
      * neither is "pm": the alarm is set for 07:00.
      */
-    @Ignore("BUG: \"alarm at 7 p.m.\" (and \"7 p m\") gives 07:00, not 19:00; dotted p.m. is not read")
     @Test fun dottedPmIsEvening() {
         assertEquals("19", alarm("alarm at 7 p.m.")["hour"])
         assertEquals("19", alarm("alarm 7 p m")["hour"])
@@ -98,21 +97,18 @@ class Round3TimeTest {
      * taken as the number 2 and owns the part-of-day word; the real "2 बजे"
      * gets no part of day: 02:00 instead of 14:00. Roman "dopahar 2 baje" is fine.
      */
-    @Ignore("BUG: \"दोपहर 2 बजे\" gives 02:00, not 14:00: दोपहर is read as the number दो")
     @Test fun devanagariAfternoonIsPm() {
         assertEquals(14 to 0, time("दोपहर 2 बजे"))
         assertEquals("15", alarm("दोपहर 3 बजे दवाई याद दिलाना")["hour"])
     }
 
     /** Night words add 12 to 4-11, so "raat 4 baje" is 16:00 and "raat 5 baje" 17:00: afternoon, never night. */
-    @Ignore("BUG: \"raat 4 baje alarm\" gives 16:00 and \"raat 5 baje dawai\" 17:00; night 4-5 should stay early morning")
     @Test fun earlyNightHoursAreNotAfternoon() {
         assertEquals("4", alarm("raat 4 baje alarm")["hour"])
         assertEquals("5", alarm("raat 5 baje dawai")["hour"])
     }
 
     /** Roman "do" (two) is left out of number words on purpose, but before a unit of time it can only be two. */
-    @Ignore("BUG (miss): \"do ghante baad yaad dilao\" gives no inMinutes (Roman 'do' = 2 before ghante); alarm asks for a time")
     @Test fun romanDoBeforeAUnitIsTwo() {
         assertEquals("120", alarm("do ghante baad yaad dilao")["inMinutes"])
     }

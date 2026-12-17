@@ -28,6 +28,17 @@ enum class RecipeId(val kind: Kind) {
     enum class Kind { FIX, DO }
 }
 
+/**
+ * What [Matcher.read] heard in one sentence: the requests to run, and the
+ * recipes the person asked NOT to do ("don't turn on the torch", "torch mat
+ * jalao", "torch vaddu"). When [matches] is empty and [refused] is not
+ * ([allRefused]), the flow should say "Okay, I won't" and change nothing,
+ * not show the big-button list.
+ */
+data class Reading(val matches: List<Match>, val refused: List<RecipeId>) {
+    val allRefused: Boolean get() = matches.isEmpty() && refused.isNotEmpty()
+}
+
 data class Match(
     val recipe: RecipeId,
     val score: Int,
@@ -66,6 +77,8 @@ object Matcher {
         ),
         RecipeId.TEXT_TOO_SMALL to listOf(
             "font", "text small", "letters small", "small letters", "can t read", "cannot read", "bigger text", "text bigger",
+            // "text is too small", "letters too small": a word between breaks the phrases above.
+            "too small", "letters", "bigger",
             "अक्षर", "छोटे", "छोटा", "पढ़", "akshar", "chhote", "chote", "padh nahi",
             "అక్షర", "చిన్నగ", "చదవ", "aksharalu", "chinnaga", "chadavaleka",
         ),
@@ -180,6 +193,15 @@ object Matcher {
      */
     fun match(text: String): Match? {
         val norm = " " + normalize(text) + " "
+        val m = rawMatch(norm) ?: return null
+        return if (verdict(m, norm) == Verdict.KEEP) m else null
+    }
+
+    /** True when the person only said what NOT to do: say "Okay, I won't", change nothing. */
+    fun refused(text: String): Boolean = read(text).allRefused
+
+    /** [match] before refusals, opposites and undo are taken out. */
+    private fun rawMatch(norm: String): Match? {
         val scored = scoreAll(norm)
         if (scored.isEmpty()) return null
         if (scored.size > 1 && scored[0].score == scored[1].score) {
@@ -244,16 +266,64 @@ object Matcher {
      *    a day). Slots are given by type: the time and "daily" to the alarm,
      *    the day and title to the calendar.
      * 3. Otherwise return match(text) alone (or nothing).
-     * match() is unchanged by this.
+     * Refused, opposite and undo clauses are taken out first; see [read].
      */
-    fun matchAll(text: String): List<Match> {
+    fun matchAll(text: String): List<Match> = read(text).matches
+
+    /**
+     * [matchAll] with the refused recipes kept apart (review B6). Each clause
+     * is judged on its own ([verdict]):
+     * - a refusal ("don't turn on", "mat jalao", "vaddu", "nahi chahiye")
+     *   drops that clause's request and lists it in [Reading.refused];
+     * - the opposite direction ("volume down", "torch off", "cancel the
+     *   alarm") or an undo ("undo the alarm", "put the volume back") drops it
+     *   with no note: no recipe does that, so the big-button list or the
+     *   flow's undo words take it;
+     * - a short clause that is only a "no" ("torch on karo, nahi nahi")
+     *   takes back the clause just before it.
+     * When any clause was dropped, the sentence is not matched again as a
+     * whole, so a dropped request never comes back by another route.
+     */
+    fun read(text: String): Reading {
         val pieces = clauses(text)
+        val refused = mutableListOf<RecipeId>()
+        var dropped = false
+        val kept = mutableListOf<Pair<String, Match>>()
+        var lastKept = false
+        for (p in pieces) {
+            val norm = " $p "
+            val m = rawMatch(norm)
+            if (m == null) {
+                if (lastKept && Slots.tokens(p).all { it in takeBack }) {
+                    refused += kept.removeAt(kept.lastIndex).second.recipe; dropped = true
+                }
+                lastKept = false
+                continue
+            }
+            lastKept = false
+            when (verdict(m, norm)) {
+                Verdict.KEEP -> { kept += p to m; lastKept = true }
+                Verdict.REFUSED -> { refused += m.recipe; dropped = true }
+                Verdict.OTHER -> dropped = true
+            }
+        }
+        if (dropped) {
+            val ms = kept.map { it.second }
+            if (ms.any { it.recipe.kind == RecipeId.Kind.DO }) return Reading(combine(ms, { it.recipe }, { it.recipe to it.slots }), refused)
+            if (kept.isEmpty()) return Reading(emptyList(), refused)
+            // Only Fix clauses are left: match what is left as one sentence, as
+            // before. A Fix that only explained a refused Do goes too.
+            val rest = match(kept.joinToString(" ") { it.first })
+                ?.takeUnless { r -> explains[r.recipe]?.let { it in refused } == true }
+            return Reading(listOfNotNull(rest), refused)
+        }
         if (pieces.size > 1) {
-            val found = combine(pieces.mapNotNull { match(it) }, { it.recipe }, { it.recipe to it.slots })
-            if (found.size >= 2) return found
+            val found = combine(kept.map { it.second }, { it.recipe }, { it.recipe to it.slots })
+            if (found.size >= 2) return Reading(found, refused)
         }
         val norm = " " + normalize(text) + " "
-        val anchored = scoreAll(norm).filter { it.recipe.kind == RecipeId.Kind.DO && it.score >= 2 }
+        val scored = scoreAll(norm)
+        val anchored = scored.filter { it.recipe.kind == RecipeId.Kind.DO && it.score >= 2 }
             .filter {
                 when (it.recipe) {
                     RecipeId.SET_ALARM -> Slots.time(norm) != null
@@ -262,10 +332,182 @@ object Matcher {
                 }
             }
         if (anchored.size >= 2) {
+            // Two requests in one clause: each refusal or opposite goes to the
+            // request whose words are nearest it.
+            val groups = scored.associate { it.recipe to keywordAt(it.recipe, norm) }
+            val left = anchored.filter { a ->
+                when (judge(a.recipe, setOf(a.recipe), groups, norm)) {
+                    Verdict.KEEP -> true
+                    Verdict.REFUSED -> { refused += a.recipe; false }
+                    Verdict.OTHER -> false
+                }
+            }
+            if (left.size < anchored.size) return Reading(left.sortedBy { it.at }.map { withSlots(it, norm, left.map { l -> l.recipe }.toSet()) }, refused)
             val ids = anchored.map { it.recipe }.toSet()
-            return anchored.sortedBy { it.at }.map { withSlots(it, norm, ids) }
+            return Reading(anchored.sortedBy { it.at }.map { withSlots(it, norm, ids) }, refused)
         }
-        return listOfNotNull(match(text))
+        val m = rawMatch(norm) ?: return Reading(emptyList(), refused)
+        return when (verdict(m, norm)) {
+            Verdict.KEEP -> Reading(listOf(m), refused)
+            Verdict.REFUSED -> Reading(emptyList(), refused + m.recipe)
+            Verdict.OTHER -> Reading(emptyList(), refused)
+        }
+    }
+
+    // ---- refusals, opposites and undo (review B6) -------------------------
+
+    enum class Verdict { KEEP, REFUSED, OTHER }
+
+    /**
+     * Whether the clause [norm] asks for [m] (KEEP), refuses it (REFUSED), or
+     * asks for its opposite or its undo (OTHER). Every recipe heard in the
+     * clause takes the cues nearest it, so in "set an alarm at 8 don't turn
+     * on the torch" the "don't" belongs to the torch, not the alarm. Recipes
+     * that tied with [m] (and lost on [pairWinner]) count as [m] itself.
+     */
+    private fun verdict(m: Match, norm: String): Verdict {
+        val scored = scoreAll(norm)
+        val own = scored.filter { it.score == m.score }.map { it.recipe }.toSet() + m.recipe
+        val groups = scored.associate { it.recipe to keywordAt(it.recipe, norm) }
+        return judge(m.recipe, own, groups, norm)
+    }
+
+    private fun judge(id: RecipeId, own: Set<RecipeId>, groups: Map<RecipeId, List<Int>>, norm: String): Verdict {
+        val t = Slots.tokens(norm)
+        // Positions of [id] (with its tie partners) against every other recipe heard.
+        val ownAt = own.flatMap { groups[it].orEmpty() }
+        val others = groups.filterKeys { it !in own }.values.flatten()
+        fun mine(at: Int, dir: Dir): Boolean {
+            fun after(ps: List<Int>) = ps.filter { it >= at }.minOfOrNull { it - at }
+            fun before(ps: List<Int>) = ps.filter { it <= at }.minOfOrNull { at - it }
+            fun nearest(ps: List<Int>) = ps.minOfOrNull { kotlin.math.abs(it - at) }
+            val (a, b) = when (dir) {
+                Dir.AFTER -> (after(ownAt) to after(others)).takeIf { it.first != null || it.second != null }
+                    ?: (before(ownAt) to before(others))
+                Dir.BEFORE -> (before(ownAt) to before(others)).takeIf { it.first != null || it.second != null }
+                    ?: (after(ownAt) to after(others))
+                Dir.NEAREST -> nearest(ownAt) to nearest(others)
+            }
+            return a != null && (b == null || a <= b)
+        }
+        if (refusalCues(t, (ownAt + others).toSet()).any { c -> !(c.doOnly && id.kind == RecipeId.Kind.FIX) && mine(c.at, c.dir) }) return Verdict.REFUSED
+        if (isUndo(t)) return Verdict.OTHER
+        if (oppositeAt(id, t).any { mine(it, Dir.NEAREST) }) return Verdict.OTHER
+        return Verdict.KEEP
+    }
+
+    /**
+     * A clause made only of these words takes back the request just before
+     * it: "torch on karo, nahi nahi, rehne do", "set an alarm. no, don't".
+     * "not today" is not one: it corrects the day. // needs native check
+     */
+    private val takeBack = n(listOf("no", "nope", "nah", "not", "don", "t", "dont", "never", "mind", "cancel", "wait",
+        "stop", "leave", "it", "please", "sorry", "oh", "nahi", "nahin", "nhi", "नहीं", "नही", "mat", "मत", "rehne",
+        "rahne", "do", "रहने", "दो", "ruko", "रुको", "are", "arre", "अरे", "ji", "जी", "vaddu", "voddu", "vaddandi",
+        "వద్దు", "వద్దండి", "aagu", "ఆగు", "అయ్యో", "ayyo"))
+
+    private enum class Dir { AFTER, BEFORE, NEAREST }
+    private class Cue(val at: Int, val dir: Dir, val doOnly: Boolean = false)
+
+    private fun n(ws: List<String>) = ws.map(::normalize).toSet()
+
+    /** English verbs that make "don't"/"never" a refusal: "don't turn on", not "calls don't ring". */
+    private val actionVerbs = n(listOf("turn", "switch", "set", "put", "increase", "raise", "change", "open", "start",
+        "make", "add", "remind", "wake", "show", "take", "navigate", "go", "keep", "do", "touch", "use", "give",
+        "play", "fix", "enable", "disable", "want", "need", "bother", "mind", "light", "book", "schedule", "create"))
+
+    /** Refusals said after the thing refused: "torch mat jalao", "torch vaddu", "torch nahi chahiye". // needs native check */
+    private val refuseAfter = n(listOf("mat", "मत", "vaddu", "voddu", "vaddandi", "వద్దు", "వద్దండి", "వద్దండీ",
+        "akkarledu", "akkaraledu", "అక్కర్లేదు", "అక్కరలేదు",
+        "చేయకు", "చెయ్యకు", "వేయకు", "వెయ్యకు", "పెట్టకు", "cheyaku", "cheyyaku", "veyaku", "veyyaku", "pettaku"))
+    private val refusePhrases = listOf("nahi chahiye", "nahin chahiye", "नहीं चाहिए", "नही चाहिए",
+        "zaroorat nahi", "zarurat nahi", "jarurat nahi", "ज़रूरत नहीं", "जरूरत नहीं", "ज़रूरत नही",
+        "rehne do", "rahne do", "रहने दो", "रहने दीजिए", "not needed", "not required", "not necessary",
+    ).map { normalize(it).split(' ') }
+    private val nahiWords = n(listOf("नहीं", "नही", "nahi", "nahin", "nhi", "nai"))
+    private val naWords = n(listOf("na", "ना"))
+    /** Telugu "-oddu"/"-vaddu" joined onto the verb: వేయొద్దు, pettoddu. "పొద్దు"/"poddu" (morning) is not one. */
+    private val notTeluguNo = n(listOf("పొద్దు", "poddu"))
+
+    /** A Hindi command form: karo, jalao, badhana, kijiye, करो, जलाओ, लगाना. // needs native check */
+    private fun hindiCommand(tok: String?): Boolean {
+        if (tok == null) return false
+        if (tok in Confirm.hindiVerbs) return true
+        return if (tok.all { it.code < 128 }) {
+            tok.length >= 4 && (tok.endsWith("ao") || tok.endsWith("ana") || tok.endsWith("iye") || tok.endsWith("ie"))
+        } else {
+            tok.endsWith("ाओ") || tok.endsWith("ाना") || tok.endsWith("िए") || tok.endsWith("िये")
+        }
+    }
+
+    /** "bhoolna mat", "मत भूलना", "మర్చిపోవద్దు": "don't forget" asks FOR the reminder. // needs native check */
+    private val forgetStems = n(listOf("bhool", "bhul", "भूल", "भुल", "మర్చిపో", "మరచిపో", "marchipo", "marachipo"))
+    private fun isForget(tok: String?) = tok != null && forgetStems.any { tok.startsWith(it) }
+
+    /** [keywords]: token positions where some recipe's words start ("no torch", "no alarm"). */
+    private fun refusalCues(t: List<String>, keywords: Set<Int>): List<Cue> {
+        val out = mutableListOf<Cue>()
+        for (i in t.indices) {
+            if (isForget(t[i]) || isForget(t.getOrNull(i - 1)) || isForget(t.getOrNull(i + 1))) continue
+            val next = t.getOrNull(i + 1)
+            // English, said before the thing refused.
+            val verbAt = when {
+                t[i] == "don" && next == "t" -> i + 2
+                t[i] == "dont" || t[i] == "never" -> i + 1
+                t[i] == "do" && next == "not" -> i + 2
+                else -> -1
+            }
+            if (verbAt >= 0 && t.getOrNull(verbAt) in actionVerbs) out += Cue(i, Dir.AFTER)
+            if (t[i] == "no" && (next == "need" || (i + 1) in keywords)) out += Cue(i, Dir.AFTER)
+            // Hindi and Telugu, said after the thing refused.
+            if (t[i] in refuseAfter) out += Cue(i, Dir.BEFORE)
+            if (t[i] !in notTeluguNo && Confirm.noEndings.any { t[i].endsWith(it) && t[i] != it } ) out += Cue(i, Dir.BEFORE)
+            if (refusePhrases.any { ph -> i + ph.size <= t.size && t.subList(i, i + ph.size) == ph }) out += Cue(i, Dir.BEFORE)
+            // "torch na jalao", "torch nahi jalana": no/not before a command.
+            if ((t[i] in naWords || t[i] in nahiWords) && hindiCommand(next)) out += Cue(i, Dir.BEFORE)
+            // "alarm lagao aur torch nahi": a bare "nahi" ending the clause refuses a Do.
+            // A Fix keeps it: "whatsapp chalta nahi" describes the fault.
+            if (t[i] in nahiWords && i == t.lastIndex) out += Cue(i, Dir.BEFORE, doOnly = true)
+        }
+        return out
+    }
+
+    private val pehle = n(listOf("पहले", "pehle", "pahle"))
+    private val undoAfter = n(listOf("जैसा", "जैसी", "jaisa", "jaisi"))
+    private val backVerbs = n(listOf("put", "change", "set", "turn", "make", "bring"))
+
+    /** "undo the alarm", "put the volume back", "volume pehle jaisa karo". Not "go back home". */
+    private fun isUndo(t: List<String>): Boolean =
+        t.any { it == "undo" || it == "reverse" } ||
+            t.indices.any { i -> t[i] in pehle && t.getOrNull(i + 1) in undoAfter } ||
+            t.indices.any { i -> t[i] == "back" && t.subList(0, i).any { it in backVerbs } }
+
+    /**
+     * Words that ask for the opposite of a Do: no recipe turns the torch off,
+     * lowers the volume or deletes an alarm, so these give no match (the
+     * big-button list) instead of the wrong action. // needs native check
+     */
+    private val opposites: Map<RecipeId, List<String>> = mapOf(
+        RecipeId.TORCH_ON to listOf("off", "band", "बंद", "bujha", "बुझा", "stop", "ఆఫ్", "ఆర్ప", "arpu", "arpey",
+            "ఆపు", "ఆపేయ", "aapu", "aapey"),
+        RecipeId.VOLUME_UP to listOf("down", "lower", "reduce", "decrease", "softer", "quieter", "quiet", "mute", "off",
+            "band", "बंद", "ghata", "घटा", "dheema", "dheemi", "dheere", "धीमा", "धीमी", "धीरे", "తగ్గించ", "tagginch",
+            "taggincu", "taggimchu"),
+        RecipeId.SET_ALARM to listOf("cancel", "delete", "remove", "off", "band", "बंद", "hatao", "hata", "हटा", "mita",
+            "मिटा", "stop", "ఆపు", "aapu", "తీసేయ", "teesey", "tisey", "రద్దు", "raddu", "रद्द", "radd"),
+        RecipeId.CALENDAR_ADD to listOf("cancel", "delete", "remove", "hatao", "hata", "हटा", "रद्द", "radd", "రద్దు",
+            "raddu", "తీసేయ", "teesey", "tisey"),
+        RecipeId.NAVIGATE to listOf("cancel"),
+    ).mapValues { (_, ws) -> ws.map(::normalize) }
+
+    /** "kam karo" / "कम करो" lowers; "volume kam hai" (is low) still wants it louder. */
+    private val kamWords = n(listOf("kam", "कम"))
+
+    private fun oppositeAt(id: RecipeId, t: List<String>): List<Int> {
+        val ws = opposites[id] ?: return emptyList()
+        val at = t.indices.filter { i -> ws.any { Slots.tokenIs(t[i], it) } }
+        val kam = if (id == RecipeId.VOLUME_UP) t.indices.filter { t[it] in kamWords && hindiCommand(t.getOrNull(it + 1)) } else emptyList()
+        return at + kam
     }
 
     /**
@@ -372,7 +614,34 @@ object Confirm {
         "haan", "han", "ha", "theek", "karo", "kar do", "haan ji", "ji haan",
         "అవును", "అవునండి", "సరే", "సరేనండి", "సరేనండీ", "చేయి", "చేయండి", "చెయ్యండి",
         "avunu", "avunandi", "sare", "sarenandi", "cheyyi", "chey", "cheyandi", "cheyyandi",
+        // Common polite forms (tester round 3). Still NO beside a negation and
+        // UNCLEAR beside a question back, because those are checked first. // needs native check
+        "yeah", "yep", "sure", "ओके", "ఓకే", "thik", "haanji", "hanji", "हाँजी", "हांजी",
+        "kar dijiye", "kar dijie", "कर दीजिए", "कर दीजिये", "అలాగే", "alage", "alaage",
+        "చేసేయండి", "చేసేయి", "cheseyandi", "cheseyi",
     )
+
+    /**
+     * Words that ask the question back: "haan? kya?", "yes? what?",
+     * "avunu emi", "ok what did you say". Speech engines drop the "?", so a
+     * yes word beside one of these is a "pardon?", not a yes: UNCLEAR, asked
+     * again (review B7). // needs native check
+     */
+    private val askBack = listOf(
+        "what", "sorry", "pardon", "repeat", "again", "huh", "say again", "come again",
+        "kya", "क्या", "kya bola", "क्या बोला", "kya kaha", "क्या कहा", "phir se", "फिर से", "fir se",
+        "dobara", "दोबारा",
+        "emi", "ఏమి", "emiti", "ఏమిటి", "enti", "ఏంటి", "em", "ఏం", "malli", "మళ్ళీ", "మళ్లీ",
+        "malli cheppu", "మళ్ళీ చెప్పు",
+    )
+
+    /** Hindi "na"/"ना" before a verb is "don't": "na karo", "ऐसा ना करो". After the verb it is a polite tag ("haan karo na"). */
+    private val naWords = listOf("na", "ना").map(Matcher::normalize).toSet()
+
+    internal val hindiVerbs = listOf(
+        "karo", "kar", "karna", "karein", "karen", "kariye", "kijiye", "kijie", "kardo", "karde",
+        "करो", "कर", "करना", "करें", "करिए", "करिये", "कीजिए", "कीजिये",
+    ).map(Matcher::normalize).toSet()
 
     /**
      * Any of these makes the answer NO, even beside a yes word: a negation
@@ -406,7 +675,7 @@ object Confirm {
      * cheyyavaddu. A word ending in one of these is a NO whatever the verb.
      * // needs native check
      */
-    private val noEndings = listOf(
+    internal val noEndings = listOf(
         "ొద్దు", "ొద్దండి", "ొద్దండీ", "వద్దు", "వద్దండి", "వద్దండీ",
         "oddu", "oddandi", "vaddu", "vaddandi", "voddu",
     ).map(Matcher::normalize)
@@ -435,9 +704,11 @@ object Confirm {
             val n = Matcher.normalize(w)
             if (n.contains(' ')) norm.contains(" $n ") else tokens.any { it == n }
         }
+        val naBeforeVerb = tokens.zipWithNext().any { (a, b) -> a in naWords && b in hindiVerbs }
         return when {
-            hit(no) || tokens.any { t -> noEndings.any { t.endsWith(it) } } -> Answer.NO
+            hit(no) || naBeforeVerb || tokens.any { t -> noEndings.any { t.endsWith(it) } } -> Answer.NO
             laughing(tokens) -> Answer.UNCLEAR
+            hit(askBack) -> Answer.UNCLEAR
             hit(yes) -> Answer.YES
             else -> Answer.UNCLEAR
         }

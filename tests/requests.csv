@@ -85,3 +85,14 @@ te-25,te,రేపు ఉదయం 10 గంటలకు డాక్టర్ �
 en-26,en,Turn off do not disturb and set an alarm at 8,SET_ALARM+CALLS_SILENT,hour=8|
 hi-r-27,hi,subah 7 baje alarm lagao raat 8 baje dawai,SET_ALARM,hour=7;minute=0
 te-28,te,ఉదయం 6 కి అలారం పెట్టు శుక్రవారం సాయంత్రం డాక్టర్ అపాయింట్మెంట్,SET_ALARM+CALENDAR_ADD,hour=6|day=FRIDAY
+en-27,en,Don't turn on the torch,NONE,
+en-28,en,Set an alarm at 7 and don't turn on the torch,SET_ALARM,hour=7;minute=0
+en-29,en,Turn the volume down,NONE,
+en-30,en,The text is too small,TEXT_TOO_SMALL,
+hi-r-28,hi,torch mat jalao,NONE,
+hi-r-29,hi,"alarm 6 baje lagao, torch mat jalana",SET_ALARM,hour=6;minute=0
+hi-30,hi,वॉल्यूम कम करो,NONE,
+hi-31,hi,दोपहर 2 बजे दवाई याद दिलाना,SET_ALARM,hour=14;minute=0
+te-r-29,te,torch vaddu,NONE,
+te-30,te,వాల్యూమ్ తగ్గించు,NONE,
+te-31,te,ఈరోజుకి డాక్టర్ అపాయింట్మెంట్,CALENDAR_ADD,day=TODAY
