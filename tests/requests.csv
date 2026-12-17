@@ -78,3 +78,7 @@ en-25,en,Set an alarm for 12 at night,SET_ALARM,hour=0;minute=0
 hi-26,hi,10 मिनट में अलार्म लगा दो,SET_ALARM,inMinutes=10
 te-26,te,10 నిమిషాల్లో అలారం పెట్టు,SET_ALARM,inMinutes=10
 te-27,te,రాత్రి 12 గంటలకు అలారం పెట్టు,SET_ALARM,hour=0;minute=0
+en-24,en,Doctor appointment today at 5 pm,CALENDAR_ADD,day=TODAY;hour=17
+hi-24,hi,आज शाम 5 बजे डॉक्टर का अपॉइंटमेंट जोड़ दो,CALENDAR_ADD,day=TODAY;hour=17
+hi-r-25,hi,kal subah 10 baje doctor ka appointment daal do,CALENDAR_ADD,day=TOMORROW;hour=10
+te-25,te,రేపు ఉదయం 10 గంటలకు డాక్టర్ అపాయింట్‌మెంట్ పెట్టు,CALENDAR_ADD,day=TOMORROW;hour=10

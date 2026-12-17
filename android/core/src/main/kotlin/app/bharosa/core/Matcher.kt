@@ -286,7 +286,7 @@ object Matcher {
                 Slots.label(norm)?.let { slots["label"] = it }
             }
             RecipeId.CALENDAR_ADD -> {
-                Slots.day(norm)?.let { slots["day"] = it }
+                (Slots.day(norm) ?: Slots.relativeDay(norm))?.let { slots["day"] = it }
                 Slots.title(norm)?.let { slots["title"] = it }
                 if (RecipeId.SET_ALARM !in others) time()
             }

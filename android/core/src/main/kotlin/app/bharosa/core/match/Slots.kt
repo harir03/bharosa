@@ -138,6 +138,32 @@ object Slots {
             .minByOrNull { it.second }?.first ?: "hospital"
     }
 
+    // ---- today / tomorrow ----------------------------------------------
+
+    // Hindi "कल"/"kal" means both yesterday and tomorrow; for a reminder or an
+    // appointment it can only be tomorrow. Matched as whole tokens, so "कलम"
+    // or "kalyan" never count. // needs native check
+    private val todayWords = listOf("today", "aaj", "aj", "आज", "ఈరోజు", "ఈరోజే", "ఈ రోజు", "ఇవాళ", "ఈవేళ", "నేడు",
+        "eeroju", "ee roju", "iroju", "ivala", "eevela", "nedu").map(::norm)
+    private val tomorrowWords = listOf("tomorrow", "kal", "कल", "రేపు", "రేపటి", "రేపటికి", "repu", "repati").map(::norm)
+
+    private fun firstWhole(t: List<String>, words: List<String>): Int = words.mapNotNull { w ->
+        val p = w.split(' ')
+        (0..t.size - p.size).firstOrNull { i -> p.indices.all { t[i + it] == p[it] } }
+    }.minOrNull() ?: -1
+
+    /** TODAY or TOMORROW when said (whichever comes first), else null. */
+    fun relativeDay(norm: String): String? {
+        val t = tokens(norm)
+        val today = firstWhole(t, todayWords)
+        val tomorrow = firstWhole(t, tomorrowWords)
+        return when {
+            today < 0 && tomorrow < 0 -> null
+            tomorrow < 0 || (today in 0 until tomorrow) -> "TODAY"
+            else -> "TOMORROW"
+        }
+    }
+
     // ---- time -----------------------------------------------------------
 
     /** Words that make 1-11 an afternoon or evening hour. */

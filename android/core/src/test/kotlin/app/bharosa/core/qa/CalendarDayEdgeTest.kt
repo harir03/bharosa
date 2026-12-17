@@ -6,7 +6,6 @@ import app.bharosa.core.fix.Event
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -55,7 +54,6 @@ class CalendarDayEdgeTest {
         assertEquals(LocalDate.of(2027, 1, 1), p.begin.toLocalDate())
     }
 
-    @Ignore("BUG: the matcher never fills day=TODAY/TOMORROW, so 'doctor appointment today' is booked for tomorrow (Event accepts TODAY, core/fix/DoPlans.kt:185; Slots.day reads weekdays only, core/match/Slots.kt:79-83)")
     @Test fun todaySaidByThePersonIsToday() {
         for (s in listOf("doctor appointment today at 5 pm", "आज शाम 5 बजे डॉक्टर का अपॉइंटमेंट", "ఈరోజు సాయంత్రం 5 కి డాక్టర్ అపాయింట్‌మెంట్")) {
             val m = Matcher.match(s)!!
