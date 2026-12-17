@@ -3,3 +3,5 @@
 *.wav
 node_modules/
 .DS_Store
+# Saved device settings from tools/test/faults.ps1
+tools/test/saved-settings.txt
