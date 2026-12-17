@@ -105,6 +105,11 @@ object Alarm {
             (if (p.daily) "ప్రతి రోజు " else "") + t.te + " అలారం పెట్టాను.")           // needs native check
     }
 
+    /** No public API deletes an alarm, so undo opens the clock app's alarm list. */
+    val UNDO_BY_HAND = Tri("Here is the alarm list. To remove the new alarm, press and hold it, then delete it.",
+        "यह अलार्म की सूची है। नया अलार्म हटाने के लिए उसे दबाकर रखिए, फिर डिलीट कीजिए।",       // needs native check
+        "ఇది అలారం లిస్ట్. కొత్త అలారం తీసేయడానికి దాన్ని నొక్కి పట్టుకుని, డిలీట్ చేయండి.")      // needs native check
+
     /** Next time h:m rings from `now`: today if still ahead (to the minute), else tomorrow. */
     fun nextRing(now: LocalDateTime, hour: Int, minute: Int): LocalDateTime {
         val today = now.toLocalDate().atTime(hour, minute)
@@ -210,6 +215,14 @@ object Event {
             "क्या मैं ${d.hi} को ${t.hi} ${p.title} कैलेंडर में जोड़ दूँ?",          // needs native check
             "${d.te} ${t.te} ${p.title} క్యాలెండర్‌లో చేర్చమంటారా?")               // needs native check
     }
+
+    /**
+     * Bharosa has no READ_CALENDAR permission (and does not ask for it), so it
+     * cannot read the event back after the calendar app saves it.
+     */
+    fun verify(p: EventPlan): Verdict = Verdict(Result.CANNOT_READ,
+        listOf(Common.verifyLine(Result.CANNOT_READ, "no READ_CALENDAR permission; '${p.title}' is saved only when the person taps Save")),
+        guide(p))
 
     /** Said once the calendar app shows the filled-in event. */
     fun guide(p: EventPlan) = Tri("The calendar is open with ${p.title} filled in. Tap Save.",
