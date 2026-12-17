@@ -1,6 +1,7 @@
 package app.bharosa.core.flow
 
 import app.bharosa.core.Ladder
+import app.bharosa.core.Matcher
 import app.bharosa.core.Rung
 
 /**
@@ -12,7 +13,10 @@ import app.bharosa.core.Rung
 object LadderTrace {
     fun choose(ladder: Ladder, text: String, hot: Boolean): Chosen {
         val res = ladder.run(text, hot, all = true)
-        return Chosen(res.picks, line(ladder, res, hot))
+        // A sentence that only says what NOT to do ("don't turn on the torch") is a refusal, not a miss:
+        // the flow then says "Okay, I won't change anything" instead of showing the big buttons.
+        val refused = res.picks.isEmpty() && Matcher.refused(text)
+        return Chosen(res.picks, line(ladder, res, hot), refused)
     }
 
     fun line(ladder: Ladder, res: Ladder.Result, hot: Boolean): String {

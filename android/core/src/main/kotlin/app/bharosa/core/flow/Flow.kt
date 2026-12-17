@@ -140,7 +140,7 @@ interface FlowPort {
  * What the picker step chose: the requests heard, in spoken order, and the ladder's trace for the readout (null without a ladder).
  * [refused] is true when the sentence only says what NOT to do ("don't turn on the torch") and so [picks]
  * is empty on purpose: the flow then says "Okay, I won't change anything" instead of the big-button list.
- * Set it from the matcher's refused marker (review B6, matcher builder); nothing sets it in this build yet.
+ * [LadderTrace.choose] sets it from [app.bharosa.core.Matcher.refused].
  */
 data class Chosen(val picks: List<Pick>, val trace: String? = null, val refused: Boolean = false)
 
