@@ -141,7 +141,7 @@ class MainActivity : Activity() {
     }
 
     private fun thermal(): Int {
-        val s = getSystemService(PowerManager::class.java).currentThermalStatus
+        val s = service<PowerManager>().currentThermalStatus
         status.text = "Language: ${lang.label}   ·   Heat: ${thermalName(s)}   ·   Offline"
         return s
     }

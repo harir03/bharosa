@@ -1,16 +1,49 @@
 pluginManagement {
     repositories {
-        google()
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
         mavenCentral()
         gradlePluginPortal()
+    }
+    // Versions live here, not in the root build file, so a machine without the
+    // Android SDK (and without Google's Maven) only resolves the Kotlin plugin.
+    plugins {
+        id("com.android.application") version "8.9.1"
+        id("org.jetbrains.kotlin.android") version "2.1.20"
+        id("org.jetbrains.kotlin.jvm") version "2.1.20"
     }
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google()
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
         mavenCentral()
     }
 }
 rootProject.name = "bharosa"
-include(":core", ":app")
+include(":core")
+
+// The Android app needs the Android SDK. On a machine without it (a plain JVM box
+// or a cloud runner) only :core is built and tested, so the matcher and recipe
+// logic can still be checked in seconds.
+val sdkFromProps = file("local.properties").takeIf { it.exists() }
+    ?.readLines()?.firstOrNull { it.startsWith("sdk.dir=") }?.substringAfter("=")
+val sdkDir = sdkFromProps ?: System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+if (sdkDir != null && file(sdkDir).isDirectory) {
+    include(":app")
+} else {
+    // No SDK: check the app's Kotlin against android-all instead (see appcheck/build.gradle.kts).
+    println("No Android SDK found: building :core and :appcheck (compile check, not an APK)")
+    include(":appcheck")
+}

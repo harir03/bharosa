@@ -18,8 +18,10 @@ enum class RecipeId(val kind: Kind) {
 
     // Do: an everyday task
     TORCH_ON(Kind.DO),
-    SET_ALARM(Kind.DO),
-    VOLUME_UP(Kind.DO);
+    SET_ALARM(Kind.DO),            // also the daily medicine alarm (slot repeat=daily)
+    VOLUME_UP(Kind.DO),
+    CALENDAR_ADD(Kind.DO),         // "add my eye doctor on Friday"
+    NAVIGATE(Kind.DO);             // "route to the hospital"
 
     enum class Kind { FIX, DO }
 }

@@ -42,6 +42,10 @@ interface Recipe {
     val needsYes: Boolean get() = id.kind == RecipeId.Kind.FIX
     fun detect(ctx: Context, slots: Map<String, String>): Check
     fun fix(ctx: Context, slots: Map<String, String>): Outcome
+    /** Reads the state again after a fix; the readout shows whether it passed. */
+    fun verify(ctx: Context, slots: Map<String, String>): Check = detect(ctx, slots)
+    /** Puts back what fix changed, where the recipe can. Null means it cannot undo. */
+    fun undo(ctx: Context): Outcome? = null
 }
 
 object Recipes {
@@ -74,8 +78,8 @@ internal fun open(ctx: Context, vararg intents: Intent): Boolean {
     return false
 }
 
-private fun nm(ctx: Context) = ctx.getSystemService(NotificationManager::class.java)
-private fun am(ctx: Context) = ctx.getSystemService(AudioManager::class.java)
+private fun nm(ctx: Context) = ctx.service<NotificationManager>()
+private fun am(ctx: Context) = ctx.service<AudioManager>()
 
 private fun dndOn(ctx: Context): Boolean {
     val f = nm(ctx).currentInterruptionFilter
@@ -173,7 +177,7 @@ object AppNotifications : Recipe {
                 Say("That app is not on this phone.", "यह ऐप इस फ़ोन पर नहीं है।", "ఆ యాప్ ఈ ఫోన్‌లో లేదు."))
         }
         val dnd = dndOn(ctx)
-        val pm = ctx.getSystemService(PowerManager::class.java)
+        val pm = ctx.service<PowerManager>()
         val unrestricted = pm.isIgnoringBatteryOptimizations(p)
         val lines = listOf(
             "App: $p (installed)",
@@ -207,7 +211,7 @@ object DataSaver : Recipe {
     override val id = RecipeId.DATA_SAVER
 
     override fun detect(ctx: Context, slots: Map<String, String>): Check {
-        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val cm = ctx.service<ConnectivityManager>()
         val saver = cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
         val airplane = Settings.Global.getInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
         val connected = cm.activeNetwork != null
@@ -232,7 +236,7 @@ object DataSaver : Recipe {
     }
 
     override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
-        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val cm = ctx.service<ConnectivityManager>()
         val saver = cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
         // No public setter exists for any of these, so open the closest page.
         val ok = if (saver) open(ctx,
@@ -326,7 +330,7 @@ object TorchOn : Recipe {
         Check(true, listOf("Task: torch"), Say("", "", ""))
 
     override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
-        val cam = ctx.getSystemService(CameraManager::class.java)
+        val cam = ctx.service<CameraManager>()
         val camId = cam.cameraIdList.firstOrNull {
             cam.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
         } ?: return Outcome(false, "No camera with a flash", Say("This phone has no torch.", "इस फ़ोन में टॉर्च नहीं है।", "ఈ ఫోన్‌లో టార్చ్ లేదు."))
