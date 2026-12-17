@@ -37,10 +37,14 @@ include(":core")
 // The Android app needs the Android SDK. On a machine without it (a plain JVM box
 // or a cloud runner) only :core is built and tested, so the matcher and recipe
 // logic can still be checked in seconds.
-val sdkFromProps = file("local.properties").takeIf { it.exists() }
-    ?.readLines()?.firstOrNull { it.startsWith("sdk.dir=") }?.substringAfter("=")
-val sdkDir = sdkFromProps ?: System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
-if (sdkDir != null && file(sdkDir).isDirectory) {
+// local.properties is a Java properties file: Android Studio on Windows writes
+// sdk.dir=C\:\\Users\\..., so it must be read with Properties, not as raw text.
+val sdkFromProps = file("local.properties").takeIf { it.exists() }?.let { f ->
+    java.util.Properties().apply { f.inputStream().use { load(it) } }.getProperty("sdk.dir")
+}
+val sdkDir = listOfNotNull(sdkFromProps, System.getenv("ANDROID_HOME"), System.getenv("ANDROID_SDK_ROOT"))
+    .firstOrNull { file(it).isDirectory }
+if (sdkDir != null) {
     include(":app")
 } else {
     // No SDK: check the app's Kotlin against android-all instead (see appcheck/build.gradle.kts).
