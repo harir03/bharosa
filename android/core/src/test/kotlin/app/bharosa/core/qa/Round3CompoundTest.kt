@@ -74,7 +74,6 @@ class Round3CompoundTest {
      * A clause that says "don't" is still run. The torch needs no yes, so
      * "set an alarm at 7 and don't turn on the torch" turns the torch on.
      */
-    @Ignore("BUG: a negated clause runs: \"set an alarm at 7 and don't turn on the torch\" and \"alarm 6 baje lagao, torch mat jalana\" give SET_ALARM + TORCH_ON")
     @Test fun aNegatedClauseIsNotARequest() {
         assertEquals(listOf(SET_ALARM), ids("set an alarm at 7 and don't turn on the torch"))
         assertEquals(listOf(SET_ALARM), ids("alarm 6 baje lagao, torch mat jalana"))
@@ -82,7 +81,6 @@ class Round3CompoundTest {
     }
 
     /** Recorded through the flow: the torch is switched on with no question after "don't". */
-    @Ignore("BUG: same as aNegatedClauseIsNotARequest, seen in the flow: TORCH_ON fix runs")
     @Test fun negatedTorchNeverRunsInTheFlow() {
         val port = QaPort()
         val flow = Flow(port, Ladder(listOf(KeywordPicker())))
@@ -96,7 +94,6 @@ class Round3CompoundTest {
      * no yes: "volume down", "volume kam karo", "వాల్యూమ్ తగ్గించు" make the
      * phone louder. "torch off" / "torch band karo" pick TORCH_ON.
      */
-    @Ignore("BUG: opposite direction runs: \"volume down\", \"turn the volume down\", \"volume kam karo\", \"వాల్యూమ్ తగ్గించు\" give VOLUME_UP; \"turn off the torch\", \"torch band karo\" give TORCH_ON")
     @Test fun downAndOffAreNotUpAndOn() {
         for (s in listOf("volume down", "turn the volume down", "volume kam karo", "వాల్యూమ్ తగ్గించు",
             "turn off the torch", "torch off", "torch band karo")) {
@@ -111,7 +108,6 @@ class Round3CompoundTest {
      * ("text is too small", "letters too small") breaks them. Only a "can't
      * read" or "font" in the sentence saves it. Big-button list, safe side.
      */
-    @Ignore("BUG (miss): \"text is too small\", \"the text is too small\", \"letters too small\", \"screen text too small\" give no match")
     @Test fun plainTextTooSmallIsTheTextFix() {
         for (s in listOf("text is too small", "the text is too small", "letters too small", "screen text too small"))
             assertEquals(listOf(RecipeId.TEXT_TOO_SMALL), ids(s), s)

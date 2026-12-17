@@ -137,7 +137,6 @@ class Round3UndoTest {
      * (a recipe word is in them), so the matcher runs the recipe itself:
      * a new alarm, or the volume goes up again with no question.
      */
-    @Ignore("BUG: \"undo the alarm\" gives SET_ALARM, \"undo the volume\" / \"put the volume back\" give VOLUME_UP (runs with no yes)")
     @Test fun undoNamingTheChangeIsNotThatChange() {
         for (t in listOf("undo the alarm", "undo the volume", "put the volume back")) {
             val got = Matcher.matchAll(t).map { it.recipe }
