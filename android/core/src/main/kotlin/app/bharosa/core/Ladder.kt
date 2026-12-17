@@ -93,16 +93,15 @@ class Ladder(
 
     /**
      * A picker that only knows single requests (the Picker contract) gets
-     * the sentence clause by clause, with the same rule as Matcher.matchAll:
-     * only Do recipes are combined; otherwise the whole sentence is asked once.
+     * the sentence clause by clause, with the same rule as Matcher.matchAll
+     * (Matcher.combine: Do parts, then a Fix only beside a Do); otherwise the
+     * whole sentence is asked once.
      */
     private fun pickAllWith(p: Picker, text: String): List<Pick> {
         if (p is MultiPicker) return p.pickAll(text)
         val clauses = Matcher.clauses(text)
         if (clauses.size > 1) {
-            val found = clauses.mapNotNull { p.pick(it) }
-                .filter { it.recipe.kind == RecipeId.Kind.DO }
-                .distinctBy { it.recipe to it.slots }
+            val found = Matcher.combine(clauses.mapNotNull { p.pick(it) }, { it.recipe }, { it.recipe to it.slots })
             if (found.size >= 2) return found
         }
         return listOfNotNull(p.pick(text))

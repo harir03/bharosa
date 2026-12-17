@@ -82,3 +82,6 @@ en-24,en,Doctor appointment today at 5 pm,CALENDAR_ADD,day=TODAY;hour=17
 hi-24,hi,आज शाम 5 बजे डॉक्टर का अपॉइंटमेंट जोड़ दो,CALENDAR_ADD,day=TODAY;hour=17
 hi-r-25,hi,kal subah 10 baje doctor ka appointment daal do,CALENDAR_ADD,day=TOMORROW;hour=10
 te-25,te,రేపు ఉదయం 10 గంటలకు డాక్టర్ అపాయింట్‌మెంట్ పెట్టు,CALENDAR_ADD,day=TOMORROW;hour=10
+en-26,en,Turn off do not disturb and set an alarm at 8,SET_ALARM+CALLS_SILENT,hour=8|
+hi-r-27,hi,subah 7 baje alarm lagao raat 8 baje dawai,SET_ALARM,hour=7;minute=0
+te-28,te,ఉదయం 6 కి అలారం పెట్టు శుక్రవారం సాయంత్రం డాక్టర్ అపాయింట్మెంట్,SET_ALARM+CALENDAR_ADD,hour=6|day=FRIDAY

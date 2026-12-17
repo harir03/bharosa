@@ -232,11 +232,14 @@ object Matcher {
      * my BP tablet at 8 every night and add my eye doctor on Friday" gives
      * SET_ALARM (20:00, daily) then CALENDAR_ADD (FRIDAY, "eye doctor").
      *
-     * Only Do recipes are combined; a Fix is a diagnosis and runs on its own.
      * 1. Split at joiners and commas; if two or more clauses give different
-     *    Do requests, return those.
+     *    requests and at least one is a Do, return them (see [combine]): the
+     *    Do requests in spoken order, then any Fix ("turn off dnd and set
+     *    alarm at 8" gives SET_ALARM then CALLS_SILENT). A Fix runs last
+     *    because it may leave a Settings page open. Fixes alone are not
+     *    combined: the sentence is matched as a whole, as before.
      * 2. Otherwise (speech engines give no commas, and Telugu often has no
-     *    joiner) look for two Do recipes in the whole sentence that each have
+     *    joiner; a Fix is never added here) look for two Do recipes in the whole sentence that each have
      *    a score of 2 or more and their own slot (alarm: an hour; calendar:
      *    a day). Slots are given by type: the time and "daily" to the alarm,
      *    the day and title to the calendar.
@@ -246,9 +249,7 @@ object Matcher {
     fun matchAll(text: String): List<Match> {
         val pieces = clauses(text)
         if (pieces.size > 1) {
-            val found = pieces.mapNotNull { match(it) }
-                .filter { it.recipe.kind == RecipeId.Kind.DO }
-                .distinctBy { it.recipe to it.slots }
+            val found = combine(pieces.mapNotNull { match(it) }, { it.recipe }, { it.recipe to it.slots })
             if (found.size >= 2) return found
         }
         val norm = " " + normalize(text) + " "
@@ -266,6 +267,25 @@ object Matcher {
         }
         return listOfNotNull(match(text))
     }
+
+    /**
+     * The rule for clause-by-clause results, shared with Ladder: Do parts in
+     * spoken order (two the same with the same slots count once), then each
+     * Fix once, and only when there is a Do beside it. A Fix that only
+     * explains a Do ("turn on the torch, it is dark": SCREEN_DIM beside
+     * TORCH_ON) is dropped.
+     */
+    fun <T> combine(parts: List<T>, id: (T) -> RecipeId, key: (T) -> Any): List<T> {
+        val dos = parts.filter { id(it).kind == RecipeId.Kind.DO }.distinctBy(key)
+        if (dos.isEmpty()) return emptyList()
+        val doIds = dos.map(id).toSet()
+        val fixes = parts.filter { id(it).kind == RecipeId.Kind.FIX }.distinctBy(id)
+            .filterNot { f -> explains[id(f)]?.let { it in doIds } == true }
+        return dos + fixes
+    }
+
+    /** A Fix that, said beside this Do, is the reason for the Do rather than a second request. */
+    private val explains = mapOf(RecipeId.SCREEN_DIM to RecipeId.TORCH_ON)
 
     // ---- slots ----------------------------------------------------------
 

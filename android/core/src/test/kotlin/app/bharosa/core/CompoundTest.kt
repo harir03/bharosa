@@ -59,4 +59,35 @@ class CompoundTest {
         assertEquals(listOf(RecipeId.CALENDAR_ADD), all("eye doctor appointment at the hospital on Friday").map { it.recipe })
         assertEquals(emptyList(), all("hello and how are you"))
     }
+
+    /** Review should-fix 3: a Fix and a Do joined by a joining word give both, the Do first. */
+    @Test fun fixAndDoGiveBothDoFirst() {
+        for (s in listOf(
+            "turn off dnd and set alarm at 8",
+            "set alarm at 8 and turn off dnd",
+            "dnd band karo aur 8 baje alarm lagao",          // needs native check
+            "సైలెంట్ తీసేయి మరియు 8 గంటలకు అలారం పెట్టు",    // needs native check
+        )) {
+            val ms = all(s)
+            assertEquals(listOf(RecipeId.SET_ALARM, RecipeId.CALLS_SILENT), ms.map { it.recipe }, s)
+            assertEquals("8", ms[0].slots["hour"], s)
+        }
+        assertEquals(listOf(RecipeId.TORCH_ON, RecipeId.APP_NOTIFICATIONS),
+            all("whatsapp messages are not coming, also turn on the torch").map { it.recipe })
+    }
+
+    @Test fun fixStillRunsAloneWhenNoDoIsBesideIt() {
+        assertEquals(listOf(RecipeId.CALLS_SILENT), all("calls are not ringing").map { it.recipe })
+        // the torch is the answer to "dark", so the dim-screen Fix is not added
+        assertEquals(listOf(RecipeId.TORCH_ON), all("it is dark here, turn on the torch").map { it.recipe })
+    }
+
+    @Test fun ladderWithASingleRequestPickerFollowsTheSameRule() {
+        val single = object : Picker {
+            override val rung = Rung.KEYWORDS
+            override fun pick(text: String) = Matcher.match(text)?.let { Pick(it.recipe, it.slots, rung, 1.0, emptyList()) }
+        }
+        assertEquals(listOf(RecipeId.SET_ALARM, RecipeId.CALLS_SILENT),
+            Ladder(listOf(single)).pickAll("turn off dnd and set alarm at 8").map { it.recipe })
+    }
 }
