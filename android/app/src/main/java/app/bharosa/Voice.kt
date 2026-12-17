@@ -97,15 +97,32 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
     override fun stop() { session++; rec?.destroy(); rec = null }
 }
 
-/** Speech out: Android TextToSpeech with the phone's installed Indic voice. */
+/**
+ * Speech out: Android TextToSpeech with the phone's installed Indic voice.
+ * Review should-fix 9: a line said before the engine is ready waits for it
+ * (it used to be skipped without a word), and an utterance cut off by the next
+ * QUEUE_FLUSH calls back through onStop (it used to stay in [pending]).
+ * Phone-only, untested.
+ */
 class Mouth(ctx: Context, private val log: (String) -> Unit) : SpeechOut {
     private val main = Handler(Looper.getMainLooper())
     private var ready = false
+    /** False until TextToSpeech's init callback has run, with or without success. */
+    private var initDone = false
     private val pending = mutableMapOf<String, () -> Unit>()
+    /** Lines said before init finished, spoken in order once it has. Main thread only. */
+    private val early = mutableListOf<Triple<Lang, String, () -> Unit>>()
+    private var shut = false
     private var n = 0
     private val tts: TextToSpeech = TextToSpeech(ctx) { status ->
-        ready = status == TextToSpeech.SUCCESS
-        log("Text to speech " + if (ready) "ready" else "FAILED ($status)")
+        main.post {
+            ready = status == TextToSpeech.SUCCESS
+            initDone = true
+            log("Text to speech " + if (ready) "ready" else "FAILED ($status)")
+            val waiting = early.toList()
+            early.clear()
+            for ((lang, text, then) in waiting) speak(lang, text, then, TextToSpeech.QUEUE_ADD)
+        }
     }
 
     init {
@@ -114,6 +131,9 @@ class Mouth(ctx: Context, private val log: (String) -> Unit) : SpeechOut {
             override fun onDone(utteranceId: String?) { finish(utteranceId) }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) { finish(utteranceId) }
+            override fun onError(utteranceId: String?, errorCode: Int) { finish(utteranceId) }
+            /** Called when QUEUE_FLUSH or stop() cuts an utterance off; onDone is not called then. */
+            override fun onStop(utteranceId: String?, interrupted: Boolean) { finish(utteranceId) }
         })
     }
 
@@ -124,15 +144,33 @@ class Mouth(ctx: Context, private val log: (String) -> Unit) : SpeechOut {
 
     /** Speaks, then calls [then] on the main thread when done (or at once if it cannot speak). */
     override fun say(lang: Lang, text: String, then: () -> Unit) {
-        if (!ready || text.isBlank()) { main.post(then); return }
+        if (text.isBlank() || shut) { main.post(then); return }
+        if (!initDone) {
+            log("Text to speech not ready yet; this line waits for it")
+            early += Triple(lang, text, then)
+            return
+        }
+        speak(lang, text, then, TextToSpeech.QUEUE_FLUSH)
+    }
+
+    private fun speak(lang: Lang, text: String, then: () -> Unit, mode: Int) {
+        if (!ready || shut) {
+            log("Text to speech not ready; not spoken (caption only): $text")
+            main.post(then); return
+        }
         val r = tts.setLanguage(lang.locale)
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
             log("No ${lang.tag} voice installed on this phone; speaking in the default voice")
         }
         val id = "u${n++}"
         synchronized(pending) { pending[id] = then }
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+        if (tts.speak(text, mode, null, id) != TextToSpeech.SUCCESS) finish(id)
     }
 
-    override fun shutdown() = tts.shutdown()
+    override fun shutdown() {
+        shut = true
+        early.clear()
+        synchronized(pending) { pending.clear() }
+        tts.shutdown()
+    }
 }
