@@ -372,7 +372,34 @@ object Confirm {
         "haan", "han", "ha", "theek", "karo", "kar do", "haan ji", "ji haan",
         "అవును", "అవునండి", "సరే", "సరేనండి", "సరేనండీ", "చేయి", "చేయండి", "చెయ్యండి",
         "avunu", "avunandi", "sare", "sarenandi", "cheyyi", "chey", "cheyandi", "cheyyandi",
+        // Common polite forms (tester round 3). Still NO beside a negation and
+        // UNCLEAR beside a question back, because those are checked first. // needs native check
+        "yeah", "yep", "sure", "ओके", "ఓకే", "thik", "haanji", "hanji", "हाँजी", "हांजी",
+        "kar dijiye", "kar dijie", "कर दीजिए", "कर दीजिये", "అలాగే", "alage", "alaage",
+        "చేసేయండి", "చేసేయి", "cheseyandi", "cheseyi",
     )
+
+    /**
+     * Words that ask the question back: "haan? kya?", "yes? what?",
+     * "avunu emi", "ok what did you say". Speech engines drop the "?", so a
+     * yes word beside one of these is a "pardon?", not a yes: UNCLEAR, asked
+     * again (review B7). // needs native check
+     */
+    private val askBack = listOf(
+        "what", "sorry", "pardon", "repeat", "again", "huh", "say again", "come again",
+        "kya", "क्या", "kya bola", "क्या बोला", "kya kaha", "क्या कहा", "phir se", "फिर से", "fir se",
+        "dobara", "दोबारा",
+        "emi", "ఏమి", "emiti", "ఏమిటి", "enti", "ఏంటి", "em", "ఏం", "malli", "మళ్ళీ", "మళ్లీ",
+        "malli cheppu", "మళ్ళీ చెప్పు",
+    )
+
+    /** Hindi "na"/"ना" before a verb is "don't": "na karo", "ऐसा ना करो". After the verb it is a polite tag ("haan karo na"). */
+    private val naWords = listOf("na", "ना").map(Matcher::normalize).toSet()
+
+    internal val hindiVerbs = listOf(
+        "karo", "kar", "karna", "karein", "karen", "kariye", "kijiye", "kijie", "kardo", "karde",
+        "करो", "कर", "करना", "करें", "करिए", "करिये", "कीजिए", "कीजिये",
+    ).map(Matcher::normalize).toSet()
 
     /**
      * Any of these makes the answer NO, even beside a yes word: a negation
@@ -406,7 +433,7 @@ object Confirm {
      * cheyyavaddu. A word ending in one of these is a NO whatever the verb.
      * // needs native check
      */
-    private val noEndings = listOf(
+    internal val noEndings = listOf(
         "ొద్దు", "ొద్దండి", "ొద్దండీ", "వద్దు", "వద్దండి", "వద్దండీ",
         "oddu", "oddandi", "vaddu", "vaddandi", "voddu",
     ).map(Matcher::normalize)
@@ -435,9 +462,11 @@ object Confirm {
             val n = Matcher.normalize(w)
             if (n.contains(' ')) norm.contains(" $n ") else tokens.any { it == n }
         }
+        val naBeforeVerb = tokens.zipWithNext().any { (a, b) -> a in naWords && b in hindiVerbs }
         return when {
-            hit(no) || tokens.any { t -> noEndings.any { t.endsWith(it) } } -> Answer.NO
+            hit(no) || naBeforeVerb || tokens.any { t -> noEndings.any { t.endsWith(it) } } -> Answer.NO
             laughing(tokens) -> Answer.UNCLEAR
+            hit(askBack) -> Answer.UNCLEAR
             hit(yes) -> Answer.YES
             else -> Answer.UNCLEAR
         }

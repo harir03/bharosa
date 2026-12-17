@@ -42,7 +42,6 @@ class Round3ConfirmTest {
      * purpose ("haan karo na" is a yes), so "karo"/"करो" makes these YES and the
      * fix runs after the person said not to.
      */
-    @Ignore("BUG: \"na karo\", \"ना करो\", \"ऐसा ना करो\" read as YES; a 'na' before the verb is a no")
     @Test fun naBeforeTheVerbIsNo() = expect(NO, "na karo", "ना करो", "ऐसा ना करो", "na kijiye", "ना कीजिए")
 
     /**
@@ -51,7 +50,6 @@ class Round3ConfirmTest {
      * elder will hit it: Devanagari and Telugu "OK" as speech engines spell it,
      * "thik hai", "haanji", "kar dijiye", "అలాగే", "చేసేయండి", "yeah", "sure".
      */
-    @Ignore("BUG (safe side): common polite yes reads UNCLEAR: ओके, ఓకే, thik hai, haanji, हाँजी, kar dijiye, कर दीजिए, అలాగే, చేసేయండి, yeah, sure")
     @Test fun commonPoliteYesIsYes() = expect(YES,
         "ओके", "ఓకే", "thik hai", "haanji", "हाँजी", "kar dijiye", "कर दीजिए", "అలాగే", "చేసేయండి", "yeah", "sure")
 }
