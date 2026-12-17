@@ -14,7 +14,7 @@ Read `.claude/FACTORY.md` first.
 - Move each recipe's decision ("given this state, what is the fault, what do we say, what do we change") into a pure function in `core/.../fix/` that takes a plain data class of state. Unit-test those on the JVM with every state combination.
 - Do recipes: `SET_ALARM` with slot `repeat=daily` sets `AlarmClock.EXTRA_DAYS` for all seven days; `CALENDAR_ADD` uses `Intent.ACTION_INSERT` on `CalendarContract.Events.CONTENT_URI` with the next date for `day`; `NAVIGATE` uses a `geo:0,0?q=` intent. Do recipes that create something read it back and need a yes first.
 - Risky steps (send, pay, delete, call, share) always need a yes; say which recipes are risky.
-- Robolectric tests in `app/src/test/java/app/bharosa/recipes/` (they run through `:appcheck:test`) for the Android side: e.g. ringer mode and interruption filter through `ShadowAudioManager` / `ShadowNotificationManager`, and that the intents carry the right extras. Use `@Config(manifest = Config.NONE, sdk = [35])`.
+- Robolectric tests in `app/src/test/java/app/bharosa/recipes/` (not runnable on the cloud computer; they run on the laptop with `./gradlew :app:testDebugUnitTest`, so label them "not run here") for the Android side: e.g. ringer mode and interruption filter through `ShadowAudioManager` / `ShadowNotificationManager`, and that the intents carry the right extras. Use `@Config(manifest = Config.NONE, sdk = [35])`.
 
 ## Never
 Add INTERNET or any permission without the overseer; touch MainActivity or Voice; tap through accessibility (issue #10 default: one droidpilot file, later round).

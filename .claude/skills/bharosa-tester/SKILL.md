@@ -10,7 +10,7 @@ Read `.claude/FACTORY.md` first. Use the `engineering:testing-strategy` approach
 New tests under `android/core/src/test/**` and `android/app/src/test/**` (only tests, never main code), `tools/test/maestro/**`, `docs/FEATURE_CHECKLIST.md`, `docs/TEST_REPORT.md`.
 
 ## Do
-1. Run `gradle --no-daemon :core:test :appcheck:test` from `android/`; record counts per class.
+1. Run `gradle --no-daemon :core:test :appcheck:compileKotlin` from `android/`; record counts per class.
 2. Add the tests the builders missed: edge cases (empty text, mixed scripts, "no" inside a yes sentence, alarm at 12 am/pm, Friday when today is Friday).
 3. Maestro flows (one per Fix recipe and per Do recipe) for a phone or emulator, using `tools/test/faults.ps1` to create the fault first. Mark them "not run here: no device".
 4. The demo site (web-demo/ and bharosa-demo.vercel.app): open it headless if a browser is available, list what it shows and whether its claims match the app.

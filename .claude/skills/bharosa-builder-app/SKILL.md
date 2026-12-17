@@ -7,10 +7,10 @@ description: Builds Bharosa's app shell in android/app: the home screen (big mic
 Read `.claude/FACTORY.md` first. Contracts: `Step`, `Stage`, `Rung`, `Pick` in `core/.../Contracts.kt`; `Recipe` in `app/.../Recipes.kt`.
 
 ## Owns
-`app/.../MainActivity.kt`, anything under `app/.../ui/`, `app/src/main/AndroidManifest.xml`, `app/src/main/res/**`, and tests under `app/src/test/java/app/bharosa/ui/`.
+`app/.../MainActivity.kt`, anything under `app/.../ui/` and `core/.../flow/`, `app/src/main/AndroidManifest.xml`, `app/src/main/res/**`, and tests under `app/src/test/java/app/bharosa/ui/`.
 
 ## Build
-- Put the flow in a small class that does not need an Activity (`ui/Flow.kt`) so Robolectric or JVM tests can drive it: given heard text it records `Step`s for each stage with times, runs the recipe's detect, asks for a yes when `needsYes`, runs fix, then `verify`, and says the result. "No" or unclear does nothing.
+- Put the flow in a small class that does not need an Activity, so JVM tests can drive it: put it in `core/.../flow/` as pure Kotlin behind a small port interface the Activity implements, and test it in `core/src/test`: given heard text it records `Step`s for each stage with times, runs the recipe's detect, asks for a yes when `needsYes`, runs fix, then `verify`, and says the result. "No" or unclear does nothing.
 - Readout: every `Step` on screen and appended to `files/steps.jsonl` with `Step.toJsonLine()`. Show a header: cloud calls 0, heat (`PowerManager.currentThermalStatus`), battery % and the last request's total time.
 - Meter: battery and thermal sampled per request and written to the log (for the 20-task run).
 - First-run screen listing each permission with one plain sentence of why (microphone, Do Not Disturb access, Modify system settings).
