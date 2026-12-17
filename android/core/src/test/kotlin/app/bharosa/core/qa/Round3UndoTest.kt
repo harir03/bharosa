@@ -145,8 +145,7 @@ class Round3UndoTest {
         }
     }
 
-    /** Hindi "na" after the verb is a polite "please": "undo karo na", "वापस करो ना". Not in FILLER, so no undo. */
-    @Ignore("BUG (miss): \"undo karo na\" and \"वापस करो ना\" are not undo (big-button list instead)")
+    /** Hindi "na" after the verb is a polite "please": "undo karo na", "वापस करो ना". */
     @Test fun politeNaAfterUndoIsUndo() {
         assertTrue(UndoWords.isUndo("undo karo na"))
         assertTrue(UndoWords.isUndo("वापस करो ना"))

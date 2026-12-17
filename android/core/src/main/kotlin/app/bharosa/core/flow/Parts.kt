@@ -67,6 +67,9 @@ object Parts {
  *   back on, "torch vapas karo" goes to the torch);
  * - any other word is in it ("ghar wapas le chalo", "call venakki cheyyi",
  *   "wapas aa gaya"): it is about something else.
+ * A polite "na" / "ना" at the very end, right after a verb ("undo karo na",
+ * "वापस करो ना"), is a "please" and is dropped before these checks. A "na"
+ * anywhere else ("undo na karo", "वापस ना करो") is a refusal and is not undo.
  * Even then a spoken undo only asks first (Flow.askUndo); the Undo button is one tap.
  * Kept here, not in Matcher.kt, which belongs to the matcher builder.
  */
@@ -97,9 +100,22 @@ object UndoWords {
 
     private const val MAX_WORDS = 6
 
+    /** The polite tag "na" (please), only as the last word. // needs native check */
+    private val TAG = listOf("na", "naa", "ना").map(Matcher::normalize).toSet()
+
+    /** The verbs a polite tag may follow ("karo na", "kar do na", "करो ना", "दीजिए ना"). */
+    private val VERBS = listOf(
+        "करो", "कर", "दो", "दीजिए", "दीजिये", "कीजिए", "कीजिये", "करिए", "करिये",
+        "karo", "kar", "do", "dijiye", "dijie", "kijiye", "kijie", "kariye",
+    ).map(Matcher::normalize).toSet()
+
     fun isUndo(text: String): Boolean {
         val norm = Matcher.normalize(text)
-        val tokens = norm.split(' ').filter { it.isNotEmpty() }
+        val all = norm.split(' ').filter { it.isNotEmpty() }
+        val polite = all.size >= 2 && all.last() in TAG && all[all.size - 2] in VERBS
+        val tokens = if (polite) all.dropLast(1) else all
+        // Read without the polite tag, so "karo na" is not taken as a "no".
+        val core = if (polite) tokens.joinToString(" ") else text
         if (tokens.isEmpty() || tokens.size > MAX_WORDS) return false
         // Mark the tokens covered by undo words; every other token must be filler.
         val covered = BooleanArray(tokens.size)
@@ -115,8 +131,8 @@ object UndoWords {
         }
         if (!found) return false
         if (tokens.indices.any { !covered[it] && tokens[it] !in FILLER }) return false
-        if (app.bharosa.core.Confirm.read(text) == app.bharosa.core.Confirm.Answer.NO) return false
-        if (Matcher.match(text) != null) return false
+        if (app.bharosa.core.Confirm.read(core) == app.bharosa.core.Confirm.Answer.NO) return false
+        if (Matcher.match(core) != null) return false
         return true
     }
 }
