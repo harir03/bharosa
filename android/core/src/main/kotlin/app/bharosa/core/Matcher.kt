@@ -285,6 +285,12 @@ object Matcher {
      * whole, so a dropped request never comes back by another route.
      */
     fun read(text: String): Reading {
+        val r = readClauses(text)
+        // Review N7: a recipe refused anywhere in the sentence is not run, even if another clause asked for it.
+        return if (r.refused.isEmpty()) r else Reading(r.matches.filter { it.recipe !in r.refused }, r.refused)
+    }
+
+    private fun readClauses(text: String): Reading {
         val pieces = clauses(text)
         val refused = mutableListOf<RecipeId>()
         var dropped = false
@@ -402,7 +408,7 @@ object Matcher {
      * "not today" is not one: it corrects the day. // needs native check
      */
     private val takeBack = n(listOf("no", "nope", "nah", "not", "don", "t", "dont", "never", "mind", "cancel", "wait",
-        "stop", "leave", "it", "please", "sorry", "oh", "nahi", "nahin", "nhi", "नहीं", "नही", "mat", "मत", "rehne",
+        "stop", "leave", "it", "please", "sorry", "oh", "actually", "nahi", "nahin", "nhi", "नहीं", "नही", "mat", "मत", "rehne",
         "rahne", "do", "रहने", "दो", "ruko", "रुको", "are", "arre", "अरे", "ji", "जी", "vaddu", "voddu", "vaddandi",
         "వద్దు", "వద్దండి", "aagu", "ఆగు", "అయ్యో", "ayyo"))
 
@@ -458,9 +464,13 @@ object Matcher {
                 else -> -1
             }
             if (verbAt >= 0 && t.getOrNull(verbAt) in actionVerbs) out += Cue(i, Dir.AFTER)
-            if (t[i] == "no" && (next == "need" || (i + 1) in keywords)) out += Cue(i, Dir.AFTER)
+            if (t[i] == "no" && next == "need") out += Cue(i, Dir.AFTER)
+            // "no torch", "no hospital" refuse a Do. For a Fix, "no internet", "no ring" and
+            // "no messages" are how people report the fault (review B9), so it stays a request.
+            if (t[i] == "no" && (i + 1) in keywords) out += Cue(i, Dir.AFTER, doOnly = true)
             // Hindi and Telugu, said after the thing refused.
             if (t[i] in refuseAfter) out += Cue(i, Dir.BEFORE)
+            if (teluguDont(t[i])) out += Cue(i, Dir.BEFORE)
             if (t[i] !in notTeluguNo && Confirm.noEndings.any { t[i].endsWith(it) && t[i] != it } ) out += Cue(i, Dir.BEFORE)
             if (refusePhrases.any { ph -> i + ph.size <= t.size && t.subList(i, i + ph.size) == ph }) out += Cue(i, Dir.BEFORE)
             // "torch na jalao", "torch nahi jalana": no/not before a command.
@@ -469,8 +479,48 @@ object Matcher {
             // A Fix keeps it: "whatsapp chalta nahi" describes the fault.
             if (t[i] in nahiWords && i == t.lastIndex) out += Cue(i, Dir.BEFORE, doOnly = true)
         }
+        // "turn on the torch no wait", "torch on kar do ruko", "volume up no no": recognizers drop
+        // the comma, so a clause that ends in take-back words with a hard "no" among them refuses
+        // the Do before it. A Fix keeps it ("whatsapp chalta nahi"). // needs native check
+        var k = t.size
+        while (k > 0 && t[k - 1] in takeBack) k--
+        if (k in 1 until t.size && t.subList(k, t.size).any { it in hardNo } && !isForget(t[k - 1]))
+            out += Cue(k, Dir.BEFORE, doOnly = true)
+        // Short refusals of a Do (review B8): "don't torch", "not the torch", "nahi torch", "skip the torch",
+        // "forget the torch", "torch na", "torch chhodo". A Fix keeps them ("calls not ringing"). // needs native check
+        for (i in t.indices) {
+            val next = if (t.getOrNull(i + 1) == "the") i + 2 else i + 1
+            val lead = (t[i] == "don" && t.getOrNull(i + 1) == "t" && (i + 2) in keywords) ||
+                (t[i] == "dont" && next in keywords) ||
+                ((t[i] == "not" || t[i] in nahiWords || t[i] in skipWords) && next in keywords)
+            if (lead) out += Cue(i, Dir.AFTER, doOnly = true)
+            // "torch na" (no torch), but not "torch jalao na" (a polite tag after the verb).
+            if (t[i] in naWords && i == t.lastIndex && (i - 1) in keywords) out += Cue(i, Dir.BEFORE, doOnly = true)
+            if (t[i] in leaveAfter) out += Cue(i, Dir.BEFORE, doOnly = true)
+        }
         return out
     }
+
+    private val skipWords = n(listOf("skip", "forget"))
+    private val leaveAfter = n(listOf("chhodo", "chodo", "chhod", "chod", "छोड़ो", "छोड़", "chhodiye", "छोड़िए"))
+
+    /** Take-back words that alone mean no; "please", "it", "do" and "oh" do not. */
+    private val hardNo = n(listOf("no", "nope", "nah", "not", "don", "dont", "never", "cancel", "wait", "stop", "nahi",
+        "nahin", "nhi", "नहीं", "नही", "mat", "मत", "ruko", "रुको", "vaddu", "voddu", "vaddandi", "వద్దు", "వద్దండి",
+        "aagu", "ఆగు"))
+
+    /**
+     * Telugu's polite "please don't" joined onto the verb (review B8): veyakandi, cheyyakandi,
+     * pettakandi, teravakandi, వేయకండి, చేయకండి; and "-aku" after a known verb stem: penchaku,
+     * పెంచకు ("-aku" alone is also the dative, అమ్మకు "to mother", so it needs the stem). // needs native check
+     */
+    private fun teluguDont(tok: String): Boolean =
+        (tok.length >= 6 && tok.all { it.code < 128 } && tok.endsWith("kandi")) ||
+            (tok.length >= 4 && tok.endsWith("కండి")) ||
+            akuStems.any { tok == it + "aku" || tok == it + "కు" }
+
+    private val akuStems = n(listOf("pench", "pett", "vey", "veyy", "chey", "cheyy", "terav", "teruv", "teesukell",
+        "tisukell", "aarp", "arp", "పెంచ", "పెట్ట", "వేయ", "వెయ్య", "చేయ", "చెయ్య", "తెరవ", "తీసుకెళ్ల", "తీసుకెళ్ళ"))
 
     private val pehle = n(listOf("पहले", "pehle", "pahle"))
     private val undoAfter = n(listOf("जैसा", "जैसी", "jaisa", "jaisi"))
@@ -489,10 +539,12 @@ object Matcher {
      */
     private val opposites: Map<RecipeId, List<String>> = mapOf(
         RecipeId.TORCH_ON to listOf("off", "band", "बंद", "bujha", "बुझा", "stop", "ఆఫ్", "ఆర్ప", "arpu", "arpey",
-            "ఆపు", "ఆపేయ", "aapu", "aapey"),
+            "ఆపు", "ఆపేయ", "aapu", "aapey",
+            // review B8 // needs native check
+            "bandh", "of", "close", "shut", "hatao", "hata", "हटा", "aarpu", "aarpey"),
         RecipeId.VOLUME_UP to listOf("down", "lower", "reduce", "decrease", "softer", "quieter", "quiet", "mute", "off",
             "band", "बंद", "ghata", "घटा", "dheema", "dheemi", "dheere", "धीमा", "धीमी", "धीरे", "తగ్గించ", "tagginch",
-            "taggincu", "taggimchu"),
+            "taggincu", "taggimchu", "bandh", "తగ్గ", "taggi", "taggu"),
         RecipeId.SET_ALARM to listOf("cancel", "delete", "remove", "off", "band", "बंद", "hatao", "hata", "हटा", "mita",
             "मिटा", "stop", "ఆపు", "aapu", "తీసేయ", "teesey", "tisey", "రద్దు", "raddu", "रद्द", "radd"),
         RecipeId.CALENDAR_ADD to listOf("cancel", "delete", "remove", "hatao", "hata", "हटा", "रद्द", "radd", "రద్దు",
@@ -500,15 +552,48 @@ object Matcher {
         RecipeId.NAVIGATE to listOf("cancel"),
     ).mapValues { (_, ws) -> ws.map(::normalize) }
 
-    /** "kam karo" / "कम करो" lowers; "volume kam hai" (is low) still wants it louder. */
-    private val kamWords = n(listOf("kam", "कम"))
+    /**
+     * Volume words whose meaning depends on how they are said (review B8). "Less" words lower
+     * the volume ("volume kam", "volume kam karo", "set volume to low", "volume takkuva cheyyi")
+     * unless they describe it ("volume kam hai", "volume is low", "volume too low": the person
+     * wants it louder). "More" words are a complaint that it is too loud when they describe it
+     * ("volume is too loud", "volume zyada hai", "volume ekkuva undi"), and a request for louder
+     * when they are a command ("volume zyada karo", "volume ekkuva cheyyi"). // needs native check
+     */
+    private val lessWords = n(listOf("kam", "कम", "kum", "less", "low", "lower", "minimum", "min", "zero", "takkuva",
+        "తక్కువ", "thakkuva"))
+    private val moreWords = n(listOf("loud", "high", "zyada", "jyada", "jada", "ज़्यादा", "ज्यादा", "जादा", "ekkuva",
+        "ఎక్కువ", "yekkuva", "much"))
+    /** Words that make a level word a description: "is", "hai", "undi", "too", "bahut"… */
+    private val stateAfter = n(listOf("hai", "है", "hain", "हैं", "he", "undi", "ఉంది", "unnadi", "ఉన్నది", "untundi",
+        "lag", "lagta", "lagti", "लग", "लगता", "लगती", "raha", "rahi", "ho", "gaya", "gayi", "ayindi", "అయింది"))
+    private val stateBefore = n(listOf("is", "too", "very", "so", "bahut", "बहुत", "bohot", "chala", "చాలా", "baga", "చాల",
+        "s", "has", "have", "having"))
+    private val teluguCommands = n(listOf("cheyyi", "chey", "cheyi", "cheyandi", "cheyyandi", "chesi", "pettu", "చేయి",
+        "చెయ్యి", "చేయండి", "చెయ్యండి", "పెట్టు"))
+
+    private fun described(t: List<String>, i: Int) = t.getOrNull(i + 1) in stateAfter || t.getOrNull(i - 1) in stateBefore
+    private fun commanded(t: List<String>, i: Int) = t.getOrNull(i + 1).let { hindiCommand(it) || it in teluguCommands }
 
     private fun oppositeAt(id: RecipeId, t: List<String>): List<Int> {
         val ws = opposites[id] ?: return emptyList()
         val at = t.indices.filter { i -> ws.any { Slots.tokenIs(t[i], it) } }
-        val kam = if (id == RecipeId.VOLUME_UP) t.indices.filter { t[it] in kamWords && hindiCommand(t.getOrNull(it + 1)) } else emptyList()
-        return at + kam
+        val level = if (id != RecipeId.VOLUME_UP) emptyList() else t.indices.filter { i ->
+            when (t[i]) {
+                in lessWords -> !described(t, i)
+                in moreWords -> described(t, i) && !commanded(t, i)
+                else -> false
+            }
+        }
+        // "close the map", "map band karo": only right beside the map word, so "hospital close by" still asks for a route.
+        val map = if (id != RecipeId.NAVIGATE) emptyList() else t.indices.filter { i ->
+            t[i] in navOff && (maxOf(0, i - 2)..minOf(t.lastIndex, i + 2)).any { j -> t[j] in mapWords }
+        }
+        return at + level + map
     }
+
+    private val navOff = n(listOf("close", "band", "bandh", "बंद", "shut", "off"))
+    private val mapWords = n(listOf("map", "maps", "మ్యాప్", "नक्शा", "नक्शे"))
 
     /**
      * The rule for clause-by-clause results, shared with Ladder: Do parts in
