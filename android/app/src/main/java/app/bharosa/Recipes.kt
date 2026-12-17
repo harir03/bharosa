@@ -1,31 +1,56 @@
 package app.bharosa
 
-import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
-import android.net.ConnectivityManager
-import android.net.Uri
-import android.os.PowerManager
-import android.provider.AlarmClock
 import android.provider.Settings
 import app.bharosa.core.RecipeId
+import app.bharosa.core.fix.Alarm
+import app.bharosa.core.fix.AlarmPlan
+import app.bharosa.core.fix.AppNotif
+import app.bharosa.core.fix.AppNotifAction
+import app.bharosa.core.fix.Common
+import app.bharosa.core.fix.Display
+import app.bharosa.core.fix.DisplayChange
+import app.bharosa.core.fix.Event
+import app.bharosa.core.fix.EventPlan
+import app.bharosa.core.fix.Filter
+import app.bharosa.core.fix.FontState
+import app.bharosa.core.fix.Network
+import app.bharosa.core.fix.Permission
+import app.bharosa.core.fix.Result
+import app.bharosa.core.fix.Risk
+import app.bharosa.core.fix.Route
+import app.bharosa.core.fix.ScreenState
+import app.bharosa.core.fix.Sound
+import app.bharosa.core.fix.SoundChange
+import app.bharosa.core.fix.SoundState
+import app.bharosa.core.fix.Tri
+import app.bharosa.core.fix.Verdict
+import app.bharosa.recipes.Apply
+import app.bharosa.recipes.Intents
+import app.bharosa.recipes.Read
+import java.time.LocalDateTime
 
 /** Lines Bharosa speaks, in the three languages of version one. */
 data class Say(val en: String, val hi: String, val te: String) {
     fun get(lang: Lang) = when (lang) { Lang.EN -> en; Lang.HI -> hi; Lang.TE -> te }
 }
 
-/** What a recipe found before touching anything. */
+internal fun Tri.say() = Say(en, hi, te)
+
+/** What a recipe found before touching anything. From verify(), `fault` true means the re-check FAILED. */
 data class Check(
     val fault: Boolean,
     val readout: List<String>,   // shown on the step readout, in English, for judges
     val say: Say,                // spoken to the person
 )
+
+private fun Verdict.check() = Check(result == Result.FAIL, readout, say.say())
 
 /** What a recipe did. `opened` means a Settings page is now on screen for the person. */
 data class Outcome(val done: Boolean, val readout: String, val say: Say, val opened: Boolean = false)
@@ -35,22 +60,30 @@ data class Outcome(val done: Boolean, val readout: String, val say: Say, val ope
  * the most direct API the platform allows (executor order in stack.md §3).
  * Version one has no accessibility service, so where Android gives no API
  * the recipe opens the exact Settings page and says which switch to press.
+ *
+ * Decisions live in core/fix (pure Kotlin, JVM-tested); a recipe here only
+ * reads the phone, calls the decision and applies it. All of it is
+ * phone-only and untested on a real phone.
  */
 interface Recipe {
     val id: RecipeId
-    /** Fix recipes change the phone, so they wait for a spoken yes first. */
-    val needsYes: Boolean get() = id.kind == RecipeId.Kind.FIX
+    /** Every Fix recipe, and Do recipes that create something (alarm, calendar event), wait for a spoken yes. See core Risk. */
+    val needsYes: Boolean get() = Risk.needsYes(id)
     fun detect(ctx: Context, slots: Map<String, String>): Check
     fun fix(ctx: Context, slots: Map<String, String>): Outcome
-    /** Reads the state again after a fix; the readout shows whether it passed. */
+    /** Reads the state again after a fix; the readout starts "Verify: PASS", "Verify: FAIL" or "Verify: CANNOT READ". */
     fun verify(ctx: Context, slots: Map<String, String>): Check = detect(ctx, slots)
-    /** Puts back what fix changed, where the recipe can. Null means it cannot undo. */
+    /**
+     * Puts back what the last fix changed, from values remembered in memory
+     * (lost if the app process dies). Null means this recipe cannot undo.
+     */
     fun undo(ctx: Context): Outcome? = null
 }
 
 object Recipes {
     val all: Map<RecipeId, Recipe> = listOf(
-        CallsSilent, AppNotifications, DataSaver, TextTooSmall, ScreenDim, TorchOn, SetAlarm, VolumeUp,
+        CallsSilent, AppNotifications, DataSaver, TextTooSmall, ScreenDim,
+        TorchOn, SetAlarm, VolumeUp, CalendarAdd, Navigate,
     ).associateBy { it.id }
 
     /** Big-button labels for ladder step 4, when nothing was understood. */
@@ -63,13 +96,22 @@ object Recipes {
         RecipeId.TORCH_ON to Say("Turn on torch", "टॉर्च जलाओ", "టార్చ్ వెయ్యి"),
         RecipeId.SET_ALARM to Say("Alarm at 6 in the morning", "सुबह 6 बजे अलार्म", "ఉదయం 6కి అలారం"),
         RecipeId.VOLUME_UP to Say("Louder", "आवाज़ बढ़ाओ", "వాల్యూమ్ పెంచు"),
+        RecipeId.CALENDAR_ADD to Say("Add a doctor's visit",
+            "डॉक्टर की मुलाक़ात जोड़ो",          // needs native check
+            "డాక్టర్ దగ్గరికి వెళ్ళడం చేర్చు"),    // needs native check
+        RecipeId.NAVIGATE to Say("Way to the hospital",
+            "अस्पताल का रास्ता",                 // needs native check
+            "ఆసుపత్రికి దారి"),                  // needs native check
     )
 }
 
-internal fun open(ctx: Context, vararg intents: Intent): Boolean {
+/** Starts the first intent some app answers. Never throws. */
+internal fun open(ctx: Context, vararg intents: Intent): Boolean = open(ctx, intents.toList())
+
+internal fun open(ctx: Context, intents: List<Intent>): Boolean {
     for (i in intents) {
         try {
-            ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            ctx.startActivity(Intent(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return true
         } catch (_: ActivityNotFoundException) {
         } catch (_: SecurityException) {
@@ -78,306 +120,364 @@ internal fun open(ctx: Context, vararg intents: Intent): Boolean {
     return false
 }
 
-private fun nm(ctx: Context) = ctx.service<NotificationManager>()
-private fun am(ctx: Context) = ctx.service<AudioManager>()
-
-private fun dndOn(ctx: Context): Boolean {
-    val f = nm(ctx).currentInterruptionFilter
-    return f != NotificationManager.INTERRUPTION_FILTER_ALL && f != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+/** Opens the page where the person grants `p` once. */
+private fun askPermission(ctx: Context, p: Permission): Outcome {
+    val ok = open(ctx, Intents.permissionPage(ctx, p))
+    return Outcome(false, "${p.readout} not granted: " + (if (ok) "opened its Settings page" else "could not open its Settings page"),
+        Common.ask(p).say(), opened = ok)
 }
 
-private val ASK_POLICY = Say(
-    "Please allow Bharosa on this page once, then ask me again.",
-    "इस पेज पर एक बार भरोसा को अनुमति दीजिए, फिर मुझसे दोबारा पूछिए।",
-    "ఈ పేజీలో ఒక్కసారి భరోసాకు అనుమతి ఇవ్వండి, తర్వాత మళ్ళీ అడగండి.",
-)
-
-private val ASK_WRITE = Say(
-    "Please turn on 'Modify system settings' for Bharosa on this page, then ask me again.",
-    "इस पेज पर भरोसा के लिए 'सिस्टम सेटिंग बदलें' चालू कीजिए, फिर दोबारा पूछिए।",
-    "ఈ పేజీలో భరోసాకు 'సిస్టమ్ సెట్టింగ్‌లు మార్చు' ఆన్ చేయండి, తర్వాత మళ్ళీ అడగండి.",
-)
-
-private fun askWriteSettings(ctx: Context): Outcome {
-    open(ctx, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + ctx.packageName)))
-    return Outcome(false, "WRITE_SETTINGS not granted: opened its Settings page", ASK_WRITE, opened = true)
-}
+private fun nothingToUndo() = Outcome(false, "Undo: nothing remembered from a fix", Common.NOTHING_TO_UNDO.say())
 
 /** Do Not Disturb, silent or vibrate mode, or ring volume at zero. */
 object CallsSilent : Recipe {
     override val id = RecipeId.CALLS_SILENT
+    @Volatile private var before: SoundState? = null
 
     override fun detect(ctx: Context, slots: Map<String, String>): Check {
-        val dnd = dndOn(ctx)
-        val mode = am(ctx).ringerMode
-        val vol = am(ctx).getStreamVolume(AudioManager.STREAM_RING)
-        val lines = listOf(
-            "Do Not Disturb: " + if (dnd) "ON" else "off",
-            "Ringer mode: " + when (mode) {
-                AudioManager.RINGER_MODE_SILENT -> "SILENT"
-                AudioManager.RINGER_MODE_VIBRATE -> "VIBRATE"
-                else -> "normal"
-            },
-            "Ring volume: $vol / ${am(ctx).getStreamMaxVolume(AudioManager.STREAM_RING)}",
-        )
-        val fault = dnd || mode != AudioManager.RINGER_MODE_NORMAL || vol == 0
-        val say = when {
-            dnd -> Say("Do Not Disturb is on, so calls are not ringing. Shall I turn it off?",
-                "डू नॉट डिस्टर्ब चालू है, इसलिए घंटी नहीं बज रही। क्या मैं इसे बंद कर दूँ?",
-                "డూ నాట్ డిస్టర్బ్ ఆన్‌లో ఉంది, అందుకే కాల్ మోగట్లేదు. ఆఫ్ చేయమంటారా?")
-            mode != AudioManager.RINGER_MODE_NORMAL -> Say("The phone is on silent. Shall I turn the ringer on?",
-                "फ़ोन साइलेंट पर है। क्या मैं घंटी चालू कर दूँ?",
-                "ఫోన్ సైలెంట్‌లో ఉంది. రింగ్ ఆన్ చేయమంటారా?")
-            vol == 0 -> Say("The ring volume is at zero. Shall I turn it up?",
-                "घंटी की आवाज़ शून्य पर है। क्या मैं बढ़ा दूँ?",
-                "రింగ్ వాల్యూమ్ సున్నాలో ఉంది. పెంచమంటారా?")
-            else -> Say("Sound for calls looks fine. Do Not Disturb is off and the ringer is on.",
-                "कॉल की आवाज़ ठीक है। डू नॉट डिस्टर्ब बंद है और घंटी चालू है।",
-                "కాల్ సౌండ్ బాగానే ఉంది. డూ నాట్ డిస్టర్బ్ ఆఫ్‌లో ఉంది, రింగ్ ఆన్‌లో ఉంది.")
-        }
-        return Check(fault, lines, say)
+        val p = Sound.decide(Read.sound(ctx))
+        return Check(p.fault, p.readout, p.say.say())
     }
 
     override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
-        val n = nm(ctx)
-        if ((dndOn(ctx) || am(ctx).ringerMode == AudioManager.RINGER_MODE_SILENT) && !n.isNotificationPolicyAccessGranted) {
-            open(ctx, Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-            return Outcome(false, "Notification policy access not granted: opened its Settings page", ASK_POLICY, opened = true)
-        }
-        val did = mutableListOf<String>()
-        if (dndOn(ctx)) { n.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL); did += "DND off" }
-        val a = am(ctx)
-        try {
-            if (a.ringerMode != AudioManager.RINGER_MODE_NORMAL) { a.ringerMode = AudioManager.RINGER_MODE_NORMAL; did += "ringer normal" }
-            if (a.getStreamVolume(AudioManager.STREAM_RING) == 0) {
-                a.setStreamVolume(AudioManager.STREAM_RING, (a.getStreamMaxVolume(AudioManager.STREAM_RING) * 0.7).toInt(), 0)
-                did += "ring volume 70%"
+        val s = Read.sound(ctx)
+        val p = Sound.decide(s)
+        if (!p.fault) return Outcome(true, "Nothing to change: " + p.readout.last(), p.say.say())
+        p.blockedBy?.let { return askPermission(ctx, it) }
+        before = s
+        val did = try { Apply.sound(ctx, p.changes) } catch (e: SecurityException) {
+            // Some builds refuse a ringer or volume change even with access; ask for it again.
+            return askPermission(ctx, Permission.NOTIFICATION_POLICY).let {
+                it.copy(readout = "Audio change refused (${e.message}); " + it.readout)
             }
-        } catch (e: SecurityException) {
-            return Outcome(false, "Audio change refused: ${e.message}", ASK_POLICY)
         }
-        val ok = !detect(ctx, slots).fault
-        return Outcome(ok, "Fixed: ${did.joinToString()}; re-check " + if (ok) "passed" else "FAILED",
-            if (ok) Say("Done. Calls will ring now.", "हो गया। अब कॉल की घंटी बजेगी।", "అయిపోయింది. ఇప్పుడు కాల్ మోగుతుంది.")
-            else Say("I could not fix it fully.", "मैं इसे पूरी तरह ठीक नहीं कर पाया।", "నేను పూర్తిగా సరిచేయలేకపోయాను."))
+        val v = Sound.verify(Read.sound(ctx))
+        return Outcome(v.result == Result.PASS, "Fixed: ${did.joinToString()}; " + v.readout.joinToString(), v.say.say())
+    }
+
+    override fun verify(ctx: Context, slots: Map<String, String>) = Sound.verify(Read.sound(ctx)).check()
+
+    override fun undo(ctx: Context): Outcome {
+        val b = before ?: return nothingToUndo()
+        val changes = Sound.undo(b, Read.sound(ctx))
+        return try {
+            val did = Apply.sound(ctx, changes)
+            before = null
+            Outcome(true, "Undo: " + did.ifEmpty { listOf("nothing differed") }.joinToString(), Common.UNDONE.say())
+        } catch (e: SecurityException) {
+            Outcome(false, "Undo refused: ${e.message}", Common.NOT_FULLY.say())
+        }
     }
 }
 
 /** "Messages from one app aren't coming." */
 object AppNotifications : Recipe {
     override val id = RecipeId.APP_NOTIFICATIONS
-
-    private fun pkg(slots: Map<String, String>) = slots["package"] ?: "com.whatsapp"
+    @Volatile private var lastAction: AppNotifAction? = null
+    @Volatile private var filterBefore: Filter? = null
 
     override fun detect(ctx: Context, slots: Map<String, String>): Check {
-        val p = pkg(slots)
-        val installed = try { ctx.packageManager.getApplicationInfo(p, 0); true } catch (_: PackageManager.NameNotFoundException) { false }
-        if (!installed) {
-            return Check(false, listOf("$p: not installed"),
-                Say("That app is not on this phone.", "यह ऐप इस फ़ोन पर नहीं है।", "ఆ యాప్ ఈ ఫోన్‌లో లేదు."))
-        }
-        val dnd = dndOn(ctx)
-        val pm = ctx.service<PowerManager>()
-        val unrestricted = pm.isIgnoringBatteryOptimizations(p)
-        val lines = listOf(
-            "App: $p (installed)",
-            "Do Not Disturb: " + if (dnd) "ON" else "off",
-            "Battery optimisation for app: " + if (unrestricted) "off (good)" else "ON (may stop it in background)",
-            "App's notification switch: cannot be read by an app; page opened for the person",
-        )
-        val say = if (dnd) Say("Do Not Disturb is on, so messages are hidden. Shall I turn it off?",
-            "डू नॉट डिस्टर्ब चालू है, इसलिए मैसेज छिप रहे हैं। क्या मैं इसे बंद कर दूँ?",
-            "డూ నాట్ డిస్టర్బ్ ఆన్‌లో ఉంది, అందుకే మెసేజులు కనిపించట్లేదు. ఆఫ్ చేయమంటారా?")
-        else Say("Shall I open this app's notification page so we can turn notifications on?",
-            "क्या मैं इस ऐप का नोटिफिकेशन पेज खोलूँ, ताकि नोटिफिकेशन चालू करें?",
-            "ఈ యాప్ నోటిఫికేషన్ పేజీ తెరవమంటారా? అక్కడ నోటిఫికేషన్లు ఆన్ చేద్దాం.")
-        // Always offered: the notification switch is the usual cause and cannot be read.
-        return Check(true, lines, say)
+        val p = AppNotif.decide(Read.appNotif(ctx, AppNotif.packageFrom(slots)))
+        return Check(p.fault, p.readout, p.say.say())
     }
 
     override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
-        if (dndOn(ctx)) return CallsSilent.fix(ctx, slots)
-        val i = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg(slots))
-        val ok = open(ctx, i)
-        return Outcome(false, "Opened notification settings for ${pkg(slots)}: $ok", Say(
-            "Turn on the switch at the top that says 'Show notifications'.",
-            "सबसे ऊपर 'नोटिफिकेशन दिखाएँ' वाला स्विच चालू कीजिए।",
-            "పైన 'నోటిఫికేషన్లు చూపించు' అనే స్విచ్ ఆన్ చేయండి."), opened = ok)
+        val pkg = AppNotif.packageFrom(slots)
+        val s = Read.appNotif(ctx, pkg)
+        val p = AppNotif.decide(s)
+        val action = p.action ?: return Outcome(false, p.readout.last(), p.say.say())
+        p.blockedBy?.let { return askPermission(ctx, it) }
+        lastAction = action
+        return when (action) {
+            AppNotifAction.TurnOffDnd -> {
+                filterBefore = s.filter
+                try {
+                    Apply.sound(ctx, listOf(SoundChange.SetFilter(Filter.ALL)))
+                } catch (e: SecurityException) {
+                    return askPermission(ctx, Permission.NOTIFICATION_POLICY)
+                }
+                val v = AppNotif.verify(action, Read.appNotif(ctx, pkg))
+                Outcome(v.result == Result.PASS, "Fixed: ${action.readout}; " + v.readout.joinToString(), v.say.say())
+            }
+            is AppNotifAction.OpenAppNotificationPage -> {
+                val ok = open(ctx, Intents.appNotifications(action.pkg))
+                Outcome(false, "${action.readout}: " + if (ok) "opened" else "no page answered",
+                    (if (ok) AppNotif.GUIDE else Common.NOT_FULLY).say(), opened = ok)
+            }
+        }
+    }
+
+    override fun verify(ctx: Context, slots: Map<String, String>): Check {
+        val s = Read.appNotif(ctx, AppNotif.packageFrom(slots))
+        val action = lastAction ?: AppNotif.decide(s).action ?: return detect(ctx, slots)
+        return AppNotif.verify(action, s).check()
+    }
+
+    override fun undo(ctx: Context): Outcome {
+        val f = filterBefore ?: return nothingToUndo()
+        if (f == Filter.UNKNOWN) return nothingToUndo()
+        return try {
+            val did = Apply.sound(ctx, listOf(SoundChange.SetFilter(f)))
+            filterBefore = null
+            Outcome(true, "Undo: " + did.joinToString(), Common.UNDONE.say())
+        } catch (e: SecurityException) {
+            Outcome(false, "Undo refused: ${e.message}", Common.NOT_FULLY.say())
+        }
     }
 }
 
-/** Data Saver, airplane mode, or no network. */
+/** Data Saver, airplane mode, or no network. No public setter for any of them, so it opens the page. */
 object DataSaver : Recipe {
     override val id = RecipeId.DATA_SAVER
 
     override fun detect(ctx: Context, slots: Map<String, String>): Check {
-        val cm = ctx.service<ConnectivityManager>()
-        val saver = cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
-        val airplane = Settings.Global.getInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
-        val connected = cm.activeNetwork != null
-        val lines = listOf(
-            "Airplane mode: " + if (airplane) "ON" else "off",
-            "Data Saver (as it applies to Bharosa): " + if (saver) "ON" else "off",
-            "Active network: " + if (connected) "yes" else "none",
-        )
-        val say = when {
-            airplane -> Say("Airplane mode is on, so there is no internet. Shall I open the internet controls?",
-                "एयरप्लेन मोड चालू है, इसलिए इंटरनेट नहीं है। क्या मैं इंटरनेट सेटिंग खोलूँ?",
-                "ఎయిర్‌ప్లేన్ మోడ్ ఆన్‌లో ఉంది, అందుకే ఇంటర్నెట్ లేదు. ఇంటర్నెట్ సెట్టింగ్ తెరవమంటారా?")
-            saver -> Say("Data Saver is on, so apps can't use the internet in the background. Shall I open it?",
-                "डेटा सेवर चालू है, इसलिए ऐप्स पीछे से इंटरनेट नहीं ले पा रहे। क्या मैं इसे खोलूँ?",
-                "డేటా సేవర్ ఆన్‌లో ఉంది, అందుకే యాప్‌లకు ఇంటర్నెట్ అందట్లేదు. తెరవమంటారా?")
-            !connected -> Say("The phone has no network now. Shall I open the internet controls?",
-                "फ़ोन पर अभी कोई नेटवर्क नहीं है। क्या मैं इंटरनेट सेटिंग खोलूँ?",
-                "ఫోన్‌కి ఇప్పుడు నెట్‌వర్క్ లేదు. ఇంటర్నెట్ సెట్టింగ్ తెరవమంటారా?")
-            else -> Say("Internet looks fine. Data Saver is off.", "इंटरनेट ठीक है। डेटा सेवर बंद है।", "ఇంటర్నెట్ బాగానే ఉంది. డేటా సేవర్ ఆఫ్‌లో ఉంది.")
-        }
-        return Check(airplane || saver || !connected, lines, say)
+        val p = Network.decide(Read.net(ctx))
+        return Check(p.fault, p.readout, p.say.say())
     }
 
     override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
-        val cm = ctx.service<ConnectivityManager>()
-        val saver = cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
-        // No public setter exists for any of these, so open the closest page.
-        val ok = if (saver) open(ctx,
-            Intent("android.settings.DATA_SAVER_SETTINGS"),   // AOSP page, not a public constant
-            Intent(Settings.ACTION_DATA_USAGE_SETTINGS),
-            Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
-        else open(ctx, Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY), Intent(Settings.ACTION_WIRELESS_SETTINGS))
-        return Outcome(false, "Opened ${if (saver) "Data Saver" else "internet"} page: $ok", if (saver)
-            Say("Turn off the Data Saver switch on this page.", "इस पेज पर डेटा सेवर का स्विच बंद कीजिए।", "ఈ పేజీలో డేటా సేవర్ స్విచ్ ఆఫ్ చేయండి.")
-        else Say("Turn off airplane mode, or turn on mobile data, on this panel.",
-            "इस पैनल पर एयरप्लेन मोड बंद कीजिए, या मोबाइल डेटा चालू कीजिए।",
-            "ఈ ప్యానెల్‌లో ఎయిర్‌ప్లేన్ మోడ్ ఆఫ్ చేయండి, లేదా మొబైల్ డేటా ఆన్ చేయండి."), opened = ok)
+        val p = Network.decide(Read.net(ctx))
+        val page = p.page ?: return Outcome(true, "Nothing to change: online, Data Saver off", p.say.say())
+        val ok = open(ctx, Intents.netPage(page))
+        return Outcome(false, "Opened $page page: $ok", (if (ok) p.guide!! else Common.NOT_FULLY).say(), opened = ok)
     }
+
+    override fun verify(ctx: Context, slots: Map<String, String>) = Network.verify(Read.net(ctx)).check()
+    // undo: null. Bharosa changed nothing; the person used the switch.
 }
 
 object TextTooSmall : Recipe {
     override val id = RecipeId.TEXT_TOO_SMALL
-    private const val TARGET = 1.3f
+    @Volatile private var before: FontState? = null
 
     override fun detect(ctx: Context, slots: Map<String, String>): Check {
-        val scale = Settings.System.getFloat(ctx.contentResolver, Settings.System.FONT_SCALE, 1f)
-        return Check(scale < 1.15f, listOf("Font scale: $scale (target $TARGET)"),
-            if (scale < 1.15f) Say("The text is at normal size. Shall I make it bigger?",
-                "अक्षर सामान्य आकार में हैं। क्या मैं इन्हें बड़ा कर दूँ?",
-                "అక్షరాలు మామూలు సైజులో ఉన్నాయి. పెద్దవి చేయమంటారా?")
-            else Say("The text is already large.", "अक्षर पहले से बड़े हैं।", "అక్షరాలు ఇప్పటికే పెద్దగా ఉన్నాయి."))
+        val p = Display.decideFont(Read.font(ctx))
+        return Check(p.fault, p.readout, p.say.say())
     }
 
     override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
-        if (!Settings.System.canWrite(ctx)) return askWriteSettings(ctx)
-        return try {
-            Settings.System.putFloat(ctx.contentResolver, Settings.System.FONT_SCALE, TARGET)
-            Outcome(true, "FONT_SCALE written: $TARGET",
-                Say("Done. The letters are bigger now.", "हो गया। अब अक्षर बड़े हैं।", "అయిపోయింది. ఇప్పుడు అక్షరాలు పెద్దగా ఉన్నాయి."))
-        } catch (e: RuntimeException) {
+        val s = Read.font(ctx)
+        val p = Display.decideFont(s)
+        if (!p.fault) return Outcome(true, "Nothing to change: font scale ${s.scale}", p.say.say())
+        p.blockedBy?.let { return askPermission(ctx, it) }
+        before = s
+        val did = try { Apply.display(ctx, p.changes) } catch (e: RuntimeException) {
             // Some Android builds refuse FONT_SCALE to third-party apps. Untested on OriginOS.
-            open(ctx, Intent(Settings.ACTION_DISPLAY_SETTINGS))
-            Outcome(false, "FONT_SCALE write refused (${e.javaClass.simpleName}); opened Display settings",
-                Say("Tap 'Font size' on this page and move it to the right.",
-                    "इस पेज पर 'फ़ॉन्ट साइज़' दबाइए और उसे दाईं ओर कीजिए।",
-                    "ఈ పేజీలో 'ఫాంట్ సైజ్' నొక్కి కుడివైపుకి జరపండి."), opened = true)
+            before = null
+            val ok = open(ctx, Intent(Settings.ACTION_DISPLAY_SETTINGS))
+            return Outcome(false, "FONT_SCALE write refused (${e.javaClass.simpleName}); opened Display settings: $ok",
+                Display.FONT_BY_HAND.say(), opened = ok)
         }
+        val v = Display.verifyFont(Read.font(ctx))
+        return Outcome(v.result == Result.PASS, "Wrote ${did.joinToString()}; " + v.readout.joinToString(), v.say.say())
+    }
+
+    override fun verify(ctx: Context, slots: Map<String, String>) = Display.verifyFont(Read.font(ctx)).check()
+
+    override fun undo(ctx: Context): Outcome {
+        val b = before ?: return nothingToUndo()
+        return undoDisplay(ctx, Display.undoFont(b, Read.font(ctx))) { before = null }
     }
 }
 
+private fun undoDisplay(ctx: Context, changes: List<DisplayChange>, forget: () -> Unit): Outcome =
+    if (!Settings.System.canWrite(ctx)) Outcome(false, "Undo: WRITE_SETTINGS no longer granted", Common.NOT_FULLY.say())
+    else try {
+        val did = Apply.display(ctx, changes)
+        forget()
+        Outcome(true, "Undo: " + did.ifEmpty { listOf("nothing differed") }.joinToString(), Common.UNDONE.say())
+    } catch (e: RuntimeException) {
+        Outcome(false, "Undo refused: ${e.javaClass.simpleName}", Common.NOT_FULLY.say())
+    }
+
 object ScreenDim : Recipe {
     override val id = RecipeId.SCREEN_DIM
+    @Volatile private var before: ScreenState? = null
 
     override fun detect(ctx: Context, slots: Map<String, String>): Check {
-        val cr = ctx.contentResolver
-        val auto = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
-        val level = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, 128)
-        val timeout = Settings.System.getInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, 60000)
-        val dim = !auto && level < 80
-        val quick = timeout < 30000
-        return Check(dim || quick, listOf(
-            "Brightness: $level (auto ${if (auto) "on" else "off"})",
-            "Screen timeout: ${timeout / 1000} s",
-        ), when {
-            dim -> Say("The screen brightness is low. Shall I make it brighter?",
-                "स्क्रीन की रोशनी कम है। क्या मैं बढ़ा दूँ?", "స్క్రీన్ వెలుతురు తక్కువగా ఉంది. పెంచమంటారా?")
-            quick -> Say("The screen turns off after ${timeout / 1000} seconds. Shall I make it one minute?",
-                "स्क्रीन ${timeout / 1000} सेकंड में बंद हो जाती है। क्या मैं इसे एक मिनट कर दूँ?",
-                "స్క్రీన్ ${timeout / 1000} సెకన్లలో ఆఫ్ అవుతుంది. ఒక నిమిషం చేయమంటారా?")
-            else -> Say("Brightness and screen timeout look fine.", "रोशनी और स्क्रीन टाइमआउट ठीक हैं।", "వెలుతురు, స్క్రీన్ టైమౌట్ బాగానే ఉన్నాయి.")
-        })
+        val p = Display.decideScreen(Read.screen(ctx))
+        return Check(p.fault, p.readout, p.say.say())
     }
 
     override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
-        if (!Settings.System.canWrite(ctx)) return askWriteSettings(ctx)
-        val cr = ctx.contentResolver
-        val did = mutableListOf<String>()
-        val auto = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
-        if (!auto && Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, 128) < 80) {
-            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, 200)  // 0-255 on AOSP; OEM scales vary
-            did += "brightness 200"
+        val s = Read.screen(ctx)
+        val p = Display.decideScreen(s)
+        if (!p.fault) return Outcome(true, "Nothing to change", p.say.say())
+        p.blockedBy?.let { return askPermission(ctx, it) }
+        before = s
+        val did = try { Apply.display(ctx, p.changes) } catch (e: RuntimeException) {
+            return Outcome(false, "Settings write refused (${e.javaClass.simpleName})", Common.NOT_FULLY.say())
         }
-        if (Settings.System.getInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, 60000) < 30000) {
-            Settings.System.putInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, 60000)
-            did += "timeout 60 s"
-        }
-        val ok = !detect(ctx, slots).fault
-        return Outcome(ok, "Wrote ${did.joinToString()}; re-check " + if (ok) "passed" else "FAILED",
-            Say("Done. The screen is brighter and stays on longer.", "हो गया। स्क्रीन अब ज़्यादा रोशन है।", "అయిపోయింది. స్క్రీన్ ఇప్పుడు బాగా కనిపిస్తుంది."))
+        val v = Display.verifyScreen(Read.screen(ctx))
+        return Outcome(v.result == Result.PASS, "Wrote ${did.joinToString()}; " + v.readout.joinToString(), v.say.say())
+    }
+
+    override fun verify(ctx: Context, slots: Map<String, String>) = Display.verifyScreen(Read.screen(ctx)).check()
+
+    override fun undo(ctx: Context): Outcome {
+        val b = before ?: return nothingToUndo()
+        return undoDisplay(ctx, Display.undoScreen(b, Read.screen(ctx))) { before = null }
     }
 }
 
 object TorchOn : Recipe {
     override val id = RecipeId.TORCH_ON
+    @Volatile private var litCamera: String? = null
+
     override fun detect(ctx: Context, slots: Map<String, String>) =
         Check(true, listOf("Task: torch"), Say("", "", ""))
 
     override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
-        val cam = ctx.service<CameraManager>()
-        val camId = cam.cameraIdList.firstOrNull {
-            cam.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-        } ?: return Outcome(false, "No camera with a flash", Say("This phone has no torch.", "इस फ़ोन में टॉर्च नहीं है।", "ఈ ఫోన్‌లో టార్చ్ లేదు."))
-        cam.setTorchMode(camId, true)
-        return Outcome(true, "CameraManager.setTorchMode($camId, true)",
-            Say("The torch is on.", "टॉर्च जल गई।", "టార్చ్ వెలిగింది."))
+        val noTorch = Say("This phone has no torch.", "इस फ़ोन में टॉर्च नहीं है।", "ఈ ఫోన్‌లో టార్చ్ లేదు.")
+        return try {
+            val cam = ctx.service<CameraManager>()
+            val camId = cam.cameraIdList.firstOrNull {
+                cam.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: return Outcome(false, "No camera with a flash", noTorch)
+            cam.setTorchMode(camId, true)
+            litCamera = camId
+            Outcome(true, "CameraManager.setTorchMode($camId, true)", Say("The torch is on.", "टॉर्च जल गई।", "టార్చ్ వెలిగింది."))
+        } catch (e: CameraAccessException) {
+            // The camera is busy (another app has it) or disabled by policy.
+            Outcome(false, "Torch refused: CameraAccessException ${e.reason}", Say("The torch is busy right now. Please try again.",
+                "टॉर्च अभी किसी और काम में है। फिर से कोशिश कीजिए।",       // needs native check
+                "టార్చ్ ఇప్పుడు వేరే పనిలో ఉంది. మళ్ళీ ప్రయత్నించండి."))     // needs native check
+        } catch (e: IllegalArgumentException) {
+            Outcome(false, "Torch refused: ${e.message}", noTorch)
+        }
     }
-}
 
-object SetAlarm : Recipe {
-    override val id = RecipeId.SET_ALARM
-    override fun detect(ctx: Context, slots: Map<String, String>) =
-        Check(true, listOf("Task: alarm at ${slots["hour"] ?: "?"}:${(slots["minute"] ?: "0").padStart(2, '0')}"), Say("", "", ""))
-
-    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
-        val h = slots["hour"]?.toIntOrNull()
-            ?: return Outcome(false, "No hour heard", Say("Please say the time too, like 'alarm at 6'.",
-                "समय भी बोलिए, जैसे 'सुबह 6 बजे अलार्म'।", "సమయం కూడా చెప్పండి, ఉదాహరణకు 'ఉదయం 6కి అలారం'."))
-        val m = slots["minute"]?.toIntOrNull() ?: 0
-        val ok = open(ctx, Intent(AlarmClock.ACTION_SET_ALARM)
-            .putExtra(AlarmClock.EXTRA_HOUR, h).putExtra(AlarmClock.EXTRA_MINUTES, m)
-            .putExtra(AlarmClock.EXTRA_MESSAGE, "Bharosa").putExtra(AlarmClock.EXTRA_SKIP_UI, true))
-        val t = "%d:%02d".format(h, m)
-        return Outcome(ok, "AlarmClock.ACTION_SET_ALARM $t: $ok",
-            Say("Alarm set for $t.", "$t का अलार्म लग गया।", "$t కి అలారం పెట్టాను."))
+    override fun undo(ctx: Context): Outcome {
+        val camId = litCamera ?: return nothingToUndo()
+        return try {
+            ctx.service<CameraManager>().setTorchMode(camId, false)
+            litCamera = null
+            Outcome(true, "CameraManager.setTorchMode($camId, false)", Say("The torch is off.",
+                "टॉर्च बंद हो गई।",     // needs native check
+                "టార్చ్ ఆపేశాను."))      // needs native check
+        } catch (e: Exception) {
+            Outcome(false, "Torch off refused: ${e.javaClass.simpleName}", Common.NOT_FULLY.say())
+        }
     }
 }
 
 object VolumeUp : Recipe {
     override val id = RecipeId.VOLUME_UP
+    private val streams = listOf(AudioManager.STREAM_RING, AudioManager.STREAM_MUSIC, AudioManager.STREAM_VOICE_CALL)
+    @Volatile private var before: List<Int>? = null
+
     override fun detect(ctx: Context, slots: Map<String, String>) =
         Check(true, listOf("Task: volume up"), Say("", "", ""))
 
     override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
-        val a = am(ctx)
-        val streams = listOf(AudioManager.STREAM_RING, AudioManager.STREAM_MUSIC, AudioManager.STREAM_VOICE_CALL)
-        val before = streams.map { a.getStreamVolume(it) }
+        val a = ctx.service<AudioManager>()
+        val was = streams.map { a.getStreamVolume(it) }
+        before = was
         try {
             for (s in streams) {
                 val target = maxOf(a.getStreamVolume(s), (a.getStreamMaxVolume(s) * 0.85).toInt())
                 a.setStreamVolume(s, target, if (s == AudioManager.STREAM_RING) AudioManager.FLAG_SHOW_UI else 0)
             }
         } catch (e: SecurityException) {
-            return Outcome(false, "Volume change refused: ${e.message}", ASK_POLICY)
+            return Outcome(false, "Volume change refused: ${e.message}", Common.ASK_POLICY.say())
         }
         val after = streams.map { a.getStreamVolume(it) }
-        return Outcome(true, "Ring/media/call volume $before -> $after",
+        return Outcome(true, "Ring/media/call volume $was -> $after",
             Say("I turned the volume up.", "मैंने आवाज़ बढ़ा दी।", "వాల్యూమ్ పెంచాను."))
     }
+
+    override fun undo(ctx: Context): Outcome {
+        val b = before ?: return nothingToUndo()
+        val a = ctx.service<AudioManager>()
+        return try {
+            streams.zip(b).forEach { (s, v) -> a.setStreamVolume(s, v, 0) }
+            before = null
+            Outcome(true, "Undo: ring/media/call volume -> $b", Common.UNDONE.say())
+        } catch (e: SecurityException) {
+            Outcome(false, "Undo refused: ${e.message}", Common.NOT_FULLY.say())
+        }
+    }
+}
+
+/** Alarm, once or every day (slot repeat=daily), with a label such as "BP tablet". Creates something, so it waits for a yes. */
+object SetAlarm : Recipe {
+    override val id = RecipeId.SET_ALARM
+    @Volatile private var last: AlarmPlan? = null
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val d = Alarm.plan(slots)
+        // No hour: fault=false, so the screen says ASK_TIME and waits for a new request.
+        return Check(d.plan != null, d.readout, d.say.say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val d = Alarm.plan(slots)
+        val p = d.plan ?: return Outcome(false, d.readout.joinToString(), d.say.say())
+        val ok = open(ctx, Intents.alarm(p))
+        if (ok) last = p
+        // Not verified here: the clock app sets the alarm after this returns. Call verify() a moment later.
+        return Outcome(ok, "AlarmClock.ACTION_SET_ALARM ${p.readout}, days ${p.days}: " + if (ok) "sent" else "no clock app answered",
+            (if (ok) Alarm.done(p) else Common.NOT_FULLY).say())
+    }
+
+    override fun verify(ctx: Context, slots: Map<String, String>): Check {
+        val p = last ?: Alarm.plan(slots).plan ?: return detect(ctx, slots)
+        return Alarm.verify(p, LocalDateTime.now(), Read.nextAlarm(ctx)).check()
+    }
+
+    /** No public API deletes an alarm: open the alarm list and say how. */
+    override fun undo(ctx: Context): Outcome {
+        if (last == null) return nothingToUndo()
+        val ok = open(ctx, Intents.showAlarms())
+        return Outcome(false, "No public API deletes an alarm; ACTION_SHOW_ALARMS: " + if (ok) "opened" else "no clock app answered",
+            (if (ok) Alarm.UNDO_BY_HAND else Common.NOT_FULLY).say(), opened = ok)
+    }
+}
+
+/** "Add my eye doctor on Friday": opens the calendar's new-event page filled in. Creates something, so it waits for a yes. */
+object CalendarAdd : Recipe {
+    override val id = RecipeId.CALENDAR_ADD
+    private const val KEEP_MS = 10 * 60 * 1000L
+    /** The plan read back in detect, reused by fix so the event is exactly what the person said yes to. */
+    @Volatile private var readBack: Triple<Map<String, String>, EventPlan, Long>? = null
+
+    private fun plan(slots: Map<String, String>): EventPlan {
+        val r = readBack
+        if (r != null && r.first == slots && System.currentTimeMillis() - r.third < KEEP_MS) return r.second
+        return Event.plan(slots, LocalDateTime.now()).plan
+    }
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val d = Event.plan(slots, LocalDateTime.now())
+        readBack = Triple(slots, d.plan, System.currentTimeMillis())
+        return Check(true, d.readout, d.say.say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val p = plan(slots)
+        val ok = open(ctx, Intents.event(p))
+        return Outcome(false, "ACTION_INSERT Events ${p.readout}: " + if (ok) "calendar opened, waits for Save" else "no calendar app answered",
+            (if (ok) Event.guide(p) else Common.NOT_FULLY).say(), opened = ok)
+    }
+
+    override fun verify(ctx: Context, slots: Map<String, String>) = Event.verify(plan(slots)).check()
+    // undo: null. The event exists only once the person taps Save, and Bharosa cannot read or delete calendar events.
+}
+
+/** "Route to the hospital": opens a maps app. Creates nothing, so no yes. */
+object Navigate : Recipe {
+    override val id = RecipeId.NAVIGATE
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val p = Route.plan(slots)
+        return Check(true, listOf("Task: route to '${p.query}' (${p.geoUri})"), Route.say(p).say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val p = Route.plan(slots)
+        val ok = open(ctx, Intents.route(p))
+        return Outcome(ok, "ACTION_VIEW ${p.geoUri} (fallbacks: ${p.navigationUri}, maps web search): " + if (ok) "opened" else "no app answered",
+            (if (ok) Route.say(p) else Route.NO_MAPS).say(), opened = ok)
+    }
+    // verify: the default (detect). Whether the map found a route cannot be read. undo: null.
 }

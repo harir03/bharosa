@@ -1,0 +1,82 @@
+package app.bharosa.core.fix
+
+/*
+ * Plain types shared by the Fix and Do decisions. Pure Kotlin: the app reads
+ * the phone's state into these data classes, calls a decision function, and
+ * applies what it returns. Every decision is unit-tested on the JVM.
+ */
+
+/** One line in the three languages of version one. The app turns it into its `Say`. */
+data class Tri(val en: String, val hi: String, val te: String) {
+    fun all(): List<String> = listOf(en, hi, te)
+}
+
+/** A permission the person grants once on a Settings page. */
+enum class Permission(val readout: String) {
+    NOTIFICATION_POLICY("Do Not Disturb access (notification policy)"),
+    WRITE_SETTINGS("Modify system settings (WRITE_SETTINGS)"),
+}
+
+/** Result of re-reading the phone after a fix. */
+enum class Result { PASS, FAIL, CANNOT_READ }
+
+/** What `verify` reports. `readout` starts with "Verify: PASS", "Verify: FAIL" or "Verify: CANNOT READ". */
+data class Verdict(val result: Result, val readout: List<String>, val say: Tri)
+
+/** NotificationManager.INTERRUPTION_FILTER_* as plain values. */
+enum class Filter(val readout: String) {
+    ALL("off"),
+    PRIORITY("ON (priority only)"),
+    ALARMS("ON (alarms only)"),
+    NONE("ON (total silence)"),
+    UNKNOWN("unknown");
+
+    /** Do Not Disturb is on for every filter except ALL. UNKNOWN is not treated as on. */
+    val dndOn: Boolean get() = this != ALL && this != UNKNOWN
+}
+
+/** AudioManager.RINGER_MODE_* as plain values. */
+enum class Ringer(val readout: String) { NORMAL("normal"), VIBRATE("VIBRATE"), SILENT("SILENT") }
+
+/** Lines every recipe shares. */
+object Common {
+    val ASK_POLICY = Tri(
+        "Please allow Bharosa on this page once, then ask me again.",
+        "इस पेज पर एक बार भरोसा को अनुमति दीजिए, फिर मुझसे दोबारा पूछिए।",
+        "ఈ పేజీలో ఒక్కసారి భరోసాకు అనుమతి ఇవ్వండి, తర్వాత మళ్ళీ అడగండి.",
+    )
+    val ASK_WRITE = Tri(
+        "Please turn on 'Modify system settings' for Bharosa on this page, then ask me again.",
+        "इस पेज पर भरोसा के लिए 'सिस्टम सेटिंग बदलें' चालू कीजिए, फिर दोबारा पूछिए।",
+        "ఈ పేజీలో భరోసాకు 'సిస్టమ్ సెట్టింగ్‌లు మార్చు' ఆన్ చేయండి, తర్వాత మళ్ళీ అడగండి.",
+    )
+    val NOT_FULLY = Tri(
+        "I could not fix it fully.",
+        "मैं इसे पूरी तरह ठीक नहीं कर पाया।",
+        "నేను పూర్తిగా సరిచేయలేకపోయాను.",
+    )
+    val UNDONE = Tri(
+        "I have put it back the way it was.",
+        "मैंने इसे पहले जैसा कर दिया।",               // needs native check
+        "ముందు ఎలా ఉందో అలాగే పెట్టాను.",            // needs native check
+    )
+    val NOTHING_TO_UNDO = Tri(
+        "I have not changed anything, so there is nothing to put back.",
+        "मैंने कुछ नहीं बदला, इसलिए वापस करने को कुछ नहीं है।",   // needs native check
+        "నేను ఏమీ మార్చలేదు, కాబట్టి వెనక్కి పెట్టాల్సింది ఏమీ లేదు.", // needs native check
+    )
+
+    fun permissionLine(p: Permission, granted: Boolean) =
+        p.readout + ": " + if (granted) "granted" else "NOT granted (asked on fix)"
+
+    fun ask(p: Permission): Tri = when (p) {
+        Permission.NOTIFICATION_POLICY -> ASK_POLICY
+        Permission.WRITE_SETTINGS -> ASK_WRITE
+    }
+
+    fun verifyLine(r: Result, detail: String) = "Verify: " + when (r) {
+        Result.PASS -> "PASS"
+        Result.FAIL -> "FAIL"
+        Result.CANNOT_READ -> "CANNOT READ"
+    } + if (detail.isEmpty()) "" else " ($detail)"
+}
