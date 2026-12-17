@@ -5,8 +5,8 @@
 # Before (from the repo root, Windows PowerShell; see tools/test/README.md):
 #   .\tools\test\faults.ps1 save
 #   A clock app and a calendar app.
-#   EXPECTED TO FAIL ON candidate/1: MainActivity passes MatcherPicker::pick (one request) to Flow,
-#   so only the alarm runs. It should pass once the app builder wires Ladder.pickAll (in progress).
+#   Since 01b4722 MainActivity builds Flow(port, Ladder.keywordsOnly()), which runs every request in
+#   the sentence (Ladder.run all = true), so both parts should run. Not yet run on a device.
 #   The stage version is one Telugu sentence; inputText cannot type Telugu, so the English line is
 #   used here and the Roman Telugu line is in compound_slide9_te_roman below as a second run.
 # Run:   maestro test tools/test/maestro/compound_slide9.yaml

@@ -3,6 +3,7 @@ package app.bharosa.core.qa
 import app.bharosa.core.Matcher
 import app.bharosa.core.RecipeId
 import app.bharosa.core.RecipeId.*
+import app.bharosa.core.flow.UndoWords
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,7 +37,12 @@ class MaestroFlowTextTest {
         "compound_slide9.yaml" to listOf(listOf(SET_ALARM, CALENDAR_ADD), listOf(SET_ALARM, CALENDAR_ADD)),
         "refusal_no.yaml" to listOf(listOf(CALLS_SILENT)),
         "unclear_request.yaml" to listOf(emptyList()),
+        // "undo" picks no recipe: it is caught by UndoWords before the matcher (see typedUndoIsASpokenUndo).
+        "undo_spoken.yaml" to listOf(listOf(CALLS_SILENT), emptyList(), emptyList()),
+        "undo_button.yaml" to listOf(listOf(CALLS_SILENT)),
     )
+
+    private val allFlows by lazy { dir("tools/test/maestro").listFiles()!!.filter { it.name.endsWith(".yaml") } }
 
     private fun values(f: File, key: String) = f.readLines().map { it.trim() }
         .filter { it.startsWith("- $key: \"") }.map { it.substringAfter("\"").substringBeforeLast("\"") }
@@ -58,20 +64,46 @@ class MaestroFlowTextTest {
         }
     }
 
-    @Test fun everyAwaitedCaptionIsALineTheCodeCanSay() {
+    /** Every string literal in core and app of 9+ characters, templates as wildcards. */
+    private val codeLines: List<Regex> by lazy {
         val src = listOf(dir("android/core/src/main"), dir("android/app/src/main")).flatMap { d -> d.walk().filter { it.extension == "kt" }.toList() }
             .joinToString("\n") { it.readText() }
-        val lits = Regex("\"((?:[^\"\\\\\\n]|\\\\.)*)\"").findAll(src).map { it.groupValues[1] }
+        Regex("\"((?:[^\"\\\\\\n]|\\\\.)*)\"").findAll(src).map { it.groupValues[1] }
             .filter { it.length > 8 }
             .map { lit ->
                 // template parts become wildcards; escapes in the Kotlin literal are read back
                 val parts = lit.split(Regex("\\$\\{[^}]*\\}|\\$[A-Za-z_][A-Za-z0-9_.]*"))
                 Regex(parts.joinToString(".*") { Regex.escape(it.replace("\\'", "'").replace("\\\"", "\"")) })
             }.toList()
-        for (f in flows) for (a in values(f, "assertVisible")) {
+    }
+
+    @Test fun typedUndoIsASpokenUndo() {
+        val typed = values(flows.first { it.name == "undo_spoken.yaml" }, "inputText").filter { it == "undo" }
+        assertEquals(2, typed.size)
+        for (t in typed) assertTrue(UndoWords.isUndo(t), t)
+    }
+
+    /**
+     * A wait with a regex in it (".*") was skipped by the caption check, which is how
+     * "Cloud calls: 0.*" outlived the header change. Its literal start must be in the code.
+     */
+    @Test fun everyRegexCaptionStartsWithTextTheCodeHas() {
+        for (f in allFlows) for (a in values(f, "assertVisible") + values(f, "assertNotVisible")) {
+            if (!a.contains(".*") && !a.contains("|")) continue
+            val head = literal(a.substringBefore(".*").substringBefore("|"))
+            if (head.length < 8) continue
+            // head may stop inside a code line (hitEnd: the text ran out while still matching). A code line
+            // that starts with a template (".*") would match anything, so it does not count here.
+            assertTrue(codeLines.any { !it.pattern.startsWith("\\Q\\E") && it.toPattern().matcher(head).let { m -> m.matches() || m.hitEnd() } }, "${f.name}: no code line starts \"$head\"")
+        }
+        for (f in allFlows) assertTrue("Cloud calls" !in f.readText(), "${f.name} still waits for the old header")
+    }
+
+    @Test fun everyAwaitedCaptionIsALineTheCodeCanSay() {
+        for (f in allFlows) for (a in values(f, "assertVisible")) {
             if (a.contains(".*") || a.contains("|")) continue   // regex checks; covered by the recipe test
             val text = literal(a)
-            assertTrue(lits.any { it.matches(text) }, "${f.name}: no code line can say \"$text\"")
+            assertTrue(codeLines.any { it.matches(text) }, "${f.name}: no code line can say \"$text\"")
         }
     }
 }

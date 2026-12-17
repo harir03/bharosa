@@ -1,4 +1,4 @@
-# NOT RUN HERE: NO DEVICE. Written by the tester on 2026-12-17 against candidate/1 (commit 8c4303b).
+# NOT RUN HERE: NO DEVICE. Written by the tester on 2026-12-17 against candidate/1 (commit 8c4303b); header line updated for 01b4722.
 # There is no Android SDK, emulator or phone on the cloud computer, so this flow has never run.
 # App: app.bharosa (applicationId in android/app/build.gradle.kts).
 #
@@ -24,4 +24,4 @@ name: "Fix: calls silent because Do Not Disturb is on"
 - assertVisible: "Do Not Disturb is on, so calls are not ringing\\. Shall I turn it off\\?"
 - tapOn: "అవును · हाँ · Yes"
 - assertVisible: "Done\\. Calls will ring now\\."
-- assertVisible: "Cloud calls: 0.*"
+- assertVisible: "Bharosa network calls: 0.*"   # header, core/flow/Readout.kt header() + VoiceClaims.NETWORK

@@ -11,4 +11,4 @@ appId: app.bharosa
           element: "ప్రారంభించు · शुरू करें · Start"
       - tapOn: "ప్రారంభించు · शुरू करें · Start"
 - tapOn: "English"
-- assertVisible: "Cloud calls: 0.*"
+- assertVisible: "Bharosa network calls: 0.*"   # header, core/flow/Readout.kt header() + VoiceClaims.NETWORK
