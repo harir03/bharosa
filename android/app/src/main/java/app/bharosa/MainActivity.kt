@@ -89,7 +89,8 @@ class MainActivity : Activity() {
         mouth = Mouth(this) { t -> runOnUiThread { flow.note(t) } }
         home = buildHome()
         if (FirstRun.done(this)) showHome() else showFirstRun()
-        flow.note("Bharosa ${packageManager.getPackageInfo(packageName, 0).versionName}. No internet permission. Log: ${log.file.path}")
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
+        flow.note("Bharosa $version. No internet permission. Log: ${log.file.path}")
     }
 
     override fun onResume() {
