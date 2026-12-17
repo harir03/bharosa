@@ -11,6 +11,11 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import app.bharosa.core.voice.Engine
+import app.bharosa.core.voice.ListenTiming
+import app.bharosa.voice.SpeechIn
+import app.bharosa.voice.SpeechOut
 import java.util.Locale
 
 enum class Lang(val locale: Locale, val tag: String, val label: String) {
@@ -24,35 +29,51 @@ enum class Lang(val locale: Locale, val tag: String, val label: String) {
  * where the phone has it (Android 12+). Bharosa itself has no INTERNET
  * permission, but whether the system recognizer runs offline for Telugu
  * depends on the phone's language packs, so the stage demo runs in airplane
- * mode to prove it. Day 2 replaces this with IndicConformer via sherpa-onnx.
+ * mode to prove it. The sherpa-onnx recognizer (voice/SherpaSpeechIn.kt) is
+ * used instead when its model files are on the phone; this stays the fallback.
  */
-class Ear(private val ctx: Context, private val log: (String) -> Unit) {
+class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechIn {
     private var rec: SpeechRecognizer? = null
     private val main = Handler(Looper.getMainLooper())
+    /** Bumped by listen() and stop(), so a retry posted before stop() does not start listening again. */
+    private var session = 0
 
-    val available get() = SpeechRecognizer.isRecognitionAvailable(ctx)
+    override val available: Boolean get() = SpeechRecognizer.isRecognitionAvailable(ctx)
 
-    fun listen(lang: Lang, onText: (String?) -> Unit) = start(lang, preferOnDevice = true, onText)
+    override var lastTiming: ListenTiming? = null
+        private set
 
-    private fun start(lang: Lang, preferOnDevice: Boolean, onText: (String?) -> Unit) {
+    override fun engineFor(lang: Lang): String {
+        val onDevice = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)
+        return "${Engine.ANDROID.label} (${if (onDevice) "on-device, system one as retry" else "system, offline preferred"}, ${lang.tag})"
+    }
+
+    override fun listen(lang: Lang, onText: (String?) -> Unit) = start(lang, preferOnDevice = true, ++session, onText)
+
+    private fun start(lang: Lang, preferOnDevice: Boolean, mySession: Int, onText: (String?) -> Unit) {
+        if (mySession != session) return
         rec?.destroy()
         val onDevice = preferOnDevice && Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)
         val r = if (onDevice && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
         else SpeechRecognizer.createSpeechRecognizer(ctx)
         rec = r
-        val t0 = System.currentTimeMillis()
+        val t0 = SystemClock.elapsedRealtime()
+        var speechEnded: Long? = null
         log("Listening (${if (onDevice) "on-device recognizer" else "system recognizer, offline preferred"}, ${lang.tag})")
         r.setRecognitionListener(object : RecognitionListener {
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                log("Speech to text: ${System.currentTimeMillis() - t0} ms")
+                val now = SystemClock.elapsedRealtime()
+                val t = ListenTiming(Engine.ANDROID, totalMs = now - t0, afterSpeechMs = speechEnded?.let { now - it })
+                lastTiming = t
+                log(t.line())
                 onText(text)
             }
             override fun onError(error: Int) {
                 if (onDevice && error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                     // The on-device recognizer often lacks Telugu; try the system one once.
                     log("On-device recognizer error $error, trying the system recognizer")
-                    main.post { start(lang, preferOnDevice = false, onText) }
+                    main.post { start(lang, preferOnDevice = false, mySession, onText) }
                 } else {
                     log("Speech error $error")
                     onText(null)
@@ -62,7 +83,7 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) {
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
+            override fun onEndOfSpeech() { speechEnded = SystemClock.elapsedRealtime() }
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
@@ -73,11 +94,11 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) {
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1))
     }
 
-    fun stop() { rec?.destroy(); rec = null }
+    override fun stop() { session++; rec?.destroy(); rec = null }
 }
 
 /** Speech out: Android TextToSpeech with the phone's installed Indic voice. */
-class Mouth(ctx: Context, private val log: (String) -> Unit) {
+class Mouth(ctx: Context, private val log: (String) -> Unit) : SpeechOut {
     private val main = Handler(Looper.getMainLooper())
     private var ready = false
     private val pending = mutableMapOf<String, () -> Unit>()
@@ -102,7 +123,7 @@ class Mouth(ctx: Context, private val log: (String) -> Unit) {
     }
 
     /** Speaks, then calls [then] on the main thread when done (or at once if it cannot speak). */
-    fun say(lang: Lang, text: String, then: () -> Unit = {}) {
+    override fun say(lang: Lang, text: String, then: () -> Unit) {
         if (!ready || text.isBlank()) { main.post(then); return }
         val r = tts.setLanguage(lang.locale)
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
@@ -113,5 +134,5 @@ class Mouth(ctx: Context, private val log: (String) -> Unit) {
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
     }
 
-    fun shutdown() = tts.shutdown()
+    override fun shutdown() = tts.shutdown()
 }

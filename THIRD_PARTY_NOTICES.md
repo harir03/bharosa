@@ -14,6 +14,31 @@ Bharosa includes the following open-source projects as git submodules under `thi
 | third_party/do/Shizuku-API | https://github.com/RikkaApps/Shizuku-API | MIT | LICENSE | Copyright (c) 2021 RikkaW | 5ab1d6f844ca6d24fff691bdaa3bc44c308ce1ca |
 | third_party/do/droidpilot | https://github.com/youichi-uda/droidpilot | MIT | LICENSE | Copyright (c) 2026 youichi-uda | 73e5b3f69bd4ed2077b358c5121941430c199925 |
 
+## Source files copied into the app
+
+| App path | Copied from | Licence | Copyright (as stated in the file) | Commit |
+|---|---|---|---|---|
+| android/app/src/main/java/com/k2fsa/sherpa/onnx/OfflineRecognizer.kt | k2-fsa/sherpa-onnx `sherpa-onnx/kotlin-api/OfflineRecognizer.kt` | Apache-2.0 | no header in the file | 543a4ad07775f3bfc20ff17610848a23c19eba9f |
+| android/app/src/main/java/com/k2fsa/sherpa/onnx/OfflineStream.kt | `sherpa-onnx/kotlin-api/OfflineStream.kt` | Apache-2.0 | no header in the file | same |
+| android/app/src/main/java/com/k2fsa/sherpa/onnx/Vad.kt | `sherpa-onnx/kotlin-api/Vad.kt` | Apache-2.0 | Copyright (c) 2023 Xiaomi Corporation | same |
+| android/app/src/main/java/com/k2fsa/sherpa/onnx/FeatureConfig.kt | `sherpa-onnx/kotlin-api/FeatureConfig.kt` | Apache-2.0 | no header in the file | same |
+| android/app/src/main/java/com/k2fsa/sherpa/onnx/HomophoneReplacerConfig.kt | `sherpa-onnx/kotlin-api/HomophoneReplacerConfig.kt` | Apache-2.0 | no header in the file | same |
+| android/app/src/main/java/com/k2fsa/sherpa/onnx/QnnConfig.kt | `sherpa-onnx/kotlin-api/QnnConfig.kt` | Apache-2.0 | no header in the file | same |
+| android/app/src/main/java/com/k2fsa/sherpa/onnx/KaldiModelConfig.kt | `sherpa-onnx/kotlin-api/KaldiModelConfig.kt` | Apache-2.0 | no header in the file | same |
+
+These seven files are byte-for-byte copies (not modified), the same set that upstream's `android/SherpaOnnxVadAsr` demo links. They are also identical at the v2.0.4 release tag (4d40f91, 9 Dec 2026), and `sherpa-onnx/jni` is unchanged between that tag and the pin, so they match the prebuilt v2.0.4 native libraries. The native code reads these classes' fields by name, so do not edit or rename them, and keep them out of R8 renaming if minify is turned on (`-keep class com.k2fsa.sherpa.onnx.** { *; }`). sherpa-onnx has no NOTICE file at this commit.
+
+## Native libraries and models fetched on the laptop (not in this repository)
+
+`tools/models/fetch_models.sh` / `.ps1` download these; none of them is committed.
+
+| What | From | Licence | Checked where |
+|---|---|---|---|
+| `libsherpa-onnx-jni.so` and friends (jniLibs, v2.0.4) | sherpa-onnx GitHub release `v2.0.4`, `sherpa-onnx-v2.0.4-android.tar.bz2` | Apache-2.0 (sherpa-onnx) | release name read from upstream's `android.yaml` workflow at the pin |
+| `libonnxruntime.so` (inside the same archive) | built by sherpa-onnx from Microsoft's ONNX Runtime | MIT, Copyright (c) Microsoft Corporation | ONNX Runtime's licence, not re-read here; credit it in the about screen if it ships |
+| `silero_vad.onnx` | sherpa-onnx GitHub release `asr-models` (a copy of snakers4/silero-vad) | MIT (snakers4/silero-vad) | not re-checked here (GitHub release and repo pages not reachable from the cloud computer) |
+| IndicConformer Hindi int8, Telugu 600M int8 | Hugging Face repos named in stack.md section 1 | each card's own licence; base model MIT per stack.md | the fetch script prints each card's licence line; Hugging Face is not reachable from the cloud computer, so not checked here |
+
 Model weights have their own licences and are not in this repository; see docs/OSS_PICKS.md. FunctionGemma is under the Gemma Terms of Use, not an open-source licence. If its weights ship in the app, the app's notices must include: "Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms", users must get a copy of those terms, and our terms must pass on Google's Prohibited Use Policy.
 
 If llama-bro's `llamabro-hexagon` module ships, its NPU libraries (libggml-htp-v*.so) contain code from Qualcomm's Hexagon SDK, Copyright Qualcomm Technologies, Inc.; reproduce llama-bro's NOTICE in the about screen.
