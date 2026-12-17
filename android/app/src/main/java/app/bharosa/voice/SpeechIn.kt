@@ -21,6 +21,9 @@ interface SpeechIn {
 
     fun stop()
 
+    /** Optional: get ready to listen in [lang] (load a model in the background). Default does nothing. */
+    fun prepare(lang: Lang) {}
+
     /** Engine and model this would use for [lang], one line for the readout. */
     fun engineFor(lang: Lang): String
 
