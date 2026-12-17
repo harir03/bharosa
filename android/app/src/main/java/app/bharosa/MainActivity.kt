@@ -6,7 +6,8 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
-import android.os.PowerManager
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -16,167 +17,241 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import app.bharosa.core.Confirm
-import app.bharosa.core.Matcher
 import app.bharosa.core.RecipeId
-import org.json.JSONObject
+import app.bharosa.core.Stage
+import app.bharosa.core.Step
+import app.bharosa.core.flow.Did
+import app.bharosa.core.flow.Flow
+import app.bharosa.core.flow.FlowPort
+import app.bharosa.core.flow.Found
+import app.bharosa.core.flow.MatcherPicker
+import app.bharosa.core.flow.Meter
+import app.bharosa.core.flow.MeterSample
+import app.bharosa.core.flow.Readout
+import app.bharosa.core.flow.Reply
+import app.bharosa.core.flow.Summary
+import app.bharosa.ui.FirstRun
+import app.bharosa.ui.PhoneMeter
+import app.bharosa.ui.RecipeBridge
+import app.bharosa.ui.StepLog
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
- * One screen: pick a language, tap the mic (or type), and watch the step
- * readout. Every stage writes a line to the readout and to steps.jsonl, so
- * a judge on the mirrored big screen sees what the phone understood and did.
+ * One screen: pick a language, tap the mic (or type, or tap a problem), and
+ * watch the readout. The request itself runs in core's Flow; this Activity is
+ * its FlowPort (recipes, speech, the Yes/No buttons) and draws every Step on
+ * screen and into files/steps.jsonl, so a judge on the mirrored big screen
+ * sees what the phone understood, what it did and how long each stage took.
+ *
+ * Phone-only, untested: everything in this file. It compiles against
+ * android-all (API 35) on the cloud computer; it has not run on a phone.
  */
 class MainActivity : Activity() {
 
     private var lang = Lang.TE
     private lateinit var ear: Ear
     private lateinit var mouth: Mouth
-    private lateinit var readout: TextView
+    private lateinit var bridge: RecipeBridge
+    private lateinit var phone: PhoneMeter
+    private lateinit var log: StepLog
+    private lateinit var flow: Flow
+    private val meter = Meter()
+    private val main = Handler(Looper.getMainLooper())
+
+    private var firstRun: FirstRun? = null
+    private var home: View? = null
+    private lateinit var scroll: ScrollView
+    private lateinit var header: TextView
     private lateinit var status: TextView
+    private lateinit var meterLine: TextView
+    private lateinit var caption: TextView
+    private lateinit var readout: TextView
+    private lateinit var buttonsTitle: TextView
     private lateinit var yesNo: LinearLayout
     private lateinit var typed: EditText
-    private var awaiting: ((Confirm.Answer) -> Unit)? = null
-    private val stepLog by lazy { File(filesDir, "steps.jsonl") }
-    private val clock = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+
+    private val lines = ArrayDeque<String>()
+    private var awaiting: ((Reply) -> Unit)? = null
+    private var reading = PhoneMeter.Reading(null, null, null)
+    private var readAt = 0L
+    private var atStart = PhoneMeter.Reading(null, null, null)
+    private var lastTotalMs: Double? = null
+
+    private val onHome get() = home != null && firstRun == null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        ear = Ear(this, ::line)
-        mouth = Mouth(this, ::line)
-        setContentView(buildUi())
-        line("Bharosa ${packageManager.getPackageInfo(packageName, 0).versionName}. No internet permission. Log: ${stepLog.path}")
+        log = StepLog(File(filesDir, "steps.jsonl"))
+        bridge = RecipeBridge(this)
+        phone = PhoneMeter(this)
+        flow = Flow(port, MatcherPicker::pick)   // swap in the matcher builder's Ladder when it lands
+        ear = Ear(this) { t -> runOnUiThread { flow.note(t) } }
+        mouth = Mouth(this) { t -> runOnUiThread { flow.note(t) } }
+        home = buildHome()
+        if (FirstRun.done(this)) showHome() else showFirstRun()
+        flow.note("Bharosa ${packageManager.getPackageInfo(packageName, 0).versionName}. No internet permission. Log: ${log.file.path}")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        firstRun?.refresh()
+        main.removeCallbacks(ticker)
+        main.post(ticker)
+    }
+
+    override fun onPause() {
+        main.removeCallbacks(ticker)
+        super.onPause()
     }
 
     override fun onDestroy() {
-        ear.stop(); mouth.shutdown()
+        ear.stop(); mouth.shutdown(); log.close()
         super.onDestroy()
     }
 
-    // ---- the flow -------------------------------------------------------
-
-    private fun heard(text: String?, source: String) {
-        if (text.isNullOrBlank()) {
-            say(Say("I didn't hear that. Please try again, or tap a problem below.",
-                "मैंने सुना नहीं। फिर से बोलिए, या नीचे कोई समस्या दबाइए।",
-                "నాకు వినిపించలేదు. మళ్ళీ చెప్పండి, లేదా కింద ఒక సమస్య నొక్కండి."))
-            return
-        }
-        line("──── Heard ($source): \"$text\"")
-        val heat = thermal()
-        val t0 = System.nanoTime()
-        val m = Matcher.match(text)
-        val ms = (System.nanoTime() - t0) / 1_000_000.0
-        // Ladder steps 1 and 2 (Qwen3 on the NPU, CPU fallback) arrive on day 3.
-        val step = if (heat >= PowerManager.THERMAL_STATUS_SEVERE) "step 3 (phone hot, model skipped)" else "step 3 (no model loaded yet)"
-        if (m == null) {
-            line("Picked: nothing (keyword matcher, $step, %.1f ms)".format(ms))
-            say(Say("I didn't understand. Please tap your problem below.",
-                "मैं समझ नहीं पाया। नीचे अपनी समस्या दबाइए।",
-                "నాకు అర్థం కాలేదు. కింద మీ సమస్య నొక్కండి."))
-            return
-        }
-        line("Picked: ${m.recipe} ${m.slots} by keyword matcher, $step, %.1f ms; words ${m.matched}".format(ms))
-        run(m.recipe, m.slots)
+    private fun showFirstRun() {
+        val f = FirstRun(this) { firstRun = null; showHome() }
+        firstRun = f
+        setContentView(f.view())
     }
 
-    private fun run(id: RecipeId, slots: Map<String, String>) {
-        val r = Recipes.all.getValue(id)
-        val check = r.detect(this, slots)
-        check.readout.forEach { line("Check: $it") }
-        if (!r.needsYes) { doFix(r, slots); return }
-        if (!check.fault) { say(check.say); return }
-        line("Waiting for a spoken yes")
-        say(check.say) {
-            askYes { answer ->
-                line("Answer: $answer")
-                when (answer) {
-                    Confirm.Answer.YES -> doFix(r, slots)
-                    Confirm.Answer.NO -> say(Say("Okay, I won't change anything.", "ठीक है, मैं कुछ नहीं बदलूँगा।", "సరే, నేను ఏమీ మార్చను."))
-                    Confirm.Answer.UNCLEAR -> say(Say("I'll leave it as it is. Ask me again when you're ready.",
-                        "मैं इसे वैसे ही छोड़ रहा हूँ। जब चाहें फिर पूछिए।",
-                        "అలాగే వదిలేస్తున్నాను. మీకు కావాలంటే మళ్ళీ అడగండి."))
+    private fun showHome() {
+        setContentView(home)
+        readout.text = lines.joinToString("\n")
+        meterLine.text = meter.summary()
+        refreshHeader()
+    }
+
+    // ---- the port: what the flow asks of the phone ------------------------
+
+    private val port = object : FlowPort {
+        override fun langTag() = lang.tag
+        override fun wallMillis() = System.currentTimeMillis()
+        override fun monoNanos() = System.nanoTime()
+
+        override fun needsYes(id: RecipeId) = bridge.needsYes(id)
+        override fun detect(id: RecipeId, slots: Map<String, String>): Found = bridge.detect(id, slots)
+        override fun fix(id: RecipeId, slots: Map<String, String>): Did = bridge.fix(id, slots)
+        override fun verify(id: RecipeId, slots: Map<String, String>): Found? = bridge.verify(id, slots)
+
+        override fun say(text: String, then: () -> Unit) {
+            caption.text = text
+            mouth.say(lang, text, then)
+        }
+
+        /** Listens for haan / avunu / yes; the on-screen Yes and No buttons answer too. */
+        override fun askYes(then: (Reply) -> Unit) {
+            awaiting = then
+            yesNo.visibility = View.VISIBLE
+            if (hasMic() && ear.available) {
+                ear.listen(lang) { text ->
+                    if (awaiting == null) return@listen          // already answered by a tap
+                    if (text.isNullOrBlank()) {
+                        // Nothing heard: keep Yes/No up and wait for a tap. Silence never acts.
+                        flow.note("No spoken answer; waiting for a tap on Yes or No")
+                        return@listen
+                    }
+                    deliver(Reply.Spoken(text))
                 }
             }
         }
-    }
 
-    private fun doFix(r: Recipe, slots: Map<String, String>) {
-        val t0 = System.currentTimeMillis()
-        val out = try { r.fix(this, slots) } catch (e: RuntimeException) {
-            Outcome(false, "Recipe crashed: ${e.javaClass.simpleName}: ${e.message}",
-                Say("Something went wrong. Nothing was changed.", "कुछ गड़बड़ हुई। कुछ नहीं बदला गया।", "ఏదో తప్పు జరిగింది. ఏమీ మారలేదు."))
+        override fun stopAsking() {
+            awaiting = null
+            ear.stop()
+            yesNo.visibility = View.GONE
         }
-        line((if (out.done) "Done: " else if (out.opened) "Opened page: " else "Not done: ") + out.readout + " (${System.currentTimeMillis() - t0} ms)")
-        say(out.say)
-    }
 
-    /** Listens for haan / avunu / yes; the on-screen Yes and No buttons answer too. */
-    private fun askYes(then: (Confirm.Answer) -> Unit) {
-        awaiting = then
-        yesNo.visibility = View.VISIBLE
-        if (hasMic() && ear.available) {
-            ear.listen(lang) { text ->
-                if (awaiting == null) return@listen       // already answered by a tap
-                line("Heard answer: \"${text ?: ""}\"")
-                answer(Confirm.read(text ?: ""))
-            }
+        override fun showButtons() {
+            if (onHome) scroll.post { scroll.smoothScrollTo(0, buttonsTitle.top) }
+        }
+
+        override fun started(request: Int) {
+            atStart = phone.read()
+            reading = atStart; readAt = System.currentTimeMillis()
+            main.removeCallbacks(ticker); main.post(ticker)
+        }
+
+        override fun step(step: Step) {
+            log.append(step.toJsonLine())
+            show(step)
+        }
+
+        override fun finished(summary: Summary) {
+            val end = phone.read()
+            reading = end; readAt = System.currentTimeMillis()
+            val sample = MeterSample(
+                System.currentTimeMillis(), summary.request, summary.pick?.recipe?.name, summary.ending.name,
+                summary.totalMs, atStart.batteryPct, end.batteryPct, atStart.thermal, end.thermal, atStart.tempC, end.tempC,
+            )
+            meter.add(sample)
+            log.append(sample.toJsonLine())
+            lastTotalMs = summary.totalMs
+            yesNo.visibility = View.GONE
+            meterLine.text = meter.summary()
+            refreshHeader()
         }
     }
 
-    private fun answer(a: Confirm.Answer) {
+    private fun deliver(reply: Reply) {
         val cb = awaiting ?: return
         awaiting = null
         ear.stop()
         yesNo.visibility = View.GONE
-        cb(a)
+        cb(reply)
     }
 
-    private fun say(s: Say, then: () -> Unit = {}) {
-        val text = s.get(lang)
-        if (text.isNotBlank()) line("Says: $text")
-        mouth.say(lang, text, then)
-    }
+    // ---- readout ----------------------------------------------------------
 
-    private fun thermal(): Int {
-        val s = service<PowerManager>().currentThermalStatus
-        status.text = "Language: ${lang.label}   ·   Heat: ${thermalName(s)}   ·   Offline"
-        return s
-    }
-
-    private fun thermalName(s: Int) = when (s) {
-        PowerManager.THERMAL_STATUS_NONE -> "normal"
-        PowerManager.THERMAL_STATUS_LIGHT -> "light"
-        PowerManager.THERMAL_STATUS_MODERATE -> "moderate"
-        PowerManager.THERMAL_STATUS_SEVERE -> "SEVERE"
-        else -> "CRITICAL ($s)"
-    }
-
-    private fun line(text: String) {
+    private fun show(step: Step) {
+        val text = (if (step.stage == Stage.HEARD) "────\n" else "") + Readout.line(step)
         runOnUiThread {
-            readout.append(clock.format(Date()) + "  " + text + "\n")
-        }
-        try {
-            stepLog.appendText(JSONObject().put("t", System.currentTimeMillis()).put("lang", lang.tag).put("step", text).toString() + "\n")
-        } catch (_: Exception) {
+            lines.addLast(text)
+            while (lines.size > MAX_LINES) lines.removeFirst()
+            readout.text = lines.joinToString("\n")
         }
     }
+
+    /** Live timer while a request runs (every 100 ms); heat and battery are read again every 2 s. */
+    private val ticker = object : Runnable {
+        override fun run() {
+            val now = System.currentTimeMillis()
+            if (now - readAt > 2000) { reading = phone.read(); readAt = now }
+            refreshHeader()
+            main.postDelayed(this, if (flow.busy) 100L else 2000L)
+        }
+    }
+
+    private fun refreshHeader() {
+        header.text = Readout.header(reading.thermal, reading.batteryPct, reading.tempC, lastTotalMs, flow.elapsedMs())
+        status.text = "Language: ${lang.label}  ·  Picker: keyword matcher (no model loaded, tokens/s —)  ·  Offline"
+    }
+
+    // ---- input ------------------------------------------------------------
 
     private fun hasMic() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun mic() {
-        if (!hasMic()) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1); return }
-        if (!ear.available) { line("No speech recognizer on this phone; type or tap instead"); return }
-        ear.listen(lang) { heard(it, "voice") }
+        if (!hasMic()) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC); return }
+        if (!ear.available) { flow.note("No speech recognizer on this phone; type or tap instead"); return }
+        val t0 = System.nanoTime()
+        ear.listen(lang) { flow.heard(it, "voice", (System.nanoTime() - t0) / 1e6) }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        if (hasMic()) mic() else line("Microphone permission refused; type or tap instead")
+        when (requestCode) {
+            FirstRun.REQ_MIC -> firstRun?.refresh()
+            REQ_MIC -> if (hasMic()) mic() else flow.note("Microphone permission refused; type or tap instead")
+        }
     }
 
-    // ---- the screen -----------------------------------------------------
+    private fun go() {
+        val t = typed.text.toString()
+        typed.setText("")
+        flow.heard(t, "typed")
+    }
+
+    // ---- the screen -------------------------------------------------------
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -190,26 +265,48 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    private fun buildUi(): View {
+    private fun title(text: String) = TextView(this).apply {
+        this.text = text; textSize = 16f; setTypeface(typeface, Typeface.BOLD); setPadding(0, dp(16), 0, dp(4))
+    }
+
+    private fun buildHome(): View {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(24), dp(16), dp(24))
         }
         col.addView(TextView(this).apply { text = "Bharosa"; textSize = 32f; setTypeface(typeface, Typeface.BOLD) })
-        status = TextView(this).apply { textSize = 14f }
+        header = TextView(this).apply {
+            textSize = 15f; setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+            setBackgroundColor(Color.rgb(20, 20, 20)); setTextColor(Color.WHITE)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        col.addView(header)
+        status = TextView(this).apply { textSize = 13f; setPadding(0, dp(4), 0, 0) }
         col.addView(status)
+        val meterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        meterLine = TextView(this).apply { textSize = 13f }
+        meterRow.addView(meterLine, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        meterRow.addView(Button(this).apply {
+            text = "Reset meter"; textSize = 12f; isAllCaps = false
+            setOnClickListener { meter.reset(); meterLine.text = meter.summary(); flow.note("Meter reset") }
+        })
+        col.addView(meterRow)
 
         val langs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for (l in Lang.entries) {
             langs.addView(Button(this).apply {
                 text = l.label; textSize = 18f; isAllCaps = false
-                setOnClickListener { lang = l; thermal(); line("Language: ${l.tag}") }
+                setOnClickListener { lang = l; refreshHeader(); flow.note("Language: ${l.tag}") }
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
         col.addView(langs)
 
         col.addView(bigButton("🎤  మాట్లాడండి · बोलिए · Speak", Color.rgb(0, 105, 92)) { mic() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(110)).apply { topMargin = dp(12) })
+
+        // Large caption of what Bharosa is saying, for people who can't hear it well.
+        caption = TextView(this).apply { textSize = 24f; setPadding(0, dp(12), 0, dp(4)) }
+        col.addView(caption)
 
         val typeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         typed = EditText(this).apply {
@@ -221,13 +318,13 @@ class MainActivity : Activity() {
         col.addView(typeRow)
 
         yesNo = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; visibility = View.GONE }
-        yesNo.addView(bigButton("అవును · हाँ · Yes", Color.rgb(46, 125, 50)) { answer(Confirm.Answer.YES) },
+        yesNo.addView(bigButton("అవును · हाँ · Yes", Color.rgb(46, 125, 50)) { deliver(Reply.Tapped(Confirm.Answer.YES)) },
             LinearLayout.LayoutParams(0, dp(90), 1f).apply { rightMargin = dp(8) })
-        yesNo.addView(bigButton("వద్దు · नहीं · No", Color.rgb(198, 40, 40)) { answer(Confirm.Answer.NO) },
+        yesNo.addView(bigButton("వద్దు · नहीं · No", Color.rgb(198, 40, 40)) { deliver(Reply.Tapped(Confirm.Answer.NO)) },
             LinearLayout.LayoutParams(0, dp(90), 1f))
         col.addView(yesNo, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
-        col.addView(TextView(this).apply { text = "Step readout"; textSize = 16f; setTypeface(typeface, Typeface.BOLD); setPadding(0, dp(16), 0, dp(4)) })
+        col.addView(title("Step readout"))
         readout = TextView(this).apply {
             typeface = Typeface.MONOSPACE; textSize = 12f
             setBackgroundColor(Color.rgb(20, 20, 20)); setTextColor(Color.rgb(170, 255, 170))
@@ -235,24 +332,28 @@ class MainActivity : Activity() {
         }
         col.addView(readout)
 
-        col.addView(TextView(this).apply { text = "Or tap your problem"; textSize = 16f; setTypeface(typeface, Typeface.BOLD); setPadding(0, dp(16), 0, dp(4)) })
+        buttonsTitle = title("Or tap your problem")
+        col.addView(buttonsTitle)
         for ((id, label) in Recipes.labels) {
             col.addView(Button(this).apply {
                 textSize = 18f; isAllCaps = false; gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 text = "${label.te}  ·  ${label.hi}  ·  ${label.en}"
                 setOnClickListener {
-                    line("──── Tapped: $id (ladder step 4, big-button list)")
-                    run(id, if (id == RecipeId.SET_ALARM) mapOf("hour" to "6", "minute" to "0") else emptyMap())
+                    flow.tapped(id, if (id == RecipeId.SET_ALARM) mapOf("hour" to "6", "minute" to "0") else emptyMap())
                 }
             })
         }
-        thermal()
-        return ScrollView(this).apply { addView(col) }
+        col.addView(Button(this).apply {
+            text = "అనుమతులు · अनुमतियाँ · Permissions"; textSize = 14f; isAllCaps = false   // needs native check
+            setOnClickListener { showFirstRun() }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
+
+        scroll = ScrollView(this).apply { addView(col) }
+        return scroll
     }
 
-    private fun go() {
-        val t = typed.text.toString()
-        typed.setText("")
-        heard(t, "typed")
+    companion object {
+        private const val REQ_MIC = 1
+        private const val MAX_LINES = 300
     }
 }
