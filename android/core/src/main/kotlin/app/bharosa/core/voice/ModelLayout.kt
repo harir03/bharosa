@@ -52,7 +52,14 @@ data class AsrFiles(
 }
 
 sealed interface AsrLookup {
-    data class Found(val langCode: String, val dir: File, val files: AsrFiles, val label: String) : AsrLookup {
+    data class Found(
+        val langCode: String,
+        val dir: File,
+        val files: AsrFiles,
+        val label: String,
+        /** Mel bins; IndicConformer uses 80. sherpa-onnx keeps this for NeMo CTC models, so a different export sets feature_dim=. */
+        val featureDim: Int = 80,
+    ) : AsrLookup {
         fun path(name: String) = File(dir, name).path
     }
     data class Missing(val reason: String) : AsrLookup
@@ -68,7 +75,7 @@ sealed interface Detection {
  * Decides which files in a model folder make the recognizer, from file names only.
  *
  * [manifest] keys (all optional): type = ctc | transducer, model, encoder, decoder,
- * joiner, tokens. When type is given, the named files are used as they are.
+ * joiner, tokens (and, read by ModelStore: name, feature_dim, size.<file>). When type is given, the named files are used as they are.
  * Otherwise: three .onnx files named encoder/decoder/joiner make a transducer,
  * and a single .onnx file (or a single one with "int8" in its name) makes a CTC
  * model. Anything else is a Problem, never a guess.
@@ -159,7 +166,11 @@ object ModelStore {
             is Detection.Ok -> {
                 val bad = checkSizes(d.files, { File(dir, it).length() }, manifest)
                 if (bad != null) AsrLookup.Missing("$dirName: $bad")
-                else AsrLookup.Found(langCode, dir, d.files, manifest["name"]?.takeIf { it.isNotBlank() } ?: "$dirName/${d.files.mainFile}")
+                else AsrLookup.Found(
+                    langCode, dir, d.files,
+                    label = manifest["name"]?.takeIf { it.isNotBlank() } ?: "$dirName/${d.files.mainFile}",
+                    featureDim = manifest["feature_dim"]?.toIntOrNull()?.takeIf { it in 40..256 } ?: 80,
+                )
             }
         }
     }

@@ -84,15 +84,25 @@ class ModelLayoutTest {
         val found = assertIs<AsrLookup.Found>(ModelStore.findAsr(listOf(external, internal), "hi"))
         assertTrue(found.dir.path.contains("ext"))
         assertEquals("IndicConformer hi int8", found.label)
+        assertEquals(80, found.featureDim)
         assertIs<AsrLookup.Missing>(ModelStore.findAsr(listOf(external, internal), "te"))
     }
 
     @Test fun truncatedPushIsRefused() {
         val root = File(tmp, "models")
         put("models/asr-te/tokens.txt"); put("models/asr-te/model.int8.onnx", bytes = 4)
-        File(tmp, "models/asr-te/model.properties").writeText("size.model.int8.onnx=659000000\n")
+        File(tmp, "models/asr-te/model.properties").writeText("size.model.int8.onnx=659000000\nfeature_dim=128\n")
         val miss = assertIs<AsrLookup.Missing>(ModelStore.findAsr(listOf(root), "te"))
         assertTrue("push it again" in miss.reason, miss.reason)
+    }
+
+    @Test fun featureDimOverride() {
+        val root = File(tmp, "models")
+        put("models/asr-en/tokens.txt"); put("models/asr-en/model.onnx")
+        File(tmp, "models/asr-en/model.properties").writeText("feature_dim=128\n")
+        assertEquals(128, assertIs<AsrLookup.Found>(ModelStore.findAsr(listOf(root), "en")).featureDim)
+        File(tmp, "models/asr-en/model.properties").writeText("feature_dim=nonsense\n")
+        assertEquals(80, assertIs<AsrLookup.Found>(ModelStore.findAsr(listOf(root), "en")).featureDim)
     }
 
     @Test fun vadFile() {
