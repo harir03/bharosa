@@ -262,6 +262,41 @@ object Route {
         "नक्शे में ${p.query} का रास्ता खोल रहा हूँ।",                   // needs native check
         "మ్యాప్‌లో ${p.query}కి దారి తెరుస్తున్నాను.")                    // needs native check
 
+    /** The read-back before the yes: names the place, as the alarm and calendar questions do. */
+    fun ask(p: RoutePlan): Tri = if (p.isHospital) Tri("Shall I open the way to the nearest hospital in Maps?",
+        "क्या मैं नक्शे में नज़दीकी अस्पताल का रास्ता खोल दूँ?",          // needs native check
+        "మ్యాప్‌లో దగ్గర్లోని ఆసుపత్రికి దారి తెరవమంటారా?")              // needs native check
+    else Tri("Shall I open the way to ${p.query} in Maps?",
+        "क्या मैं नक्शे में ${p.query} का रास्ता खोल दूँ?",                // needs native check
+        "మ్యాప్‌లో ${p.query}కి దారి తెరవమంటారా?")                         // needs native check
+
     val NO_MAPS = Tri("There is no map app on this phone.", "इस फ़ोन पर कोई नक्शा ऐप नहीं है।",   // needs native check
         "ఈ ఫోన్‌లో మ్యాప్ యాప్ లేదు.")                                                       // needs native check
+}
+
+// ---------------------------------------------------------------- the Do questions
+
+/**
+ * The yes question for the Do recipes whose detect says nothing of its own
+ * (review B8: every recipe now waits for a yes, see [Risk]). Each names the
+ * result, so the person hears exactly what will change before saying yes.
+ * Alarm and calendar ask through their own plans ([Alarm.ask], [Event.ask],
+ * spoken by their detect), so they return null here.
+ */
+object DoAsk {
+    val TORCH = Tri("Shall I turn the torch on?",
+        "क्या मैं टॉर्च जला दूँ?",                   // needs native check
+        "టార్చ్ వేయమంటారా?")                        // needs native check
+
+    /** VolumeUp sets ring, media and call to at least 85% of max; from a silent ring that also changes the ringer mode. */
+    val VOLUME = Tri("Shall I turn the ring, media and call volume up to loud? If the phone is on silent, this takes it off silent.",
+        "क्या मैं घंटी, गाने और कॉल की आवाज़ तेज़ कर दूँ? फ़ोन साइलेंट पर हो, तो वह साइलेंट से भी हट जाएगा।",     // needs native check
+        "రింగ్, మీడియా, కాల్ వాల్యూమ్ గట్టిగా పెంచమంటారా? ఫోన్ సైలెంట్‌లో ఉంటే, సైలెంట్ కూడా తీసేస్తుంది.")      // needs native check
+
+    fun question(id: app.bharosa.core.RecipeId, slots: Map<String, String>): Tri? = when (id) {
+        app.bharosa.core.RecipeId.TORCH_ON -> TORCH
+        app.bharosa.core.RecipeId.VOLUME_UP -> VOLUME
+        app.bharosa.core.RecipeId.NAVIGATE -> Route.ask(Route.plan(slots))
+        else -> null
+    }
 }

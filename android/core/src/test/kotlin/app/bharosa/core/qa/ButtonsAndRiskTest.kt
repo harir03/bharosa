@@ -94,6 +94,10 @@ class ButtonsAndRiskTest {
         assertEquals(Ending.CANCELLED, port.summaries.first().ending)
         assertTrue(port.calls.contains("stopAsking"))
         assertFalse(port.calls.contains("fix DATA_SAVER"))
+        // Review B8: the torch now asks first too, and runs only on its own yes.
+        assertFalse(port.calls.contains("fix TORCH_ON"))
+        port.answer(Reply.Tapped(Confirm.Answer.YES))
+        assertFalse(port.calls.contains("fix DATA_SAVER"))
         assertTrue(port.calls.contains("fix TORCH_ON"))
     }
 }

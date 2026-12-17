@@ -3,14 +3,23 @@ package app.bharosa.core.fix
 import app.bharosa.core.RecipeId
 
 /**
- * Which recipes wait for a spoken yes. Every Fix recipe changes the phone.
- * Do recipes that create something (an alarm, a calendar event) read it back
- * first. Torch, volume up and opening a route change nothing lasting and
- * create nothing, so they run straight away. Version one has no recipe that
- * sends, pays, deletes, calls or shares; any such recipe must be added here.
+ * Which recipes wait for a spoken yes: every one (review B8).
+ *
+ * Every Fix recipe changes the phone. Every Do recipe changes it too, or
+ * creates something: an alarm or a calendar event is read back first, and so
+ * are the torch, volume up and opening a route, each with a question that
+ * names the result ([DoAsk.question]: "Shall I turn the torch on?").
+ *
+ * Why the Do recipes ask as well: three review rounds showed that lists of
+ * ways to say "no", "later" or "less" keep missing cases ("volume kam",
+ * "torch veyakandi", "turn on the torch no wait"). With a yes in front of
+ * every recipe, a refusal the matcher misses can only cost a question, never
+ * an action, because the answer goes through [app.bharosa.core.Confirm.read],
+ * which is a whitelist.
+ *
+ * Version one has no recipe that sends, pays, deletes, calls or shares; any
+ * such recipe would need more than a yes and must be designed here first.
  */
 object Risk {
-    private val DO_NEEDS_YES = setOf(RecipeId.SET_ALARM, RecipeId.CALENDAR_ADD)
-
-    fun needsYes(id: RecipeId): Boolean = id.kind == RecipeId.Kind.FIX || id in DO_NEEDS_YES
+    fun needsYes(@Suppress("UNUSED_PARAMETER") id: RecipeId): Boolean = true
 }

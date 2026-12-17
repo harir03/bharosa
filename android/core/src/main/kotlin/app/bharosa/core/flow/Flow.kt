@@ -16,7 +16,9 @@ import app.bharosa.core.Step
  * Rules the tests in core/src/test/.../flow hold it to:
  * - "No", unclear, a dropped request and a crash never reach fix.
  * - A detect with no fault only says so.
- * - Recipes that need no yes (the Do recipes) go from detect straight to fix.
+ * - Every recipe needs a yes (Risk.needsYes, review B8). Torch, volume up and
+ *   route ask a question that names the result (DoAsk.question); a port whose
+ *   needsYes says false (tests only) still goes from detect straight to fix.
  * - Every stage emits a Step with its duration; every request ends with one
  *   INFO step "Total: <ending>" carrying the whole request's time, and one
  *   FlowPort.finished(Summary).
@@ -329,7 +331,7 @@ class Flow internal constructor(
             speak(r, found.say) { fix(r, p) }
             return
         }
-        speak(r, if (found.say.isBlank()) SHALL_I else found.say) { ask(r, p) }
+        speak(r, question(p) ?: if (found.say.isBlank()) SHALL_I else found.say) { ask(r, p) }
     }
 
     private fun ask(r: Req, p: Pick) = gate(r, { r.pick === p }) { fix(r, p) }
@@ -468,6 +470,14 @@ class Flow internal constructor(
             }
         }
     }
+
+    /**
+     * Torch, volume up and route: the flow's own question that names the
+     * result ([DoAsk.question]), whatever their detect says (the app's detect
+     * for these says nothing, or says "Opening the way…", which is not a question).
+     */
+    private fun question(p: Pick): Words? =
+        app.bharosa.core.fix.DoAsk.question(p.recipe, p.slots)?.let { Words(it.en, it.hi, it.te) }
 
     private fun crash(r: Req, where: String, e: Exception, t: Long, line: Words) {
         record(r, Stage.ERROR, "$where threw ${e.javaClass.simpleName}: ${e.message}", ms(t))

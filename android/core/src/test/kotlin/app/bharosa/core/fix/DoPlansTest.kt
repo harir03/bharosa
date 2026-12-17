@@ -228,12 +228,29 @@ class DoPlansTest {
 
     // ---------------------------------------------------------- risk
 
+    /** Review B8: every recipe waits for a yes, the torch, volume up and route too (they ran at once before). */
     @Test fun whichRecipesNeedAYes() {
-        val yes = RecipeId.entries.filter { Risk.needsYes(it) }.toSet()
-        assertEquals(setOf(RecipeId.CALLS_SILENT, RecipeId.APP_NOTIFICATIONS, RecipeId.DATA_SAVER, RecipeId.TEXT_TOO_SMALL,
-            RecipeId.SCREEN_DIM, RecipeId.SET_ALARM, RecipeId.CALENDAR_ADD), yes)
-        assertFalse(Risk.needsYes(RecipeId.TORCH_ON))
-        assertFalse(Risk.needsYes(RecipeId.VOLUME_UP))
-        assertFalse(Risk.needsYes(RecipeId.NAVIGATE))
+        for (id in RecipeId.entries) assertTrue(Risk.needsYes(id), "$id")
+    }
+
+    /** The torch, volume and route questions name the result in all three languages. */
+    @Test fun doQuestionsNameTheResult() {
+        assertEquals("Shall I turn the torch on?", DoAsk.question(RecipeId.TORCH_ON, emptyMap())!!.en)
+        val v = DoAsk.question(RecipeId.VOLUME_UP, emptyMap())!!
+        assertTrue(v.en.startsWith("Shall I turn the ring, media and call volume up to loud?"), v.en)
+        assertTrue(v.en.contains("silent"), v.en)
+        assertEquals("Shall I open the way to the nearest hospital in Maps?",
+            DoAsk.question(RecipeId.NAVIGATE, mapOf("destination" to "hospital"))!!.en)
+        assertEquals("Shall I open the way to Charminar in Maps?",
+            DoAsk.question(RecipeId.NAVIGATE, mapOf("destination" to "Charminar"))!!.en)
+        assertTrue(DoAsk.question(RecipeId.NAVIGATE, emptyMap())!!.en.contains("nearest hospital"))
+        for (id in listOf(RecipeId.TORCH_ON, RecipeId.VOLUME_UP, RecipeId.NAVIGATE)) {
+            val q = DoAsk.question(id, emptyMap())!!
+            for (w in listOf(q.en, q.hi, q.te)) { assertTrue(w.isNotBlank(), "$id"); assertTrue(w.contains('?'), "$id: $w") }
+        }
+        // Alarm and calendar ask through their own plans.
+        assertNull(DoAsk.question(RecipeId.SET_ALARM, emptyMap()))
+        assertNull(DoAsk.question(RecipeId.CALENDAR_ADD, emptyMap()))
+        for (id in RecipeId.entries.filter { it.kind == RecipeId.Kind.FIX }) assertNull(DoAsk.question(id, emptyMap()), "$id")
     }
 }
