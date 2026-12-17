@@ -310,17 +310,21 @@ class VerifyTimingTest {
 
 class UndoFlowTest {
 
-    @Test fun spokenUndoPutsBackTheLastFix() {
-        for (word in listOf("undo", "वापस करो", "వెనక్కి", "Undo!", "torch vapas karo")) {
+    @Test fun spokenUndoAsksFirstThenPutsBackTheLastFix() {
+        for (word in listOf("undo", "वापस करो", "వెనక్కి", "Undo!", "వెనక్కి చేయి")) {
             val port = Phone()
             port.undos[RecipeId.TORCH_ON] = { Did(true, "setTorchMode(0, false)", Words("The torch is off.", "", "")) }
             val flow = Flow(port) { t -> if (t == "torch") Pick(RecipeId.TORCH_ON, emptyMap(), Rung.KEYWORDS, 2.0) else null }
             flow.heard("torch")
             assertTrue(flow.canUndo)
             flow.heard(word)
+            assertTrue(port.calls.none { it.startsWith("undo") }, "spoken undo waits for a yes: $word")
+            assertEquals("ask", port.calls.last(), word)
+            assertEquals("Shall I undo my last change (Torch) and put it back the way it was?", port.said.last(), word)
+            port.answer("yes")
             assertEquals(listOf("undo TORCH_ON"), port.calls.filter { it.startsWith("undo") }, word)
             assertEquals(Ending.UNDONE, port.last.ending, word)
-            assertEquals("TORCH_ON: Done: setTorchMode(0, false)", port.texts(Stage.UNDO).single(), word)
+            assertEquals(listOf("Spoken undo of TORCH_ON: asking for a yes first", "TORCH_ON: Done: setTorchMode(0, false)"), port.texts(Stage.UNDO), word)
             assertEquals("The torch is off.", port.said.last())
             assertFalse(flow.canUndo)
         }
@@ -344,7 +348,7 @@ class UndoFlowTest {
         val port = Phone()
         val flow = both(port)
         flow.heard(SLIDE9); port.answer("yes"); port.answer("no")
-        flow.heard("undo")
+        flow.heard("undo"); port.answer("yes")
         assertEquals(listOf("undo SET_ALARM"), port.calls.filter { it.startsWith("undo") })
     }
 
@@ -366,7 +370,7 @@ class UndoFlowTest {
         port.undos[RecipeId.CALLS_SILENT] = { Did(true, "ringer normal -> silent", Words("Put back.", "", "")) }
         val flow = Flow(port) { t -> if (t == "calls") Pick(RecipeId.CALLS_SILENT, emptyMap(), Rung.KEYWORDS, 2.0) else null }
         flow.heard("calls"); port.answer("yes")
-        flow.heard("undo"); flow.heard("undo")
+        flow.heard("undo"); port.answer("haan"); flow.heard("undo")
         assertEquals(1, port.calls.count { it.startsWith("undo") })
         assertEquals(listOf(Ending.FIXED, Ending.UNDONE, Ending.CANNOT_UNDO), port.summaries.map { it.ending })
     }
@@ -376,7 +380,7 @@ class UndoFlowTest {
         port.undos[RecipeId.VOLUME_UP] = { throw SecurityException("refused") }
         val flow = Flow(port) { t -> if (t == "louder") Pick(RecipeId.VOLUME_UP, emptyMap(), Rung.KEYWORDS, 2.0) else null }
         flow.heard("louder")
-        flow.heard("undo")
+        flow.heard("undo"); port.answer("yes")
         assertEquals(Ending.CANNOT_UNDO, port.last.ending)
         assertEquals(Flow.UNDO_CRASHED.en, port.said.last())
     }

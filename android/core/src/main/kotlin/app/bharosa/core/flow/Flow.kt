@@ -24,7 +24,9 @@ import app.bharosa.core.Step
  *   Friday", deck slide 9) runs its parts one after another, each with its
  *   own detect, ask, fix and verify, then one line reads every part back.
  * - "Undo" (वापस करो, వెనక్కి, or the Undo button) puts back what the last
- *   request that ran a fix changed, through each recipe's undo().
+ *   request that ran a fix changed, through each recipe's undo(). Spoken
+ *   undo asks a yes first, through the same yes gate as a fix (review B1),
+ *   because undo puts the faulty state back; the Undo button is one tap.
  * - A fix that left a Settings page open is verified again when Bharosa
  *   comes back to the front ([left] then [back]).
  *
@@ -199,7 +201,7 @@ class Flow internal constructor(
             return
         }
         record(r, Stage.HEARD, "Heard ($source): \"${r.heard}\"$tail", listenMs)
-        if (UndoWords.isUndo(r.heard)) { undoLast(r); return }
+        if (UndoWords.isUndo(r.heard)) { askUndo(r); return }
         val t = port.monoNanos()
         val chosen = try {
             choose(r.heard)
@@ -308,11 +310,19 @@ class Flow internal constructor(
         speak(r, if (found.say.isBlank()) SHALL_I else found.say) { ask(r, p) }
     }
 
-    private fun ask(r: Req, p: Pick) {
+    private fun ask(r: Req, p: Pick) = gate(r, { r.pick === p }) { fix(r, p) }
+
+    /**
+     * The yes gate: shows Yes/No and listens, then runs [onYes] only on a
+     * spoken or tapped YES. NO and UNCLEAR end the part (or the request) with
+     * nothing changed. A reply that arrives after the request was dropped,
+     * or after [still] turns false, is ignored.
+     */
+    private fun gate(r: Req, still: () -> Boolean, onYes: () -> Unit) {
         val t = port.monoNanos()
         r.asking = true
         port.askYes(once { reply ->
-            if (current !== r || r.pick !== p) return@once
+            if (current !== r || !still()) return@once
             r.asking = false
             r.waitedNanos += port.monoNanos() - t
             record(r, Stage.ASK, "Waited for a yes", ms(t))
@@ -326,7 +336,7 @@ class Flow internal constructor(
             }
             record(r, Stage.ANSWER, "$answer ($how)", null)
             when (answer) {
-                Confirm.Answer.YES -> fix(r, p)
+                Confirm.Answer.YES -> onYes()
                 Confirm.Answer.NO -> speak(r, SAID_NO) { partEnd(r, Ending.DECLINED) }
                 Confirm.Answer.UNCLEAR -> speak(r, SAID_UNCLEAR) { partEnd(r, Ending.UNCLEAR) }
             }
@@ -420,6 +430,18 @@ class Flow internal constructor(
     }
 
     // ---- undo -------------------------------------------------------------
+
+    /** Spoken undo: say what would be put back and wait for a yes, as for a fix. */
+    private fun askUndo(r: Req) {
+        val targets = undoable
+        if (targets.isEmpty()) {
+            record(r, Stage.UNDO, "Nothing to undo: no fix has run since the app started, or it was already put back", null)
+            speak(r, NOTHING_TO_UNDO) { end(r, Ending.CANNOT_UNDO) }
+            return
+        }
+        record(r, Stage.UNDO, "Spoken undo of " + targets.joinToString(" + ") { it.recipe.name } + ": asking for a yes first", null)
+        speak(r, undoQuestion(targets.map { it.recipe })) { gate(r, { true }) { undoLast(r) } }
+    }
 
     private fun undoLast(r: Req) {
         val targets = undoable.reversed()
@@ -574,6 +596,15 @@ class Flow internal constructor(
             "वापस करते समय कुछ गड़बड़ हुई। किसी से फ़ोन दिखवाइए।",        // needs native check
             "వెనక్కి పెడుతుంటే ఏదో తప్పు జరిగింది. ఎవరితోనైనా ఫోన్ చూపించండి.", // needs native check
         )
+        /** "Shall I undo my last change (Call ringing) and put it back the way it was?" */
+        fun undoQuestion(ids: List<RecipeId>): Words {
+            fun names(tag: String) = ids.joinToString(", ") { Parts.NAMES[it]?.get(tag) ?: it.name }
+            return Words(
+                "Shall I undo my last change (${names("en")}) and put it back the way it was?",
+                "क्या मैं अपना पिछला बदलाव (${names("hi")}) हटाकर पहले जैसा कर दूँ?",          // needs native check
+                "నా చివరి మార్పు (${names("te")}) తీసేసి, ముందు ఉన్నట్టు పెట్టమంటారా?",        // needs native check
+            )
+        }
         val VERIFY_FAILED = Words(
             "I made the change, but the problem is still there. Please ask someone to check the phone.",
             "मैंने बदलाव किया, पर समस्या अभी भी है। किसी से फ़ोन दिखवाइए।",   // needs native check

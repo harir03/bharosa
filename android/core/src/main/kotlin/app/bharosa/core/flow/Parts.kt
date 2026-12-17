@@ -58,24 +58,66 @@ object Parts {
 }
 
 /**
- * The spoken undo: a short utterance (four words at most) with "undo",
- * "put it back", "वापस" or "వెనక్కి" in it. Checked before the matcher, so
- * "torch वापस करो" undoes the last change rather than turning the torch on.
+ * The spoken undo: a short utterance with "undo", "put it back", "वापस" or
+ * "వెనక్కి" in it and nothing else but filler ("karo", "please", "చేయి").
+ * Checked before the matcher. It is NOT an undo (review B1) when
+ * - it is negated or deferred ("don't undo", "undo nahi", "वापस मत करो",
+ *   "venakki vaddu"): Confirm.read says NO;
+ * - the matcher finds a recipe in it ("whatsapp वापस चालू करो" wants WhatsApp
+ *   back on, "torch vapas karo" goes to the torch);
+ * - any other word is in it ("ghar wapas le chalo", "call venakki cheyyi",
+ *   "wapas aa gaya"): it is about something else.
+ * Even then a spoken undo only asks first (Flow.askUndo); the Undo button is one tap.
  * Kept here, not in Matcher.kt, which belongs to the matcher builder.
  */
 object UndoWords {
     private val WORDS = listOf(
-        "undo", "put it back", "put back",
+        "undo", "put it back", "put back", "put that back", "change it back", "change back",
         "वापस", "वापिस", "पहले जैसा", "wapas", "vapas", "waapas", "wapis", "pehle jaisa",
         "వెనక్కి", "వెనక్కు", "venakki", "venakku",
     ).map(Matcher::normalize)
 
+    /** Words that may stand beside an undo word without changing what it means. // needs native check */
+    private val FILLER = listOf(
+        // English
+        "please", "pls", "it", "that", "this", "the", "last", "change", "changes", "again", "now", "bharosa", "just",
+        // Hindi, Devanagari
+        "करो", "कर", "दो", "दीजिए", "दीजिये", "कीजिए", "कीजिये", "करें", "करिए", "करिये", "करना", "जी",
+        "प्लीज़", "प्लीज", "वो", "वह", "यह", "ये", "इसे", "उसे", "बदलाव", "सब", "फिर", "से",
+        // Hindi, Roman
+        "karo", "kar", "do", "dijiye", "dijie", "kijiye", "kijie", "karen", "karein", "kariye", "karna", "ji",
+        "wo", "woh", "ye", "yeh", "ise", "use", "badlav", "badlaav", "sab", "phir", "fir", "se",
+        // Telugu, script
+        "చేయి", "చెయ్యి", "చేయండి", "చెయ్యండి", "పెట్టు", "పెట్టండి", "పెట్టేయి", "పెట్టేయండి",
+        "మార్చు", "మార్చండి", "అది", "దాన్ని", "ఇది", "దీన్ని", "ప్లీజ్", "మళ్ళీ",
+        // Telugu, Roman
+        "cheyyi", "chey", "cheyi", "cheyandi", "cheyyandi", "pettu", "pettandi", "petteyi", "petteyandi",
+        "marchu", "marchandi", "adi", "danni", "idi", "deenni", "malli",
+    ).map(Matcher::normalize).toSet()
+
+    private const val MAX_WORDS = 6
+
     fun isUndo(text: String): Boolean {
         val norm = Matcher.normalize(text)
         val tokens = norm.split(' ').filter { it.isNotEmpty() }
-        if (tokens.isEmpty() || tokens.size > 4) return false
-        val padded = " $norm "
-        return WORDS.any { w -> if (w.contains(' ')) padded.contains(" $w ") else w in tokens }
+        if (tokens.isEmpty() || tokens.size > MAX_WORDS) return false
+        // Mark the tokens covered by undo words; every other token must be filler.
+        val covered = BooleanArray(tokens.size)
+        var found = false
+        for (w in WORDS) {
+            val ws = w.split(' ')
+            for (i in 0..tokens.size - ws.size) {
+                if (tokens.subList(i, i + ws.size) == ws) {
+                    found = true
+                    for (k in ws.indices) covered[i + k] = true
+                }
+            }
+        }
+        if (!found) return false
+        if (tokens.indices.any { !covered[it] && tokens[it] !in FILLER }) return false
+        if (app.bharosa.core.Confirm.read(text) == app.bharosa.core.Confirm.Answer.NO) return false
+        if (Matcher.match(text) != null) return false
+        return true
     }
 }
 
