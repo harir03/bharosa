@@ -11,6 +11,8 @@ Status, exactly one per row:
 
 There is no Android SDK, no emulator and no phone here, and Google's Maven is blocked (403 again on 17 Dec, round 3), so no APK was built and no Robolectric or Maestro test ran. Test counts and the exact command are in `docs/TEST_REPORT.md`.
 
+Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app pattern from `docs/REFERENCES.md` that would close them. A plan note does not change a row's status. Commit hashes in this file are from before the 17 Dec history rewrite (all commits now authored as Hari), so they no longer exist on GitHub; the backup bundle keeps them.
+
 ## Totals
 
 | Status | Rows |
@@ -79,12 +81,12 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 |---|---|---|---|
 | Every recipe published as an Android AppFunction | S5, S6, S7, S11, site, video | **not built** | No AppFunction code anywhere in android/ (grep 'AppFunction': no hits) |
 | vivo Blue Heart accepts AppFunctions in China | S5, site | **claim/plan only** | External fact from the deck notes; not checked by the tester |
-| Opened from the side key as the default digital assistant | S5, S7, site, video 'She holds the side key' | **not built** | No RoleManager/ROLE_ASSISTANT, VoiceInteractionService or ACTION_ASSIST in the manifest or code (grep: no hits); launcher activity only |
-| Home-screen tile | S5, S7, site | **not built** | No TileService, shortcut or widget (grep: no hits); the launcher icon only |
+| Opened from the side key as the default digital assistant | S5, S7, site, video 'She holds the side key' | **not built** | No RoleManager/ROLE_ASSISTANT, VoiceInteractionService or ACTION_ASSIST in the manifest or code (grep: no hits); launcher activity only. Plan: digital-assistant service as in freefall (REFERENCES.md, Open Bharosa) |
+| Home-screen tile | S5, S7, site | **not built** | No TileService, shortcut or widget (grep: no hits); the launcher icon only. Plan: Quick Settings tile and home widget as in joyride (REFERENCES.md) |
 | Floating mic | S7, site | **not built** | Not in the code |
 | Intents and Settings panels for alarms, calendar, maps and fixes | S5, S6, S7, site | **built, phone-only (untested)** | recipes/Android.kt Intents (alarm, event, route, Settings pages); IntentsTest in app/src/test is Robolectric, not run here |
 | Secure-settings permission granted once over adb (WRITE_SECURE_SETTINGS) | S5, S7, site | **not built** | Manifest asks WRITE_SETTINGS and ACCESS_NOTIFICATION_POLICY only; no code writes Settings.Secure/Global |
-| Accessibility taps where no API exists | S5, S6, S7, S13, site (every scene taps through a11y), video | **not built** | No AccessibilityService in the manifest or code (grep: no hits); version one opens the Settings page and the person taps (AppNotif.kt, Network.kt plans) |
+| Accessibility taps where no API exists | S5, S6, S7, S13, site (every scene taps through a11y), video | **not built** | No AccessibilityService in the manifest or code (grep: no hits); version one opens the Settings page and the person taps (AppNotif.kt, Network.kt plans). Plan: node-click accessibility service from open-skydive's Pilot.java with joyride's guard rails (REFERENCES.md, Do) |
 | Play policy argument (model only picks a tested recipe) | S5, S6, site | **claim/plan only** | Policy reasoning; the model is not built |
 
 ## Slide 6: listen, plan, act, check, speak
@@ -97,8 +99,8 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Hot phone skips the model rung | site 'When the phone reports severe heat' | **built + tested here** | LadderTest.hotPhoneSkipsTheModel; *(01b4722)* the screen passes hot() = THERMAL_STATUS_SEVERE or above (MainActivity.kt:145); there is no model rung to skip yet |
 | Model picks one of 20 tested recipes | S6, S13, site, video '10 phone fixes and 10 everyday tasks' | **claim/plan only** | 10 recipes exist (5 Fix, 5 Do: RecipeId); 20 is the finale plan |
 | Check: re-read the setting after a fix | S6, S13, site | **built + tested here** | verify() decisions: SoundTest.verifyFailNamesWhatIsLeft, DisplayTest, NetworkTest, AppNotifTest, DoPlansTest.alarmVerify; FlowTest covers VERIFY_FAILED; the real re-read is phone-only |
-| Screen read as text through the accessibility tree | S6, site | **not built** | No accessibility service |
-| Re-plan on surprise (find buttons by label) | S6, site v1 | **not built** | No screen reading or tapping |
+| Screen read as text through the accessibility tree | S6, site | **not built** | No accessibility service. Plan: read the tree as in open-skydive's Frame.add (REFERENCES.md) |
+| Re-plan on surprise (find buttons by label) | S6, site v1 | **not built** | No screen reading or tapping. Plan: find the switch by label or view id at each step, never by a fixed position (REFERENCES.md, Do) |
 | Speak: Android TTS plus large captions | S6, S7, site, video | **built, phone-only (untested)** | Voice.kt Mouth (TextToSpeech) and the 24 sp caption in MainActivity.kt; Robolectric VoicesTest not run here |
 | Piper or Indic tiny TTS fallback | S7, site | **not built** | grep 'Piper': no hits |
 
@@ -152,7 +154,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 |---|---|---|---|
 | Speech, planning and voice all run offline | S10, site, video | **built, phone-only (untested)** | Speech: phone-only (see S6); planning today is the keyword matcher (tested); voice out is Android TTS (phone-only); no model |
 | Reads screens with contacts and messages, none uploaded; never acts inside banking apps | S10, S13 | **claim/plan only** | Bharosa reads no screens in version one; no banking check exists |
-| Works through the phone's assistant role | S10 | **not built** | No assistant role (see slide 5) |
+| Works through the phone's assistant role | S10 | **not built** | No assistant role (see slide 5). Plan: see slide 5 row (REFERENCES.md) |
 
 ## Slide 11: comparison
 
@@ -178,7 +180,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Telugu speech tested with elderly speakers | S7, S13, site | **not built** | Not done (no recordings or results in the repo) |
 | Finale: 10 fixes, 10 tasks, tuned to iQOO 16 Settings screens | S13 | **claim/plan only** | Plan |
 | After the cup: Tamil, Kannada, Marathi; pilots | S13 | **claim/plan only** | Plan |
-| Screen checked after each tap | S13 | **not built** | No taps in version one |
+| Screen checked after each tap | S13 | **not built** | No taps in version one. Plan: re-read the switch after each tap (REFERENCES.md, Check) |
 
 ## Slide 14: team
 
@@ -190,7 +192,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
-| Site 'messages' scene flips WhatsApp notifications and battery 'Unrestricted' itself through accessibility | site | **not built** | The app opens the notification page and the person taps; no battery step (slide 4 rows) |
+| Site 'messages' scene flips WhatsApp notifications and battery 'Unrestricted' itself through accessibility | site | **not built** | The app opens the notification page and the person taps; no battery step (slide 4 rows). Plan: comes with the accessibility service (REFERENCES.md, Do) |
 | Site 'internet' scene turns airplane mode and Data Saver off itself | site | **not built** | The app cannot switch either (no public setter); it opens the page |
 | Alarm and calendar wait for a spoken yes (the site runs both with no yes) | site alarm and calendar scenes | **built + tested here** | The app is stricter than the site: both wait for a yes (Risk, DoPlansTest.whichRecipesNeedAYes); the site differs from the app here |
 | Site calendar: 'event found in CalendarContract', reminder 1 hour before | site | **not built** | No READ_CALENDAR, verify is CANNOT READ (DoPlansTest.eventVerifyCannotReadAndAlarmUndoIsByHand); no reminder extra in Intents.event |
@@ -205,7 +207,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
-| 'Then it opens Settings and fixes it itself' (taps the switch) | video v1 and v2 (toggle shot) | **not built** | No accessibility service |
+| 'Then it opens Settings and fixes it itself' (taps the switch) | video v1 and v2 (toggle shot) | **not built** | No accessibility service. Plan: comes with the accessibility service, with an overlay pointer first (REFERENCES.md, Show) |
 | 'Fixed offline, in seconds. One word undoes it.' | video | **built, phone-only (untested)** | *(01b4722)* Spoken undo is built, but it is the word and then a yes (review B1), not one word; the Undo button is one tap (slide 4 rows). Not run on a phone |
 | Delete 240 old videos after a spoken yes; 'No, not now' → nothing deleted | video v1 | **not built** | No storage recipe. *(01b4722)* Confirm.read now reads 'ok, not now' and 'No, not now.' as NO (ConfirmEdgeTest) |
 | Confirms aloud in Telugu what it did | video | **built, phone-only (untested)** | Alarm.done / Event.guide Telugu lines (needs native check); TTS phone-only |
