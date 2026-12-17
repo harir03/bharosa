@@ -1,0 +1,14 @@
+# NOT RUN HERE: NO DEVICE. Shared start for every flow: open Bharosa, pass the first-run
+# permissions screen if it shows, and pick English so the captions below match.
+appId: app.bharosa
+---
+- launchApp
+- runFlow:
+    when:
+      visible: "ప్రారంభించు · शुरू करें · Start"
+    commands:
+      - scrollUntilVisible:
+          element: "ప్రారంభించు · शुरू करें · Start"
+      - tapOn: "ప్రారంభించు · शुरू करें · Start"
+- tapOn: "English"
+- assertVisible: "Cloud calls: 0.*"
