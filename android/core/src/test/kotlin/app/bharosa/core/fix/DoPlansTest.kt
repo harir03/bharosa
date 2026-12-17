@@ -172,6 +172,16 @@ class DoPlansTest {
         assertEquals(1798173000000L + 3_600_000L, p.endMillis(ZoneId.of("Asia/Kolkata")))
     }
 
+    @Test fun eventVerifyCannotReadAndAlarmUndoIsByHand() {
+        val p = Event.plan(mapOf("title" to "Eye doctor"), thu).plan
+        val v = Event.verify(p)
+        assertEquals(Result.CANNOT_READ, v.result)
+        assertTrue(v.readout.single().startsWith("Verify: CANNOT READ"))
+        assertEquals(Event.guide(p), v.say)
+        assertTrue(Event.guide(p).en.contains("Eye doctor"))
+        Alarm.UNDO_BY_HAND.all().forEach { assertTrue(it.isNotBlank()) }
+    }
+
     // ---------------------------------------------------------- route
 
     @Test fun routeDefaultsToHospital() {
