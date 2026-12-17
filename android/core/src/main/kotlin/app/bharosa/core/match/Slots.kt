@@ -144,19 +144,39 @@ object Slots {
     // appointment it can only be tomorrow. Matched as whole tokens, so "कलम"
     // or "kalyan" never count. // needs native check
     private val todayWords = listOf("today", "aaj", "aj", "आज", "ఈరోజు", "ఈరోజే", "ఈ రోజు", "ఇవాళ", "ఈవేళ", "నేడు",
-        "eeroju", "ee roju", "iroju", "ivala", "eevela", "nedu").map(::norm)
+        "eeroju", "ee roju", "iroju", "ivala", "eevela", "nedu",
+        // Telugu with a case ending or "-ే" (only): ఈరోజుకి (for today), ఇవాళే (today itself). // needs native check
+        "ఈరోజుకి", "ఈరోజుకు", "ఇవాళే", "ఇవాళ్టికి", "eerojuki", "eerojuku", "ivale", "ivaale").map(::norm)
     private val tomorrowWords = listOf("tomorrow", "kal", "कल", "రేపు", "రేపటి", "రేపటికి", "repu", "repati").map(::norm)
 
-    private fun firstWhole(t: List<String>, words: List<String>): Int = words.mapNotNull { w ->
-        val p = w.split(' ')
-        (0..t.size - p.size).firstOrNull { i -> p.indices.all { t[i + it] == p[it] } }
-    }.minOrNull() ?: -1
+    /**
+     * A day word that is being corrected: "आज नहीं कल" (not today, tomorrow),
+     * "not today", "kal nahi parso", "రేపు కాదు ఎల్లుండి". The word right after
+     * the day, or "not"/"no" right before it, strikes that day. // needs native check
+     */
+    private val dayAfterNot = listOf("नहीं", "नही", "nahi", "nahin", "nai", "కాదు", "kaadu", "kadu").map(::norm).toSet()
+    private val dayBeforeNot = listOf("not", "no").map(::norm).toSet()
 
-    /** TODAY or TOMORROW when said (whichever comes first), else null. */
+    private fun dayIndices(t: List<String>, words: List<String>): List<Int> = words.flatMap { w ->
+        val p = w.split(' ')
+        (0..t.size - p.size).filter { i -> p.indices.all { t[i + it] == p[it] } }
+    }
+
+    /**
+     * TODAY or TOMORROW when said (whichever comes first), else null. A day
+     * that is struck out is skipped: "आज नहीं कल" is TOMORROW, and "kal nahi
+     * parso" (the day after, which is not read) gives null, so the question
+     * says no day and the person can say it again.
+     */
     fun relativeDay(norm: String): String? {
         val t = tokens(norm)
-        val today = firstWhole(t, todayWords)
-        val tomorrow = firstWhole(t, tomorrowWords)
+        fun struck(i: Int, len: Int) = t.getOrNull(i + len) in dayAfterNot || t.getOrNull(i - 1) in dayBeforeNot
+        fun first(words: List<String>) = words.flatMap { w ->
+            val len = w.split(' ').size
+            dayIndices(t, listOf(w)).filterNot { struck(it, len) }
+        }.minOrNull() ?: -1
+        val today = first(todayWords)
+        val tomorrow = first(tomorrowWords)
         return when {
             today < 0 && tomorrow < 0 -> null
             tomorrow < 0 || (today in 0 until tomorrow) -> "TODAY"
@@ -169,7 +189,7 @@ object Slots {
     /** Words that make 1-11 an afternoon or evening hour. */
     private val pmWords = listOf("pm", "evening", "afternoon", "शाम", "दोपहर", "sham", "shaam", "dopahar",
         "dopehar", "సాయంత్రం", "మధ్యాహ్నం", "sayantram", "madhyahnam").map(::norm)
-    /** Night words: 12 at night is 00:00, 1-3 at night stay early morning, 4-11 add 12. */
+    /** Night words: 12 at night is 00:00, 1-5 at night stay early morning, 6-11 add 12. */
     private val nightWords = listOf("night", "tonight", "रात", "raat", "rat", "రాత్రి", "ratri", "raatri",
         "rathri").map(::norm)
     private val evening = pmWords + nightWords
@@ -233,6 +253,13 @@ object Slots {
                 i += used; continue
             }
             if (t[i].any { it.isDigit() }) { i++; continue }   // 3+ digits, phone numbers and the like
+            // Roman "do" is left out of number words, but before a unit of time
+            // it can only be two: "do ghante baad", "do minute mein".
+            if (t[i] == "do" && (isAny(t.getOrNull(i + 1), hourUnits) || isAny(t.getOrNull(i + 1), minuteUnits))) {
+                out += Num(i, 2, null, "", false); i++; continue
+            }
+            // A part-of-day word is never a number: "दोपहर" starts with "दो" (two).
+            if (podOf(t[i]) != null) { i++; continue }
             val n = numberWords[t[i]] ?: numberWords.entries.firstOrNull { (w, _) ->
                 w.any { it.code >= 128 } && t[i].startsWith(w) && t[i].length - w.length <= 3
             }?.value
@@ -265,6 +292,21 @@ object Slots {
         val prev = t.getOrNull(n.at - 1)
         return isAny(n.suffix.takeIf { it.isNotEmpty() }, hourCue + listOf("కి", "కు")) ||
             isAny(after, hourCue) || isAny(prev, partOfDay)
+    }
+
+    /**
+     * Tokens for reading a clock time. "7 p.m." is normalized to "7 p m", so a
+     * "p"/"a" then "m" right after a number becomes "pm pm" / "am am" (two
+     * tokens, so token positions stay the same for the matcher).
+     */
+    private fun clockTokens(norm: String): List<String> {
+        val t = tokens(digitsToAscii(norm)).toMutableList()
+        for (i in 1 until t.size - 1) {
+            if ((t[i] == "p" || t[i] == "a") && t[i + 1] == "m" && t[i - 1].any { it.isDigit() }) {
+                val w = t[i] + "m"; t[i] = w; t[i + 1] = w
+            }
+        }
+        return t
     }
 
     /** A clock time heard in the sentence, and the token index of its number. */
@@ -308,7 +350,10 @@ object Slots {
         when (podFor(n, nums, t)) {
             Pod.AM, Pod.MIDNIGHT -> if (hour == 12) hour = 0
             Pod.PM -> if (hour in 1..11) hour += 12
-            Pod.NIGHT -> if (hour == 12) hour = 0 else if (hour in 4..11) hour += 12
+            // "raat 4 baje" is 04:00 and "raat 5 baje" 05:00: nobody calls 17:00
+            // "night" (that is "shaam 5"). 5 is the least sure; it stays early
+            // morning, the alarm's read-back says the time. 6-11 at night add 12.
+            Pod.NIGHT -> if (hour == 12) hour = 0 else if (hour in 6..11) hour += 12
             null -> Unit
         }
         return ClockTime(hour, minute, n.at)
@@ -334,20 +379,20 @@ object Slots {
      * only beside a time word, so "do" or "ek" in ordinary speech is never an hour.
      *
      * Part of day, taken from the word nearest the number (see [podFor]):
-     * "pm"/evening words add 12 to 1-11. Night words add 12 to 4-11, keep 1-3
+     * "pm"/evening words add 12 to 1-11. Night words add 12 to 6-11, keep 1-5
      * (two at night is 02:00) and make 12 midnight (00:00), as do "am" and
      * "midnight". Returns null when there is no hour, and the alarm recipe
      * then asks for it. "Half past" / "साढ़े" are not read yet.
      */
     fun time(norm: String): Pair<Int, Int>? {
-        val t = tokens(digitsToAscii(norm))
+        val t = clockTokens(norm)
         val (nums, picks) = clockNumbers(t)
         return picks.firstOrNull()?.let { resolve(it, nums, t) }?.let { it.hour to it.minute }
     }
 
     /** Every clock time heard, in spoken order, for a sentence with two requests. */
     fun times(norm: String): List<ClockTime> {
-        val t = tokens(digitsToAscii(norm))
+        val t = clockTokens(norm)
         val (nums, picks) = clockNumbers(t)
         return picks.mapNotNull { resolve(it, nums, t) }
     }

@@ -59,7 +59,6 @@ class Round3DayTest {
      * "kal nahi parso" / "రేపు కాదు ఎల్లుండి" (not tomorrow, the day after) TOMORROW.
      * The yes question names the day, so the person can still say no.
      */
-    @Ignore("BUG: a corrected day is booked: \"आज नहीं कल डॉक्टर\" and \"not today, tomorrow doctor\" give TODAY; \"kal nahi parso\" gives TOMORROW")
     @Test fun aNegatedDayIsNotTheDay() {
         assertEquals("TOMORROW", cal("आज नहीं कल डॉक्टर")["day"])
         assertEquals("TOMORROW", cal("not today, tomorrow doctor")["day"])
@@ -68,7 +67,6 @@ class Round3DayTest {
     }
 
     /** Telugu joins case endings and "-ే" (only) onto "today": ఈరోజుకి, ఇవాళే. Whole-token matching misses them. */
-    @Ignore("BUG (miss): \"ఈరోజుకి డాక్టర్ అపాయింట్మెంట్\" and \"ఇవాళే డాక్టర్\" give no day (TODAY expected)")
     @Test fun teluguTodayWithASuffixIsToday() {
         assertEquals("TODAY", cal("ఈరోజుకి డాక్టర్ అపాయింట్మెంట్")["day"])
         assertEquals("TODAY", cal("ఇవాళే డాక్టర్")["day"])
