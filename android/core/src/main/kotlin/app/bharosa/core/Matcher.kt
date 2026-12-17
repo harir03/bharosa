@@ -604,7 +604,17 @@ object Matcher {
     fun parseTime(norm: String): Pair<Int, Int>? = Slots.time(normalize(norm))
 }
 
-/** The spoken yes that every risky step waits for. */
+/**
+ * The spoken yes that every risky step waits for.
+ *
+ * A whitelist (review B10): the answer is YES only when every word heard is a
+ * yes word or a short filler from [yesTokens]/[yesPhrases]/[fillers], with at
+ * least one real yes among them. Any NO word still wins (NO). Anything else,
+ * one unknown word included ("ok forget it", "haan kyun", "haan ji boliye",
+ * "haan hello"), is UNCLEAR: asked again, nothing changed. So a word missing
+ * from a list can only cost a question, never an action. Typed text with a
+ * "?" anywhere is UNCLEAR too ("haan?", "yes?"). // needs native check
+ */
 object Confirm {
     // Polite Telugu forms (-ండి) and Hindi "जी" forms are listed whole,
     // because matching is by whole token. // needs native check
@@ -614,18 +624,38 @@ object Confirm {
         "haan", "han", "ha", "theek", "karo", "kar do", "haan ji", "ji haan",
         "అవును", "అవునండి", "సరే", "సరేనండి", "సరేనండీ", "చేయి", "చేయండి", "చెయ్యండి",
         "avunu", "avunandi", "sare", "sarenandi", "cheyyi", "chey", "cheyandi", "cheyyandi",
-        // Common polite forms (tester round 3). Still NO beside a negation and
-        // UNCLEAR beside a question back, because those are checked first. // needs native check
+        // Common polite forms (tester round 3). // needs native check
         "yeah", "yep", "sure", "ओके", "ఓకే", "thik", "haanji", "hanji", "हाँजी", "हांजी",
         "kar dijiye", "kar dijie", "कर दीजिए", "कर दीजिये", "అలాగే", "alage", "alaage",
         "చేసేయండి", "చేసేయి", "cheseyandi", "cheseyi",
-    )
+        // Whitelist round (review B10). // needs native check
+        "kijiye", "kijie", "कीजिए", "कीजिये", "kariye", "karein", "karen", "करिए", "करें",
+        "please do", "kar dena", "कर देना", "theek hai", "thik hai", "ठीक है", "zaroor", "zarur", "ज़रूर", "जरूर",
+    ).map(Matcher::normalize)
+
+    /** Single-word yes answers. */
+    private val yesTokens = yes.filter { ' ' !in it }.toSet()
+    /** Yes answers of two or more words, taken out of the sentence whole: "kar do", "do it", "go ahead". */
+    private val yesPhrases = yes.filter { ' ' in it }.map { it.split(' ') }.sortedByDescending { it.size }
+
+    /**
+     * Short words allowed beside a yes that do not change it: "haan ji",
+     * "yes please", "theek hai", "ok, now do it", "yes I know", "చేయండి సార్",
+     * "avunu andi", "haan karo na" (a polite tag after the verb), "accha theek hai".
+     * Never enough alone: "ji", "please" or "accha" by itself is UNCLEAR. // needs native check
+     */
+    private val fillers = listOf(
+        "ji", "jee", "जी", "please", "pls", "plz", "hai", "है", "now", "abhi", "अभी", "noted", "i", "know",
+        "sir", "sar", "saar", "madam", "सर", "సార్", "andi", "అండి", "అండీ", "bilkul", "बिल्कुल", "बिलकुल",
+        "na", "ना", "acha", "accha", "achha", "acchha", "अच्छा", "ippude", "ఇప్పుడే", "ok", "fine",
+    ).map(Matcher::normalize).toSet()
 
     /**
      * Words that ask the question back: "haan? kya?", "yes? what?",
      * "avunu emi", "ok what did you say". Speech engines drop the "?", so a
      * yes word beside one of these is a "pardon?", not a yes: UNCLEAR, asked
-     * again (review B7). // needs native check
+     * again (review B7). The whitelist makes these UNCLEAR anyway; the list
+     * stays so that the reason is plain. // needs native check
      */
     private val askBack = listOf(
         "what", "sorry", "pardon", "repeat", "again", "huh", "say again", "come again",
@@ -633,6 +663,11 @@ object Confirm {
         "dobara", "दोबारा",
         "emi", "ఏమి", "emiti", "ఏమిటి", "enti", "ఏంటి", "em", "ఏం", "malli", "మళ్ళీ", "మళ్లీ",
         "malli cheppu", "మళ్ళీ చెప్పు",
+        // review B10: why, who, how, when; "go on" / "I'm listening"; a phone greeting
+        "why", "who", "how", "when", "kyun", "kyon", "kyu", "क्यों", "क्यूँ", "kaise", "कैसे", "kab", "कब",
+        "kaun", "कौन", "enduku", "ఎందుకు", "evaru", "ఎవరు", "ela", "ఎలా", "eppudu", "ఎప్పుడు",
+        "bolo", "boliye", "bolie", "बोलो", "बोलिए", "बोलिये", "cheppandi", "చెప్పండి", "cheppu", "చెప్పు",
+        "hello", "హలో", "हैलो", "हेलो",
     )
 
     /** Hindi "na"/"ना" before a verb is "don't": "na karo", "ऐसा ना करो". After the verb it is a polite tag ("haan karo na"). */
@@ -655,20 +690,28 @@ object Confirm {
         // English
         "no", "nope", "nah", "not", "never", "stop", "don't", "dont", "do not", "cancel", "wait",
         "hold on", "later", "leave it", "never mind", "nevermind",
+        // review B10: leave it / let it go
+        "forget", "skip", "leave", "let it go",
         // Hindi, Devanagari
         "नहीं", "नही", "नहि", "नहिं", "मत", "रुको", "रुकिए", "रुकिये", "बाद में", "बाद", "रहने दो",
-        "छोड़ो", "छोड़ दो", "कैंसल",
+        "छोड़ो", "छोड़ दो", "कैंसल", "छोड़िए", "छोड़िये", "छोड़ दीजिए", "जाने दो", "जाने दीजिए", "जाने दीजिये",
         // Hindi, Roman
         "nahi", "nahin", "nahee", "nahii", "nai", "nhi", "mat", "ruko", "rukiye", "rukie",
         "baad", "baad mein", "baad me", "rehne do", "rahne do", "chhodo", "chodo",
+        "chhod do", "chod do", "chhodiye", "chodiye", "chhod dijiye", "chod dijiye", "chhod dijie",
+        "jaane do", "jane do", "jaane dijiye", "jane dijiye", "jaane dijie", "jane dijie",
         // Telugu, script
-        "వద్దు", "వద్దండి", "వద్దండీ", "కాదు", "కాదండి", "ఆగు", "ఆగండి", "ఆపు", "ఆపండి",
+        "వద్దు", "వద్దండి", "వద్దండీ", "కాదు", "కాదండి", "ఆగు", "ఆగండి", "ఆపు", "ఆపండి", "ఆపేయండి",
         "చేయకు", "చేయకండి", "చెయ్యకు", "చెయ్యకండి", "చేయొద్దు", "చెయ్యొద్దు", "చేయవద్దు",
-        "తర్వాత", "తరువాత", "ఇప్పుడు కాదు",
+        "తర్వాత", "తరువాత", "ఇప్పుడు కాదు", "లేదు",
         // Telugu, Roman
         "vaddu", "vaddandi", "voddu", "oddu", "kaadu", "kadu", "kaadandi", "aagu", "agu", "aagandi", "aapu",
+        "aapandi", "apandi", "aapeyandi", "ledu",
         "cheyaku", "cheyyaku", "cheyakandi", "cheyyoddu", "tarvata", "tarvatha", "taruvata", "taruvatha",
     )
+
+    /** Telugu "leave it" (వదిలేయండి, vadileyi, vadilei, వదిలెయ్): a word starting with one of these is a NO. // needs native check */
+    private val noStems = listOf("vadile", "vadili", "vodile", "వదిలే", "వదిలెయ", "వదిలేయ").map(Matcher::normalize)
 
     /**
      * Telugu joins "don't" onto the verb: పెట్టొద్దు, చేయవద్దు, pettoddu,
@@ -692,8 +735,29 @@ object Confirm {
     enum class Answer { YES, NO, UNCLEAR }
 
     /**
+     * True when the whole answer is yes words and fillers, with at least one
+     * yes: phrases ("kar do", "do it") are taken out whole first, then every
+     * word left must be a single yes word or a filler.
+     */
+    private fun onlyYes(tokens: List<String>): Boolean {
+        var anyYes = false
+        var i = 0
+        while (i < tokens.size) {
+            val ph = yesPhrases.firstOrNull { p -> i + p.size <= tokens.size && tokens.subList(i, i + p.size) == p }
+            when {
+                ph != null -> { anyYes = true; i += ph.size }
+                tokens[i] in yesTokens -> { anyYes = true; i++ }
+                tokens[i] in fillers -> i++
+                else -> return false
+            }
+        }
+        return anyYes
+    }
+
+    /**
      * "No" wins over "yes" when both are heard, so a muddled answer never acts.
-     * Laughter is UNCLEAR (asked again), never YES.
+     * Laughter, a question back, a typed "?" and any word outside the
+     * whitelist are UNCLEAR (asked again), never YES.
      */
     fun read(text: String): Answer {
         val norm = " " + Matcher.normalize(text) + " "
@@ -706,10 +770,13 @@ object Confirm {
         }
         val naBeforeVerb = tokens.zipWithNext().any { (a, b) -> a in naWords && b in hindiVerbs }
         return when {
-            hit(no) || naBeforeVerb || tokens.any { t -> noEndings.any { t.endsWith(it) } } -> Answer.NO
+            hit(no) || naBeforeVerb || tokens.any { t -> noEndings.any { t.endsWith(it) } } ||
+                tokens.any { t -> noStems.any { t.startsWith(it) } } -> Answer.NO
+            // Typed "haan?" or "yes? ok": a question, not an answer (review B10).
+            text.contains('?') || text.contains('？') -> Answer.UNCLEAR
             laughing(tokens) -> Answer.UNCLEAR
             hit(askBack) -> Answer.UNCLEAR
-            hit(yes) -> Answer.YES
+            onlyYes(tokens) -> Answer.YES
             else -> Answer.UNCLEAR
         }
     }
