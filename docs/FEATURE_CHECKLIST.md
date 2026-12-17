@@ -1,6 +1,6 @@
 # Bharosa feature checklist
 
-Written by the tester on 17 Dec 2026 against `candidate/1` (commit 8c4303b plus tester commits on `worker/tester`). One row per feature or claim in `Bharosa_slide_text.md` (slides 1 to 14), the demo site (`web-demo/`, which is what https://bharosa-demo.vercel.app serves) and the video sources (`video/source/bharosa.html`, `video/source/v2/p_js.txt` SHOTS and COPY), deduplicated: a feature shown in several places is one row, listed under the first slide that shows it.
+Written by the tester on 17 Dec 2026 against `candidate/1` (commit 8c4303b), updated the same day for `candidate/1` at `01b4722` (round 3; rows marked *(01b4722)* changed). One row per feature or claim in `Bharosa_slide_text.md` (slides 1 to 14), the demo site (`web-demo/`, which is what https://bharosa-demo.vercel.app serves) and the video sources (`video/source/bharosa.html`, `video/source/v2/p_js.txt` SHOTS and COPY), deduplicated: a feature shown in several places is one row, listed under the first slide that shows it.
 
 Status, exactly one per row:
 
@@ -9,17 +9,19 @@ Status, exactly one per row:
 - **not built**: presented as a feature, no code for it in `android/`.
 - **claim/plan only**: a target, plan, estimate, external fact or business claim, not a feature of the code.
 
-There is no Android SDK, no emulator and no phone here, and Google's Maven is blocked, so no APK was built and no Robolectric or Maestro test ran. Test counts and the exact command are in `docs/TEST_REPORT.md`.
+There is no Android SDK, no emulator and no phone here, and Google's Maven is blocked (403 again on 17 Dec, round 3), so no APK was built and no Robolectric or Maestro test ran. Test counts and the exact command are in `docs/TEST_REPORT.md`.
 
 ## Totals
 
 | Status | Rows |
 |---|---|
-| **built + tested here** | 19 |
-| **built, phone-only (untested)** | 32 |
-| **not built** | 35 |
+| **built + tested here** | 20 |
+| **built, phone-only (untested)** | 35 |
+| **not built** | 32 |
 | **claim/plan only** | 20 |
-| Total | 106 |
+| Total | 107 |
+
+Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow logic, built + tested here); three rows moved from not built to built, phone-only (undo on the screen, compound request on the screen, the video's "one word undoes it"). Before: 19 / 32 / 35 / 20 = 106.
 
 
 ## Slide 1: title
@@ -27,12 +29,12 @@ There is no Android SDK, no emulator and no phone here, and Google's Maven is bl
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
 | No INTERNET permission: Bharosa cannot open a network socket | S1 'Works in airplane mode', S8 '0 cloud calls', S9, site 'Offline' card, video | **built + tested here** | Static check run 17 Dec: android/app/src/main/AndroidManifest.xml has no android.permission.INTERNET; grep of android/ for java.net (only URLEncoder, a string encoder), HttpURLConnection, okhttp, Socket, Firebase, gms, retrofit, ktor, volley: no hits; :core and :appcheck runtime classpath is kotlin-stdlib + annotations only. The real :app merged manifest needs the SDK (aapt) and was not checked. |
-| Works in airplane mode, end to end on a phone | S1, S9 'Airplane mode on for the whole demo', video | **built, phone-only (untested)** | No network code in the app (row above), but speech in on candidate/1 is Android's SpeechRecognizer (Voice.kt Ear), whose offline Telugu depends on the phone's language packs (comment in Voice.kt:27-34). Not run on a phone. |
+| Works in airplane mode, end to end on a phone | S1, S9 'Airplane mode on for the whole demo', video | **built, phone-only (untested)** | *(01b4722)* No network code in the app (row above). Speech in is sherpa-onnx when its model is on the phone, else Android's SpeechRecognizer (MainActivity.kt:119 `voices.input.choice(lang)`), which may use the internet unless airplane mode is on; the screen now says which (VoiceClaims, VoiceClaimsTest). Not run on a phone. |
 | Fixes the phone itself: 5 Fix decisions (detect, plan, verify) as pure Kotlin | S1, S4, S11, site, video | **built + tested here** | SoundTest (13), NetworkTest (7), DisplayTest (4), AppNotifTest (9), all pass |
 | Fixes applied to a real phone (Settings writes, DND, ringer, volume, Settings pages) | S1, S4, S9 | **built, phone-only (untested)** | app/.../Recipes.kt, recipes/Android.kt compile in :appcheck; Robolectric tests in app/src/test not runnable here (no Google Maven); Maestro flows tools/test/maestro/fix_*.yaml not run (no device) |
 | Built for OriginOS | S1, S5, video 'Built into OriginOS. No app to find.' | **claim/plan only** | Normal sideloaded Android app; nothing OriginOS-specific in the code |
-| Requests understood in Telugu, Hindi and English (keyword matcher, script and Roman) | S1, S7, S10, S11, site, video | **built + tested here** | RequestsCsvTest on tests/requests.csv: en 20/21, hi 23/23, te 24/24, overall 67/68 (98.5%), rows written by the builder, not native speakers; MatcherTest, SlotsTest, EmptyAndMixedTextTest.mixedScriptsInOneSentence |
-| Spoken lines in Telugu, Hindi and English | S1, S6, site, video | **built, phone-only (untested)** | Tri/Words lines in core/fix/*.kt and Flow.kt exist for every recipe (DoPlansTest checks they are non-blank); TTS voice per language needs a phone; 158 of 236 Hindi/Telugu lines carry no on-line 'needs native check' (TEST_REPORT.md) |
+| Requests understood in Telugu, Hindi and English (keyword matcher, script and Roman) | S1, S7, S10, S11, site, video | **built + tested here** | *(01b4722)* RequestsCsvTest on tests/requests.csv: en 25/26, hi 27/27, te 28/28, overall 80/81 (98.8%), rows written by the builders, not native speakers; MatcherTest, SlotsTest, EmptyAndMixedTextTest.mixedScriptsInOneSentence. BUGS (Round3CompoundTest, @Ignore): 'volume down' / 'volume kam karo' / 'వాల్యూమ్ తగ్గించు' pick VOLUME_UP and 'turn off the torch' picks TORCH_ON; 'text is too small' gives no match |
+| Spoken lines in Telugu, Hindi and English | S1, S6, site, video | **built, phone-only (untested)** | Tri/Words lines in core/fix/*.kt and Flow.kt exist for every recipe (DoPlansTest checks they are non-blank); TTS voice per language needs a phone; *(01b4722)* 211 of 316 Hindi/Telugu source lines carry no on-line 'needs native check' (Matcher.kt and Slots.kt rely on block and file-header markers; TEST_REPORT.md) |
 
 ## Slide 2: problem
 
@@ -46,8 +48,8 @@ There is no Android SDK, no emulator and no phone here, and Google's Maven is bl
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
 | 'My WhatsApp messages stopped coming' handled | S3, S9, site, video | **built, phone-only (untested)** | APP_NOTIFICATIONS: matcher picks it (MatcherTest.appSlot, package com.whatsapp); Android cannot read another app's notification switch, so Bharosa opens WhatsApp's notification page and the person flips it (AppNotif.kt decide, AppNotifTest); maestro fix_whatsapp_notifications.yaml not run |
-| 'Did I take my BP tablet?' → repeating alarm every night | S3, S4, S9, site, video | **built, phone-only (untested)** | SET_ALARM daily: Alarm.plan gives 7 days + label (DoPlansTest.dailyAlarmHasAllSevenDaysAndLabel, SlotsTest.alarmLabelAndRepeat); AlarmClock intent phone-only; maestro do_daily_alarm.yaml not run |
-| 'When is my eye doctor?' Friday → calendar | S3, S4, S9, site, video | **built, phone-only (untested)** | CALENDAR_ADD: Event.plan date rule tested (DoPlansTest, CalendarDayEdgeTest: Friday on a Friday = next week); opens the calendar's new-event page, the person taps Save; Bharosa cannot verify (no READ_CALENDAR) |
+| 'Did I take my BP tablet?' → repeating alarm every night | S3, S4, S9, site, video | **built, phone-only (untested)** | SET_ALARM daily: Alarm.plan gives 7 days + label (DoPlansTest.dailyAlarmHasAllSevenDaysAndLabel, SlotsTest.alarmLabelAndRepeat); time slots tested (Round3TimeTest: counts, raat/subah/సాయంత్రం, 12 at night, relative times). *(01b4722)* BUGS (Round3TimeTest, @Ignore): 'alarm at 7 p.m.' gives 07:00; 'दोपहर 2 बजे' gives 02:00; 'raat 4 baje' gives 16:00. AlarmClock intent phone-only; maestro do_daily_alarm.yaml not run |
+| 'When is my eye doctor?' Friday → calendar | S3, S4, S9, site, video | **built, phone-only (untested)** | CALENDAR_ADD: Event.plan date rule tested (DoPlansTest, CalendarDayEdgeTest: Friday on a Friday = next week); *(01b4722)* today/tomorrow/kal/రేపు now read (Round3DayTest); BUG: a corrected day is booked ('आज नहीं कल डॉक्टर' → TODAY, Round3DayTest.aNegatedDayIsNotTheDay, @Ignore). Opens the calendar's new-event page, the person taps Save; Bharosa cannot verify (no READ_CALENDAR) |
 
 ## Slide 4: Fix first, then Do
 
@@ -63,11 +65,12 @@ There is no Android SDK, no emulator and no phone here, and Google's Maven is bl
 | Phone full: finds old videos, asks before deleting | S4 (concept screen), site 'storage full' scene, video 'Delete 240 old videos' | **not built** | No storage recipe in RecipeId (core/Matcher.kt:13-27); the site shows it on a mock |
 | Doctor's visit in the calendar | S4, S9 | **built, phone-only (untested)** | See slide 3 row |
 | Route to the hospital | S4, site, video | **built, phone-only (untested)** | NAVIGATE: Route.plan → geo: URI, then google.navigation:, then an https maps search (DoPlansTest.routeDefaultsToHospital, hospitalWordsInEveryScriptBecomeHospital); opens a maps app; no yes asked (Risk) |
-| Spoken yes before risky steps (risk gate) | S4, S6, S7, S11, S13, site, video | **built + tested here** | Risk.needsYes: every FIX + SET_ALARM + CALENDAR_ADD (DoPlansTest.whichRecipesNeedAYes, ButtonsAndRiskTest.everyFixNeedsAYes, noUnclearAndSilenceNeverFixAnyRecipeThatNeedsAYes, FlowTest.noNeverFixes). No recipe sends, pays, deletes, calls or shares in version one. BUGS: 'do not do it', 'ok, not now', 'haan nahin' read as YES (ConfirmEdgeTest, @Ignore) |
+| Spoken yes before risky steps (risk gate) | S4, S6, S7, S11, S13, site, video | **built + tested here** | Risk.needsYes: every FIX + SET_ALARM + CALENDAR_ADD (DoPlansTest.whichRecipesNeedAYes, ButtonsAndRiskTest.everyFixNeedsAYes, noUnclearAndSilenceNeverFixAnyRecipeThatNeedsAYes, FlowTest.noNeverFixes). No recipe sends, pays, deletes, calls or shares in version one. *(01b4722)* The round-2 bugs ('do not do it', 'ok, not now', 'haan nahin' read as YES) are fixed and ConfirmEdgeTest passes un-ignored; Round3ConfirmTest adds mixed, deferred, laughing and Telugu joined-don't answers. NEW BUG: 'na karo', 'ना करो', 'ऐसा ना करो' (don't do it) read as YES (Round3ConfirmTest.naBeforeTheVerbIsNo, @Ignore) |
 | 'No' wins when the answer mixes yes and no | S4, S9, video ('If she says no, it stops') | **built + tested here** | ConfirmTest.noWinsOverYes, ConfirmEdgeTest.noInsideAYesSentenceWins, LadderTest.noStillWinsOverYesInMixedAnswers |
 | Undo decisions (what to put back) for sound and display | S4, S6, S11 | **built + tested here** | SoundTest.undoOrderIsVolumeRingerFilter, undoWhenNothingChangedIsEmpty; DisplayTest.fontVerifyAndUndo |
+| Spoken undo asks a yes first; Undo button is one tap (flow logic) | S4, S6, S11, site, video | **built + tested here** | *(01b4722)* SpokenUndoTest (11), UndoFlowTest (10), Round3UndoTest (9 passing): negated undo never asks, a new request drops the undo question, a late yes is ignored, a fix yes never counts for undo, a compound is undone last part first. BUGS (@Ignore): 'undo the alarm' runs SET_ALARM, 'put the volume back' runs VOLUME_UP; 'undo karo na' is not an undo |
 | Undo implemented per recipe | S4 'Every change can be undone' | **built, phone-only (untested)** | Recipe.undo in Recipes.kt for CALLS_SILENT, APP_NOTIFICATIONS (DND only), TEXT_TOO_SMALL, SCREEN_DIM, TORCH_ON, VOLUME_UP; SET_ALARM undo opens the alarm list for the person; DATA_SAVER, CALENDAR_ADD, NAVIGATE have none. So 'every change' is not true for the alarm or the calendar |
-| Undo reachable from the screen or by saying 'undo' | S4, site 'Undo what Bharosa changed', video 'If she says undo' | **not built** | candidate/1 MainActivity.kt has no undo button and no undo request; nothing calls Recipe.undo. The app builder is wiring undo in parallel; re-check after merge |
+| Undo reachable from the screen or by saying 'undo' | S4, site 'Undo what Bharosa changed', video 'If she says undo' | **built, phone-only (untested)** | *(01b4722)* MainActivity.kt has the button '↩ వెనక్కి · वापस · Undo' (flow.undo) and spoken undo goes through Flow (port.undo → RecipeBridge); maestro undo_spoken.yaml and undo_button.yaml written, not run (no device) |
 | Every change logged (files/steps.jsonl) | S4 notes, S9 | **built + tested here** | Step.toJsonLine and MeterSample.toJsonLine (StepTest, StepJsonEdgeTest round-trip incl. emoji and control chars, ReadoutMeterTest.meterSampleJsonLine); writing the file (ui/StepLog.kt) is phone-only |
 
 ## Slide 5: where it lives
@@ -88,10 +91,10 @@ There is no Android SDK, no emulator and no phone here, and Google's Maven is bl
 
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
-| IndicConformer speech recognition via sherpa-onnx on the CPU, Silero VAD | S6, S7, S8, site | **built, phone-only (untested)** | voice/SherpaSpeechIn.kt + 7 copied sherpa-onnx Kotlin files; models and .so fetched on the laptop (tools/models); pure parts tested (ListeningTest 8, ModelLayoutTest 13). On candidate/1 MainActivity uses Ear (Android SpeechRecognizer) directly, not Voices.kt's AutoSpeechIn, so IndicConformer is not used by the screen yet (voice selector being wired by the app builder) |
+| IndicConformer speech recognition via sherpa-onnx on the CPU, Silero VAD | S6, S7, S8, site | **built, phone-only (untested)** | voice/SherpaSpeechIn.kt + 7 copied sherpa-onnx Kotlin files; models and .so fetched on the laptop (tools/models); pure parts tested (ListeningTest 8, ModelLayoutTest 13). *(01b4722)* MainActivity picks the engine per language with `voices.input.choice(lang)`: sherpa-onnx when its model is on the phone, else Android's recognizer; not run on a phone |
 | Small model on the NPU turns the request into a recipe and slots | S6, S7, S8, S13, site, video | **not built** | Ladder.kt has a MODEL rung slot but no model picker; no llama.cpp/LiteRT code in android/ (grep) |
-| Recipes first, model second: fallback ladder (model → embedding → keywords → big buttons) | S6, S13, site | **built + tested here** | Ladder + KeywordPicker: LadderTest (9) incl. crashingRungFallsThrough, firstRungThatAnswersWinsInLadderOrder; only the keyword rung exists. candidate/1 MainActivity passes MatcherPicker::pick, not the Ladder |
-| Hot phone skips the model rung | site 'When the phone reports severe heat' | **built + tested here** | LadderTest.hotPhoneSkipsTheModel; nothing on candidate/1 passes hot=true (Ladder not wired to the screen) |
+| Recipes first, model second: fallback ladder (model → embedding → keywords → big buttons) | S6, S13, site | **built + tested here** | Ladder + KeywordPicker: LadderTest (9) incl. crashingRungFallsThrough, firstRungThatAnswersWinsInLadderOrder; only the keyword rung exists. *(01b4722)* MainActivity builds `Flow(port, Ladder.keywordsOnly()) { hot() }` (MainActivity.kt:103) |
+| Hot phone skips the model rung | site 'When the phone reports severe heat' | **built + tested here** | LadderTest.hotPhoneSkipsTheModel; *(01b4722)* the screen passes hot() = THERMAL_STATUS_SEVERE or above (MainActivity.kt:145); there is no model rung to skip yet |
 | Model picks one of 20 tested recipes | S6, S13, site, video '10 phone fixes and 10 everyday tasks' | **claim/plan only** | 10 recipes exist (5 Fix, 5 Do: RecipeId); 20 is the finale plan |
 | Check: re-read the setting after a fix | S6, S13, site | **built + tested here** | verify() decisions: SoundTest.verifyFailNamesWhatIsLeft, DisplayTest, NetworkTest, AppNotifTest, DoPlansTest.alarmVerify; FlowTest covers VERIFY_FAILED; the real re-read is phone-only |
 | Screen read as text through the accessibility tree | S6, site | **not built** | No accessibility service |
@@ -119,7 +122,7 @@ There is no Android SDK, no emulator and no phone here, and Google's Maven is bl
 
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
-| 0 cloud calls, every request (readout and log) | S8, S9, site counter, video | **built + tested here** | Step.cloudCalls is always 0 and the header always says 'Cloud calls: 0' (StepJsonEdgeTest.cloudCallsIsAlwaysZero, ReadoutMeterTest.headerAlwaysSaysZeroCloudCalls); true because there is no INTERNET permission. Caveat: NAVIGATE's last fallback is an https maps search opened in another app, and the site's route scene shows 'Cloud calls 1' |
+| 0 cloud calls, every request (readout and log) | S8, S9, site counter, video | **built + tested here** | *(01b4722)* The header now says 'Bharosa network calls: 0' (VoiceClaims.NETWORK; ReadoutMeterTest.headerAlwaysSaysZeroBharosaNetworkCalls, VoiceClaimsTest.headerCountsOnlyBharosasOwnCalls) and Step.cloudCalls is always 0 (StepJsonEdgeTest.cloudCallsIsAlwaysZero); true because there is no INTERNET permission. It no longer claims the phone's speech service: with Android's recognizer the audio may leave the phone unless airplane mode is on. The deck and site still say '0 cloud calls'. Caveat: NAVIGATE's last fallback is an https maps search opened in another app, and the site's route scene shows 'Cloud calls 1' |
 | Reference numbers: 236 ms Hindi decode, 45 tok/s Qwen3 NPU, 52 tok/s Gemma GPU, 34.6→47.5 °C | S8, S7 notes, site | **claim/plan only** | Public third-party figures; not reproduced here |
 | Targets: < 1 s to hear, < 1 s to pick, 1 to 5 s to act | S8, site | **claim/plan only** | Targets; nothing measured on a phone. The keyword rung alone picks in milliseconds on the JVM (not a phone figure) |
 | Model loads when the mic opens and unloads after 60 s idle | S8 | **built, phone-only (untested)** | Only the speech model: SherpaSpeechIn idleUnloadMs = 5 * 60_000 (5 min, not 60 s) at SherpaSpeechIn.kt:63; no LLM exists |
@@ -130,11 +133,11 @@ There is no Android SDK, no emulator and no phone here, and Google's Maven is bl
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
 | Judge breaks it: notifications off, Data Saver, DND, volume muted | S9, site | **built, phone-only (untested)** | Faults via tools/test/faults.ps1 (not run); recipes as above; ring volume 0 is CALLS_SILENT, media volume is VOLUME_UP |
-| Judge says it in their own words | S9, site | **built + tested here** | RequestsCsvTest 67/68 on the builder's own requests (not judges' or elders' words); EmptyAndMixedTextTest |
+| Judge says it in their own words | S9, site | **built + tested here** | RequestsCsvTest 80/81 on the builders' own requests (not judges' or elders' words); EmptyAndMixedTextTest |
 | Bharosa checks the likely causes aloud and fixes the right one | S9, S11, video | **built, phone-only (untested)** | CALLS_SILENT orders DND, silent, vibrate, volume 0 and speaks the first (Sound.say); DATA_SAVER orders airplane, Data Saver, no network; detect line is spoken before the yes (FlowTest.yesPathFixesVerifiesAndSpeaks) |
 | Target: under a minute | S9 | **claim/plan only** | Target |
-| Compound request parsed: daily 8 PM alarm + Friday eye doctor from one sentence (Telugu, Hindi, English) | S9, site finale text, video | **built + tested here** | CompoundTest (9), CompoundEdgeTest (8) incl. Roman Telugu and mixed script, LadderTest.pickAllGivesTheCompound |
-| Compound request carried out on the screen (both read back for a yes) | S9, video | **not built** | candidate/1 MainActivity uses Flow with MatcherPicker::pick (one request), so only the alarm runs; maestro compound_slide9.yaml is expected to fail until the app builder's integration lands |
+| Compound request parsed: daily 8 PM alarm + Friday eye doctor from one sentence (Telugu, Hindi, English) | S9, site finale text, video | **built + tested here** | CompoundTest (12), CompoundEdgeTest (8), Round3CompoundTest (5 passing) incl. Roman Telugu, mixed script, and *(01b4722)* a Fix beside a Do (both, Do first); LadderTest.pickAllGivesTheCompound. BUG: a negated clause still runs ('set an alarm at 7 and don't turn on the torch' turns the torch on, Round3CompoundTest, @Ignore) |
+| Compound request carried out on the screen (both read back for a yes) | S9, video | **built, phone-only (untested)** | *(01b4722)* The screen runs Flow with the Ladder, every request in the sentence, each with its own yes; the flow side is tested (IntegrationFlowTest, Round3CompoundTest.fixAndDoRunInTheFlowWithTwoYeses); maestro compound_slide9.yaml not run (no device) |
 | Each read-back asks for a yes (alarm, calendar) | S9 | **built + tested here** | Alarm.ask, Event.ask (DoPlansTest.eyeDoctorOnFriday, CalendarDayEdgeTest.readBackNamesTheFullDateSoAWrongWeekIsCaught, AlarmTimeEdgeTest.spokenReadBackAroundMidnightAndNoon) |
 | Video: asks only what is missing ('What time on Friday?') | video v1 and v2 | **not built** | Event.plan defaults to 10:00 when no hour is heard (DoPlans.kt Event); no follow-up question |
 | Big screen: each step readout | S9, site | **built + tested here** | Readout.line (ReadoutMeterTest.readoutLineShowsTimeStageTextAndDuration), every stage recorded (FlowTest) |
@@ -156,7 +159,7 @@ There is no Android SDK, no emulator and no phone here, and Google's Maven is bl
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
 | 'Built into the phone: Ready, as AppFunctions' | S11 | **not built** | No AppFunctions (see slide 5) |
-| Comparison cell 'Spoken yes for risky steps, undo: Yes' (yes part) | S11 | **built + tested here** | Yes gate tested (slide 4 rows). The undo part of the same cell is the slide 4 row 'Undo reachable from the screen or by saying undo': not built |
+| Comparison cell 'Spoken yes for risky steps, undo: Yes' (yes part) | S11 | **built + tested here** | Yes gate tested (slide 4 rows). *(01b4722)* The undo part is the slide 4 rows: flow logic built + tested here, on the screen built, phone-only |
 | Competitor assessments (Gemini, Sahayak, PhoneOS AI, Kairo, AASRA) | S10, S11, site | **claim/plan only** | Team's assessment from public write-ups |
 
 ## Slide 12: impact
@@ -171,7 +174,7 @@ There is no Android SDK, no emulator and no phone here, and Google's Maven is bl
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
 | Round 2: 5 fixes and 5 tasks end to end | S13 | **built, phone-only (untested)** | 10 recipes exist and compile; none has run on a phone |
-| Test Qwen3 and Gemma on 30 Telugu and Hindi requests | S13, site | **not built** | No model; tests/requests.csv (68 rows) runs the keyword rung only |
+| Test Qwen3 and Gemma on 30 Telugu and Hindi requests | S13, site | **not built** | No model; tests/requests.csv (81 rows) runs the keyword rung only |
 | Telugu speech tested with elderly speakers | S7, S13, site | **not built** | Not done (no recordings or results in the repo) |
 | Finale: 10 fixes, 10 tasks, tuned to iQOO 16 Settings screens | S13 | **claim/plan only** | Plan |
 | After the cup: Tamil, Kannada, Marathi; pilots | S13 | **claim/plan only** | Plan |
@@ -203,10 +206,10 @@ There is no Android SDK, no emulator and no phone here, and Google's Maven is bl
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
 | 'Then it opens Settings and fixes it itself' (taps the switch) | video v1 and v2 (toggle shot) | **not built** | No accessibility service |
-| 'Fixed offline, in seconds. One word undoes it.' | video | **not built** | Voice undo not built (slide 4 row) |
-| Delete 240 old videos after a spoken yes; 'No, not now' → nothing deleted | video v1 | **not built** | No storage recipe. Note: the app's Confirm.read reads 'ok, not now' as YES (bug); the video's exact line 'No, not now.' is NO because of 'no' |
+| 'Fixed offline, in seconds. One word undoes it.' | video | **built, phone-only (untested)** | *(01b4722)* Spoken undo is built, but it is the word and then a yes (review B1), not one word; the Undo button is one tap (slide 4 rows). Not run on a phone |
+| Delete 240 old videos after a spoken yes; 'No, not now' → nothing deleted | video v1 | **not built** | No storage recipe. *(01b4722)* Confirm.read now reads 'ok, not now' and 'No, not now.' as NO (ConfirmEdgeTest) |
 | Confirms aloud in Telugu what it did | video | **built, phone-only (untested)** | Alarm.done / Event.guide Telugu lines (needs native check); TTS phone-only |
-| 'Speech recognised on the phone. Nothing is uploaded.' | video | **built, phone-only (untested)** | See slide 6 IndicConformer row; on candidate/1 the screen uses Android's recognizer |
+| 'Speech recognised on the phone. Nothing is uploaded.' | video | **built, phone-only (untested)** | See slide 6 IndicConformer row. *(01b4722)* True only when the sherpa-onnx model for that language is on the phone; otherwise Android's recognizer listens and may upload unless airplane mode is on, and the app's own first-run screen now says so (VoiceClaims.MIC_WHY) |
 
 S = slide in `Bharosa_slide_text.md`; site = web-demo/ (current); video = video/source.
 

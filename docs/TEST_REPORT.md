@@ -1,13 +1,11 @@
 # Bharosa test report
 
-Tester, run on the cloud computer on **2026-12-17 10:47 UTC**, branch `worker/tester` (based on `candidate/1` at `8c4303b`, all four builders merged, plus the tester's own test commits). Nothing here ran on a phone.
-
-> **Update, 17 Dec (app builder, review should-fix 16).** The counts and the `MainActivity` note below are from `8c4303b` and are stale. On `worker/app` (after the review B1/B3/B4 fixes, on top of `candidate/1` at `86e3bce`) the same command gives **260 tests, 0 failures, 0 errors, 0 skipped** (the 7 `@Ignore` bugs were fixed and un-ignored by the matcher builder before `86e3bce`). `MainActivity` now runs the Ladder, compound requests, spoken and button undo, and sherpa-onnx speech in when its model is present (merged in `c7774cb`, `8f529e8`). The header now reads "Bharosa network calls: 0", so `tools/test/maestro/_start.yaml` and `fix_calls_dnd.yaml` (which wait for "Cloud calls: 0") need updating, and a spoken undo now asks a yes first. The tester should re-run this report on the next candidate.
+Tester, round 3, run on the cloud computer on **2026-12-17**, branch `worker/tester` at `candidate/1` = `01b4722` plus the tester's round-3 commits (tests and Maestro flows only; no main code changed). Nothing here ran on a phone. Round 2 (`8c4303b`, 196 tests, 7 bugs) is in git history at `22380f5`.
 
 ## What this environment can and cannot run
 
 - **Can:** the pure-Kotlin module `:core` with its JUnit tests, and `:appcheck`, which compiles the app's Kotlin sources against the Robolectric android-all jar (a compile check only).
-- **Cannot:** there is no Android SDK, and Google's Maven (`dl.google.com`) is blocked by the network here (403 during this run). So there is **no APK, no emulator, no Robolectric run** (the app tests in `android/app/src/test/` — `ServicesTest`, `UiTest`, `SoundRecipeTest`, `IntentsTest`, `VoicesTest` — did not run), **no Maestro run**, no merged manifest and no `aapt` check.
+- **Cannot:** there is no Android SDK, and Google's Maven (`dl.google.com`) is refused by the network here (403 again in this run). So there is **no APK, no emulator, no Robolectric run** (the tests in `android/app/src/test/` did not run), **no Maestro run**, no merged manifest and no `aapt` check.
 
 ## Command
 
@@ -16,79 +14,122 @@ cd android
 PATH=/opt/gradle/bin:$PATH gradle --no-daemon -q --rerun-tasks :core:test :appcheck:compileKotlin
 ```
 
-Gradle 8.14.3, Kotlin 2.0.21 (Gradle's embedded). Gradle printed `No Android SDK found: building :core and :appcheck (compile check, not an APK)`. Exit code 0; `:appcheck:compileKotlin` passed.
+Gradle printed `No Android SDK found: building :core and :appcheck (compile check, not an APK)`. Exit code 0; `:appcheck:compileKotlin` passed.
 
-## Result: 196 tests, 0 failures, 0 errors, 7 skipped
+## Result: 324 tests, 0 failures, 0 errors, 14 skipped
 
-Counts from `android/core/build/test-results/test/*.xml`. Before the tester's tests the suite had 144 tests, all passing (same command, same day). The 7 skipped are the tester's `@Ignore("BUG: ...")` tests below; each failed when run without `@Ignore`.
+Counts from `android/core/build/test-results/test/*.xml`. On `01b4722` before the tester's round-3 tests the same command gave 271 tests, 0 failures, 0 skipped. The 14 skipped are the tester's round-3 `@Ignore("BUG: ...")` tests; each one failed when run with its `@Ignore` removed (checked in this run). 105 tests are under `app.bharosa.core.qa` (the tester's).
 
 | Class | Tests | Failures | Errors | Skipped |
 |---|---|---|---|---|
-| app.bharosa.core.CompoundTest | 9 | 0 | 0 | 0 |
+| app.bharosa.core.CompoundTest | 12 | 0 | 0 | 0 |
+| app.bharosa.core.ConfirmNegationTest | 6 | 0 | 0 | 0 |
 | app.bharosa.core.ConfirmStaysStrictTest | 1 | 0 | 0 | 0 |
 | app.bharosa.core.ConfirmTest | 3 | 0 | 0 | 0 |
+| app.bharosa.core.DaySlotsTest | 1 | 0 | 0 | 0 |
 | app.bharosa.core.LadderTest | 9 | 0 | 0 | 0 |
 | app.bharosa.core.MakeCallTest | 2 | 0 | 0 | 0 |
 | app.bharosa.core.MatcherTest | 7 | 0 | 0 | 0 |
+| app.bharosa.core.PartOfDayTest | 5 | 0 | 0 | 0 |
 | app.bharosa.core.RequestsCsvTest | 2 | 0 | 0 | 0 |
 | app.bharosa.core.SlotsTest | 6 | 0 | 0 | 0 |
 | app.bharosa.core.StepTest | 1 | 0 | 0 | 0 |
+| app.bharosa.core.TimeAndDaySlotsTest | 3 | 0 | 0 | 0 |
 | app.bharosa.core.fix.AppNotifTest | 9 | 0 | 0 | 0 |
 | app.bharosa.core.fix.DisplayTest | 4 | 0 | 0 | 0 |
 | app.bharosa.core.fix.DoPlansTest | 20 | 0 | 0 | 0 |
 | app.bharosa.core.fix.NetworkTest | 7 | 0 | 0 | 0 |
 | app.bharosa.core.fix.SoundTest | 13 | 0 | 0 | 0 |
+| app.bharosa.core.flow.BigButtonsTest | 2 | 0 | 0 | 0 |
+| app.bharosa.core.flow.CompoundFlowTest | 8 | 0 | 0 | 0 |
 | app.bharosa.core.flow.FlowTest | 24 | 0 | 0 | 0 |
+| app.bharosa.core.flow.LadderInFlowTest | 4 | 0 | 0 | 0 |
+| app.bharosa.core.flow.ManifestTest | 4 | 0 | 0 | 0 |
 | app.bharosa.core.flow.ReadoutMeterTest | 6 | 0 | 0 | 0 |
-| app.bharosa.core.qa.AlarmTimeEdgeTest | 7 | 0 | 0 | 3 |
+| app.bharosa.core.flow.SpokenUndoTest | 11 | 0 | 0 | 0 |
+| app.bharosa.core.flow.TypedInputTest | 4 | 0 | 0 | 0 |
+| app.bharosa.core.flow.UndoFlowTest | 10 | 0 | 0 | 0 |
+| app.bharosa.core.flow.VerifyPolicyTest | 2 | 0 | 0 | 0 |
+| app.bharosa.core.flow.VerifyTimingTest | 5 | 0 | 0 | 0 |
+| app.bharosa.core.flow.VoiceClaimsTest | 7 | 0 | 0 | 0 |
+| app.bharosa.core.qa.AlarmTimeEdgeTest | 7 | 0 | 0 | 0 |
 | app.bharosa.core.qa.ButtonsAndRiskTest | 7 | 0 | 0 | 0 |
-| app.bharosa.core.qa.CalendarDayEdgeTest | 7 | 0 | 0 | 1 |
+| app.bharosa.core.qa.CalendarDayEdgeTest | 7 | 0 | 0 | 0 |
 | app.bharosa.core.qa.CompoundEdgeTest | 8 | 0 | 0 | 0 |
-| app.bharosa.core.qa.ConfirmEdgeTest | 8 | 0 | 0 | 3 |
+| app.bharosa.core.qa.ConfirmEdgeTest | 8 | 0 | 0 | 0 |
 | app.bharosa.core.qa.EmptyAndMixedTextTest | 8 | 0 | 0 | 0 |
-| app.bharosa.core.qa.MaestroFlowTextTest | 3 | 0 | 0 | 0 |
+| app.bharosa.core.qa.MaestroFlowTextTest | 5 | 0 | 0 | 0 |
+| app.bharosa.core.qa.Round3CompoundTest | 9 | 0 | 0 | 4 |
+| app.bharosa.core.qa.Round3ConfirmTest | 8 | 0 | 0 | 2 |
+| app.bharosa.core.qa.Round3DayTest | 7 | 0 | 0 | 2 |
+| app.bharosa.core.qa.Round3TimeTest | 11 | 0 | 0 | 4 |
+| app.bharosa.core.qa.Round3TypedInputTest | 5 | 0 | 0 | 0 |
+| app.bharosa.core.qa.Round3UndoTest | 11 | 0 | 0 | 2 |
 | app.bharosa.core.qa.StepJsonEdgeTest | 4 | 0 | 0 | 0 |
 | app.bharosa.core.voice.ListeningTest | 8 | 0 | 0 | 0 |
 | app.bharosa.core.voice.ModelLayoutTest | 13 | 0 | 0 | 0 |
-| **Total** | **196** | **0** | **0** | **7** |
-
-The 52 tests under `app.bharosa.core.qa` are the tester's (`android/core/src/test/kotlin/app/bharosa/core/qa/`). They test the main code only through its public API; no main code was changed.
+| **Total** | **324** | **0** | **0** | **14** |
 
 ### Request CSV (keyword rung only), from `RequestsCsvTest`
 
 ```
-en: 20/21 = 95.2%
-hi: 23/23 = 100.0%
-te: 24/24 = 100.0%
-overall: 67/68 = 98.5%
+en: 25/26 = 96.2%
+hi: 27/27 = 100.0%
+te: 28/28 = 100.0%
+overall: 80/81 = 98.8%
 ```
 
-The one miss is en-20, "I am not getting any sound when my daughter phones me", which expects CALLS_SILENT and gets no match. The 68 rows were written by the builders, not by elders or native speakers, so this is a regression check, not an accuracy figure.
+The one miss is still en-20, "I am not getting any sound when my daughter phones me" (expects CALLS_SILENT, gets no match). The 81 rows were written by the builders, not by elders or native speakers: a regression check, not an accuracy figure.
 
-## Bugs found (tests marked `@Ignore("BUG: ...")`)
+## Fixed since round 2 (re-tested)
 
-| # | What happens | Where | Test |
+All 7 round-2 bugs are fixed: their tests run un-ignored and pass (`ConfirmEdgeTest`, `AlarmTimeEdgeTest`, `CalendarDayEdgeTest`): "do not do it", "haan nahin" and "ok, not now" are NO; 12 at night is 00:00; "2 tablets at 8 pm" is 20:00; "in 10 minutes" is `inMinutes=10` with no hour; "today" is TODAY. The reviewer's blocking findings that the JVM can see are covered too:
+
+| Fix | Checked by (all passing) |
+|---|---|
+| B1 spoken undo asks a yes; negated or unrelated sentences never undo (049065a) | SpokenUndoTest, Round3UndoTest: negated undo in 3 languages never asks; a new request drops the undo question and a late yes to it is ignored; "undo" said as the answer to a fix question changes nothing; a declined request keeps the earlier undo; a compound is undone last part first |
+| B2 Telugu -oddu / -vaddu endings are NO, laughter is UNCLEAR (c7a85e3) | ConfirmNegationTest, Round3ConfirmTest |
+| B4 honest privacy lines: header "Bharosa network calls: 0" | VoiceClaimsTest, ReadoutMeterTest, Maestro flows updated (below) |
+| Should-fix 2: part-of-day word binds to the nearest number (078087e) | PartOfDayTest, Round3TimeTest (raat/subah/sham/సాయంత్రం/ఉదయం/పొద్దున, "subah 7 ... raat 8" both right) |
+| Should-fix 3: a Fix beside a Do gives both, Do first (cfddab4) | CompoundTest, Round3CompoundTest (8 sentences in 3 languages; through the flow each part has its own yes) |
+| Should-fix 8: typed box, Enter key down/up sends once, blank Go keeps a pending yes | TypedInputTest, Round3TypedInputTest |
+
+B3 and B5 and should-fix 9/10 are in app code that only a phone runs (MainActivity, Voice.kt, settings.gradle.kts); `:appcheck:compileKotlin` compiles them, nothing more.
+
+## Bugs found in round 3 (tests marked `@Ignore("BUG: ...")`)
+
+| # | Input → what it gives | Severity | Test |
 |---|---|---|---|
-| 1 | `Confirm.read("do not do it")` and `"please do not do it"` return **YES**: "do it" is a yes phrase and "not" is not a no word. Bharosa would change settings after the person said not to. **Most serious.** | `android/core/src/main/kotlin/app/bharosa/core/Matcher.kt:315-319` (yes list), `:320-324` (no list) | `ConfirmEdgeTest.doNotDoItIsNotAYes` |
-| 2 | `"haan nahin"` and `"theek hai, nahin"` return **YES**: the common Roman spelling "nahin" is not a no word. | `Matcher.kt:320-324` | `ConfirmEdgeTest.romanNahinIsANo` |
-| 3 | `"ok, not now"` and `"okay, later"` return **YES**. | `Matcher.kt:320-324` | `ConfirmEdgeTest.notNowIsNotAYes` |
-| 4 | "12 at night", "रात 12 बजे", "రాత్రి 12 గంటలకు" give **12:00 (noon)**, not 00:00. | `android/core/src/main/kotlin/app/bharosa/core/match/Slots.kt:197-198` | `AlarmTimeEdgeTest.twelveAtNightIsMidnight` |
-| 5 | "remind me to take 2 tablets at 8 pm" gives **14:00**: the first 1-2 digit number is taken as the hour. | `Slots.kt:180-182` | `AlarmTimeEdgeTest.aCountBeforeTheTimeIsNotTheHour` |
-| 6 | "remind me in 10 minutes" gives an alarm at **10:00**. | `Slots.kt:180-182` | `AlarmTimeEdgeTest.relativeTimeIsNotAClockHour` |
-| 7 | "doctor appointment today at 5 pm" is booked for **tomorrow**: the matcher never fills day=TODAY/TOMORROW, though `Event` accepts TODAY. | `Slots.kt:79-83`; `android/core/src/main/kotlin/app/bharosa/core/fix/DoPlans.kt:185` | `CalendarDayEdgeTest.todaySaidByThePersonIsToday` |
+| 1 | "na karo", "ना करो", "ऐसा ना करो" (don't do it) → **YES**: "karo"/"करो" is a yes word and "na" before the verb is not read as a no | **high**: a fix runs after the person said not to | Round3ConfirmTest.naBeforeTheVerbIsNo |
+| 2 | "volume down", "turn the volume down", "volume kam karo", "వాల్యూమ్ తగ్గించు" → VOLUME_UP (no yes asked, phone gets louder); "turn off the torch", "torch off", "torch band karo" → TORCH_ON | **high**: the opposite of the request runs with no question | Round3CompoundTest.downAndOffAreNotUpAndOn |
+| 3 | "set an alarm at 7 and don't turn on the torch", "alarm 6 baje lagao, torch mat jalana", "alarm lagao aur torch nahi" → SET_ALARM + TORCH_ON; the torch is switched on | medium | Round3CompoundTest.aNegatedClauseIsNotARequest, negatedTorchNeverRunsInTheFlow |
+| 4 | "alarm at 7 p.m.", "alarm 7 p m" → 07:00 (dots become spaces, so "p" "m" is not "pm"); Android's English recognizer writes "p.m." | medium (the yes question says the time) | Round3TimeTest.dottedPmIsEvening |
+| 5 | "दोपहर 2 बजे" → 02:00, not 14:00: "दोपहर" is read as the number "दो" (prefix rule for Indic number words) | medium | Round3TimeTest.devanagariAfternoonIsPm |
+| 6 | "undo the alarm" → SET_ALARM; "undo the volume", "put the volume back" → VOLUME_UP (runs with no yes) | medium | Round3UndoTest.undoNamingTheChangeIsNotThatChange |
+| 7 | "आज नहीं कल डॉक्टर", "not today, tomorrow doctor" → day TODAY; "eye doctor kal nahi parso", "రేపు కాదు ఎల్లుండి డాక్టర్" → TOMORROW (first day word wins, even when corrected) | medium (the yes question names the day) | Round3DayTest.aNegatedDayIsNotTheDay |
+| 8 | "raat 4 baje alarm" → 16:00, "raat 5 baje dawai" → 17:00 (night adds 12 to 4-11) | low | Round3TimeTest.earlyNightHoursAreNotAfternoon |
+| 9 | "text is too small", "the text is too small", "letters too small", "screen text too small" → no match (only the joined phrases "text small", "letters small" are listed) | low (big-button list) | Round3CompoundTest.plainTextTooSmallIsTheTextFix |
+| 10 | "ओके", "ఓకే", "thik hai", "haanji", "हाँजी", "kar dijiye", "कर दीजिए", "అలాగే", "చేసేయండి", "yeah", "sure" → UNCLEAR | low (safe side; the person must ask again) | Round3ConfirmTest.commonPoliteYesIsYes |
+| 11 | "ఈరోజుకి డాక్టర్ అపాయింట్మెంట్", "ఇవాళే డాక్టర్" → no day (Telugu suffix on "today"; DoPlans then defaults to tomorrow and says so) | low | Round3DayTest.teluguTodayWithASuffixIsToday |
+| 12 | "do ghante baad yaad dilao" → no `inMinutes` (Roman "do" = 2 is left out); the alarm asks for a time | low | Round3TimeTest.romanDoBeforeAUnitIsTwo |
+| 13 | "undo karo na", "वापस करो ना" → not an undo ("na" after the verb is polite, not in FILLER); big-button list | low | Round3UndoTest.politeNaAfterUndoIsUndo |
 
-Behaviour that is recorded by passing tests and is not a bug, but the overseer should know:
+All inputs were written by the tester, not native speakers. Main code was not changed.
 
-- "no problem, go ahead" reads as NO (the safe side) — `ConfirmEdgeTest`.
-- A Fix and a Do in one sentence give only the Fix; the Do is dropped with nothing said ("calls are not ringing and set an alarm at 6" → CALLS_SILENT only) — `CompoundEdgeTest`.
-- "cant" without an apostrophe is not recognised ("I cant read, the text is too small" → no match; the same with "can't" → TEXT_TOO_SMALL). Found while writing the Maestro text-size flow.
-- (Stale, see the update at the top.) `candidate/1` `MainActivity.kt` builds `Flow(port, MatcherPicker::pick)`: no Ladder, no compound request, no undo button or spoken undo, and speech in is `Ear` (Android SpeechRecognizer), not the sherpa-onnx recognizer. The app builder is wiring these in parallel; re-test after that merge.
+Behaviour recorded by passing tests, not counted as bugs:
+
+- An alarm has no day slot: "wake me tomorrow at 6" / "kal subah 6 baje utha dena" set 06:00 and the clock app rings at the next 06:00 (Round3DayTest.alarmIgnoresTomorrow). Said at 05:00, it rings today.
+- "undo, then set alarm at 7" and "undo and turn on torch" run only the recipe; the undo is dropped without a word.
+- "no problem, go ahead" is still NO (safe side).
+- "alarm 2 capsules" gives 02:00 ("capsule" is not a count noun or a medicine word).
 
 ## Maestro flows: written, NOT RUN (no device)
 
-15 files in `tools/test/maestro/` (`_start.yaml` plus one per Fix and Do recipe, `compound_slide9.yaml`, `refusal_no.yaml`, `unclear_request.yaml`). Each starts with `# NOT RUN HERE: NO DEVICE.` `MaestroFlowTextTest` (JVM, passing) checks that every flow's typed request picks the expected recipe through `Matcher.matchAll`, and that every caption a flow waits for matches a string in the code. `compound_slide9.yaml` is expected to fail on `candidate/1` (no compound on screen). The old template `fix_dnd.yaml` had the wrong appId (`in.bharosa.app`) and a button that does not exist; it was removed. How to run them: `tools/test/README.md`.
+17 files in `tools/test/maestro/`. Round 3 changes: `_start.yaml` and `fix_calls_dnd.yaml` waited for the old header "Cloud calls: 0.*" and now wait for "Bharosa network calls: 0.*"; new `undo_spoken.yaml` (fix DND, type "undo", the question "Shall I undo my last change (Call ringing) ...?" shows, No keeps the fix, a second "undo" + Yes puts DND back) and `undo_button.yaml` (one tap, no question); `compound_slide9.yaml` is no longer marked expected-to-fail, since the screen now runs the Ladder with every request. `MaestroFlowTextTest` (5 tests, passing) now also checks captions that contain a regex and the shared `_start.yaml`: the stale header got past it before because regex captions were skipped. With the old header put back, the new check fails (`_start.yaml: no code line starts "Cloud calls: 0"`), checked in this run. How to run the flows: `tools/test/README.md`.
 
 ## Static checks
+
+The manifest, `java.net` and network-library rows were re-run on `01b4722`. The dependency and sherpa-onnx rows are from round 2; `git diff 22380f5..01b4722` shows no change to any `build.gradle.kts`, the copied sherpa-onnx files, `THIRD_PARTY_NOTICES.md` or `DoPlans.kt`.
 
 | Check | Result |
 |---|---|
@@ -102,28 +143,30 @@ Behaviour that is recorded by passing tests and is not a bug, but the overseer s
 
 ### "needs native check" markers on Hindi and Telugu strings
 
-236 source lines carry Devanagari or Telugu text; 78 of them have a `needs native check` marker on the same line. Unmarked lines per file (some are covered by a block or file-header marker, as noted):
+316 source lines in `android/core/src/main` and `android/app/src/main` (sherpa-onnx copies left out) carry Devanagari or Telugu text; 105 have a `needs native check` marker on the same line. Unmarked lines per file (Matcher.kt and Slots.kt rely on block and file-header markers):
 
-| File | Unmarked lines |
-|---|---|
-| `app/.../MainActivity.kt` | 3 (305, 322, 324) |
-| `app/.../Recipes.kt` | 11 (91-98, 331, 339, 386) |
-| `app/.../Voice.kt` | 2 (22, 23: language labels) |
-| `app/.../ui/FirstRun.kt` | 1 (51) |
-| `core/Matcher.kt` | 23, plus 21 under a nearby block marker |
-| `core/fix/AppNotif.kt` | 2 (86, 87) |
-| `core/fix/Common.kt` | 6 (45, 46, 50, 51, 55, 56) |
-| `core/fix/Display.kt` | 11 (49-51, 60, 64, 65, 85, 87-89, 105) |
-| `core/fix/DoPlans.kt` | 3 (80, 248, 249) |
-| `core/fix/Network.kt` | 9 (88, 89, 91, 92, 94, 95, 99, 100, 105) |
-| `core/fix/Sound.kt` | 9 (83, 84, 86, 87, 92, 93, 95, 96, 99) |
-| `core/fix/Spoken.kt` | 4 (31, 35, 37, 38), plus 7 under a block marker |
-| `core/flow/Flow.kt` | 7 (334, 335, 339, 340, 342, 345, 346) |
-| `core/match/Slots.kt` | 39, under a file-header marker only |
+| File | Lines with Indic text | Unmarked |
+|---|---|---|
+| `app/.../MainActivity.kt` | 6 | 4 |
+| `app/.../Recipes.kt` | 19 | 11 |
+| `app/.../Voice.kt` | 2 | 2 |
+| `app/.../ui/FirstRun.kt` | 14 | 1 |
+| `core/Matcher.kt` | 56 | 56 |
+| `core/fix/AppNotif.kt` | 10 | 2 |
+| `core/fix/Common.kt` | 10 | 6 |
+| `core/fix/Display.kt` | 11 | 11 |
+| `core/fix/DoPlans.kt` | 23 | 3 |
+| `core/fix/Network.kt` | 16 | 9 |
+| `core/fix/Sound.kt` | 11 | 9 |
+| `core/fix/Spoken.kt` | 14 | 11 |
+| `core/flow/Flow.kt` | 24 | 8 |
+| `core/flow/Parts.kt` | 31 | 17 |
+| `core/flow/VoiceClaims.kt` | 8 | 0 |
+| `core/match/Slots.kt` | 61 | 61 |
 
 No native speaker has checked any of these.
 
-## Demo site (headless Chromium)
+## Demo site (headless Chromium, round 2, not re-run)
 
 puppeteer-core 26.2.0 and @sparticuz/chromium 158.0.1, installed in `/tmp/tester_browser` (not in the repo). Each folder was served with `python3 -m http.server` on localhost. Screenshots: `docs/img/site/`.
 
@@ -156,8 +199,8 @@ The site shows things the app does not do (accessibility taps, battery "Unrestri
 
 ## Not done here
 
-- No APK, emulator, Robolectric, Maestro or phone run; every "phone-only" row in the checklist is untested.
+- No APK, emulator, Robolectric, Maestro or phone run; every "phone-only" row in `docs/FEATURE_CHECKLIST.md` is untested.
 - No merged-manifest or `aapt` check of the real `:app`.
-- Live site matched by content, not byte for byte.
+- Demo site not re-run in round 3 (the site did not change in `22380f5..01b4722`); live site matched by content in round 2, not byte for byte.
 - No native-speaker review of Hindi or Telugu.
-- Spoken unclear answers ("hmm", silence) can only be tested by hand on a phone.
+- Spoken answers ("hmm", silence, laughter on the mic) and the recognizer's real spelling of times ("7 p.m.") can only be checked on a phone.
