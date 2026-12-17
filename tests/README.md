@@ -6,5 +6,5 @@ Run it (from `android/`): `gradle --no-daemon :core:test --rerun`. `RequestsCsvT
 
 **Caveats before quoting a number**
 - Every row was written by the matcher builder (Claude), not by elders. The Hindi and Telugu rows **need a native speaker check**.
-- The same builder wrote the word lists, so the pass rate is optimistic. Rows en-20 onward, hi-r-21 onward and te-21 onward were added after the word lists to see how unseen phrasing fares; the first run on those six gave 4 of 6. Two words lists were then changed for them ("call my son" gives no match; "utha dena" sets an alarm), so they are no longer unseen; en-20 still fails and is kept as a known gap.
+- The same builder wrote the word lists, so the pass rate is optimistic. Rows en-20 onward, hi-r-21 onward and te-21 onward were added after the word lists to see how unseen phrasing fares; the first run on those six gave 4 of 6. The word lists were then changed for them ("call my son" gives no match; "utha dena" sets an alarm), so they are no longer unseen; en-20 still fails and is kept as a known gap.
 - Speech engines will produce their own spellings; replace or add rows with real transcripts from the phone as soon as there are any.
