@@ -232,11 +232,14 @@ object Matcher {
      * my BP tablet at 8 every night and add my eye doctor on Friday" gives
      * SET_ALARM (20:00, daily) then CALENDAR_ADD (FRIDAY, "eye doctor").
      *
-     * Only Do recipes are combined; a Fix is a diagnosis and runs on its own.
      * 1. Split at joiners and commas; if two or more clauses give different
-     *    Do requests, return those.
+     *    requests and at least one is a Do, return them (see [combine]): the
+     *    Do requests in spoken order, then any Fix ("turn off dnd and set
+     *    alarm at 8" gives SET_ALARM then CALLS_SILENT). A Fix runs last
+     *    because it may leave a Settings page open. Fixes alone are not
+     *    combined: the sentence is matched as a whole, as before.
      * 2. Otherwise (speech engines give no commas, and Telugu often has no
-     *    joiner) look for two Do recipes in the whole sentence that each have
+     *    joiner; a Fix is never added here) look for two Do recipes in the whole sentence that each have
      *    a score of 2 or more and their own slot (alarm: an hour; calendar:
      *    a day). Slots are given by type: the time and "daily" to the alarm,
      *    the day and title to the calendar.
@@ -246,9 +249,7 @@ object Matcher {
     fun matchAll(text: String): List<Match> {
         val pieces = clauses(text)
         if (pieces.size > 1) {
-            val found = pieces.mapNotNull { match(it) }
-                .filter { it.recipe.kind == RecipeId.Kind.DO }
-                .distinctBy { it.recipe to it.slots }
+            val found = combine(pieces.mapNotNull { match(it) }, { it.recipe }, { it.recipe to it.slots })
             if (found.size >= 2) return found
         }
         val norm = " " + normalize(text) + " "
@@ -267,6 +268,25 @@ object Matcher {
         return listOfNotNull(match(text))
     }
 
+    /**
+     * The rule for clause-by-clause results, shared with Ladder: Do parts in
+     * spoken order (two the same with the same slots count once), then each
+     * Fix once, and only when there is a Do beside it. A Fix that only
+     * explains a Do ("turn on the torch, it is dark": SCREEN_DIM beside
+     * TORCH_ON) is dropped.
+     */
+    fun <T> combine(parts: List<T>, id: (T) -> RecipeId, key: (T) -> Any): List<T> {
+        val dos = parts.filter { id(it).kind == RecipeId.Kind.DO }.distinctBy(key)
+        if (dos.isEmpty()) return emptyList()
+        val doIds = dos.map(id).toSet()
+        val fixes = parts.filter { id(it).kind == RecipeId.Kind.FIX }.distinctBy(id)
+            .filterNot { f -> explains[id(f)]?.let { it in doIds } == true }
+        return dos + fixes
+    }
+
+    /** A Fix that, said beside this Do, is the reason for the Do rather than a second request. */
+    private val explains = mapOf(RecipeId.SCREEN_DIM to RecipeId.TORCH_ON)
+
     // ---- slots ----------------------------------------------------------
 
     /**
@@ -275,11 +295,16 @@ object Matcher {
      */
     private fun withSlots(m: Match, norm: String, others: Set<RecipeId> = emptySet()): Match {
         val slots = linkedMapOf<String, String>()
-        fun time() = Slots.time(norm)?.let { (h, min) -> slots["hour"] = h.toString(); slots["minute"] = min.toString() }
+        fun put(h: Int, min: Int) { slots["hour"] = h.toString(); slots["minute"] = min.toString() }
+        fun time() = Slots.time(norm)?.let { (h, min) -> put(h, min) }
+        // An alarm and a calendar entry in one sentence, each with its own
+        // clock time: each takes the time nearest its own keywords.
+        val shared = setOf(RecipeId.SET_ALARM, RecipeId.CALENDAR_ADD)
+        val split = m.recipe in shared && others.containsAll(shared) && Slots.times(norm).size >= 2
         when (m.recipe) {
             RecipeId.APP_NOTIFICATIONS -> findApp(norm)?.let { slots["package"] = it }
             RecipeId.SET_ALARM -> {
-                time()
+                if (split) ownTime(RecipeId.SET_ALARM, norm)?.let { put(it.hour, it.minute) } else time()
                 // "in 10 minutes": no clock hour; the alarm recipe asks for the time until it reads inMinutes.
                 if ("hour" !in slots) Slots.inMinutes(norm)?.let { slots["inMinutes"] = it.toString() }
                 Slots.repeat(norm)?.let { slots["repeat"] = it }
@@ -288,12 +313,37 @@ object Matcher {
             RecipeId.CALENDAR_ADD -> {
                 (Slots.day(norm) ?: Slots.relativeDay(norm))?.let { slots["day"] = it }
                 Slots.title(norm)?.let { slots["title"] = it }
-                if (RecipeId.SET_ALARM !in others) time()
+                when {
+                    split -> ownTime(RecipeId.CALENDAR_ADD, norm)?.let { put(it.hour, it.minute) }
+                    RecipeId.SET_ALARM !in others -> time()
+                }
             }
             RecipeId.NAVIGATE -> slots["destination"] = Slots.destination(norm)
             else -> Unit
         }
         return m.copy(slots = slots)
+    }
+
+    /** Token positions of every keyword of [id] heard in [norm]. */
+    private fun keywordAt(id: RecipeId, norm: String): List<Int> {
+        val t = Slots.tokens(norm)
+        return lexicon.getValue(id).map { Slots.indexOf(t, it) }.filter { it >= 0 }
+    }
+
+    /**
+     * Two clock times, an alarm and a calendar entry: the pair of times that
+     * sits nearest both sets of keywords in all wins ("friday doctor at 10 am
+     * alarm at 6 pm": the alarm is 18:00, the doctor 10:00). On a tie the
+     * alarm takes the time spoken first.
+     */
+    private fun ownTime(id: RecipeId, norm: String): Slots.ClockTime? {
+        val times = Slots.times(norm)
+        fun dist(r: RecipeId, tm: Slots.ClockTime): Int =
+            keywordAt(r, norm).minOfOrNull { kotlin.math.abs(it - tm.at) } ?: 1000
+        val best = times.flatMap { a -> times.filter { it !== a }.map { c -> a to c } }
+            .minByOrNull { (a, c) -> dist(RecipeId.SET_ALARM, a) + dist(RecipeId.CALENDAR_ADD, c) }
+            ?: return null
+        return if (id == RecipeId.SET_ALARM) best.first else best.second
     }
 
     private fun findApp(norm: String): String? =
@@ -351,20 +401,43 @@ object Confirm {
         "cheyaku", "cheyyaku", "cheyakandi", "cheyyoddu", "tarvata", "tarvatha", "taruvata", "taruvatha",
     )
 
+    /**
+     * Telugu joins "don't" onto the verb: పెట్టొద్దు, చేయవద్దు, pettoddu,
+     * cheyyavaddu. A word ending in one of these is a NO whatever the verb.
+     * // needs native check
+     */
+    private val noEndings = listOf(
+        "ొద్దు", "ొద్దండి", "ొద్దండీ", "వద్దు", "వద్దండి", "వద్దండీ",
+        "oddu", "oddandi", "vaddu", "vaddandi", "voddu",
+    ).map(Matcher::normalize)
+
+    /** Short syllables that, said twice or more in a row, are laughter. // needs native check */
+    private val laughSyllables = listOf("ha", "he", "hi", "हा", "ही", "హ", "హా").map(Matcher::normalize).toSet()
+    private val laughWord = Regex("^(?:(?:ha|he|hi){2,}h?|(?:हा|ही){2,}|(?:హ|హా){2,})$")
+
+    /** "ha ha", "haha", "हाहा", "హహహ": laughter, not a yes, even though "ha" alone is one. */
+    private fun laughing(tokens: List<String>): Boolean =
+        tokens.any { laughWord.matches(it) } ||
+            tokens.zipWithNext().any { (a, b) -> a in laughSyllables && b in laughSyllables }
+
     enum class Answer { YES, NO, UNCLEAR }
 
-    /** "No" wins over "yes" when both are heard, so a muddled answer never acts. */
+    /**
+     * "No" wins over "yes" when both are heard, so a muddled answer never acts.
+     * Laughter is UNCLEAR (asked again), never YES.
+     */
     fun read(text: String): Answer {
         val norm = " " + Matcher.normalize(text) + " "
         // Whole words only, in every script: a short yes such as "हा" must
         // not match inside a longer word, and "not" must not match "noted".
-        val tokens = norm.trim().split(' ')
+        val tokens = norm.trim().split(' ').filter { it.isNotEmpty() }
         fun hit(words: List<String>) = words.any { w ->
             val n = Matcher.normalize(w)
             if (n.contains(' ')) norm.contains(" $n ") else tokens.any { it == n }
         }
         return when {
-            hit(no) -> Answer.NO
+            hit(no) || tokens.any { t -> noEndings.any { t.endsWith(it) } } -> Answer.NO
+            laughing(tokens) -> Answer.UNCLEAR
             hit(yes) -> Answer.YES
             else -> Answer.UNCLEAR
         }

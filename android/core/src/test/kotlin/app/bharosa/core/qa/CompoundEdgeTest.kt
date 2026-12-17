@@ -40,12 +40,12 @@ class CompoundEdgeTest {
     }
 
     /**
-     * The documented rule: a Fix runs on its own. With a Fix and a Do in one
-     * sentence, only the stronger one is returned and the other is dropped
-     * without a word. Recorded here so a change to the rule is noticed.
+     * The rule changed (review should-fix 3, matcher builder): with a Fix and
+     * a Do in separate clauses, both are returned, the Do first and the Fix
+     * last. It used to return only CALLS_SILENT and drop the alarm.
      */
     @Test fun fixPlusDoGivesOneRequest() {
-        assertEquals(listOf(RecipeId.CALLS_SILENT), ids("calls are not ringing and set an alarm at 6"))
+        assertEquals(listOf(SET_ALARM, RecipeId.CALLS_SILENT), ids("calls are not ringing and set an alarm at 6"))
     }
 
     @Test fun ladderGivesTheSameCompoundInEveryLanguage() {

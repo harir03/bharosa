@@ -35,4 +35,32 @@ class ConfirmNegationTest {
         for (s in listOf("yes noted", "yes now", "ok I know")) assertEquals(YES, Confirm.read(s), s)
         assertEquals(UNCLEAR, Confirm.read("nothing"))
     }
+
+    /** Review B2 probes: a yes with a deferral after it is not a yes. */
+    @Test fun reviewB2DeferralsAreNo() {
+        for (s in listOf("do it later", "theek hai baad mein", "sare tarvata", "haan lekin abhi nahin",
+            "ippudu kaadu", "abhi nahin", "ok do it later", "हाँ लेकिन अभी नहीं", "సరే తర్వాత")) {
+            assertEquals(NO, Confirm.read(s), s)
+        }
+    }
+
+    /** Review B2: Telugu "don't" joined onto any verb (-oddu, -vaddu). // needs native check */
+    @Test fun teluguJoinedDontIsNo() {
+        for (s in listOf("చేయొద్దు", "cheyyoddu", "vaddu", "పెట్టొద్దు", "pettoddu", "మార్చొద్దు", "marchoddu",
+            "చేయవద్దు", "cheyyavaddu", "pettavaddu", "చేయొద్దండి", "cheyyoddandi", "sare kani cheyyoddu")) {
+            assertEquals(NO, Confirm.read(s), s)
+        }
+    }
+
+    /** Review B2: laughter is asked again, never read as "ha" (yes). */
+    @Test fun laughterIsUnclear() {
+        for (s in listOf("ha ha ha", "haha", "ha ha", "hahaha", "hehe", "he he", "हा हा", "हाहा", "హహహ", "హ హ")) {
+            assertEquals(UNCLEAR, Confirm.read(s), s)
+        }
+        // Laughter beside a no is still a no; a single "ha" or "haan haan" is still a yes.
+        assertEquals(NO, Confirm.read("ha ha nahi"))
+        assertEquals(YES, Confirm.read("ha"))
+        assertEquals(YES, Confirm.read("haan haan"))
+        assertEquals(YES, Confirm.read("ha karo"))
+    }
 }
