@@ -351,20 +351,43 @@ object Confirm {
         "cheyaku", "cheyyaku", "cheyakandi", "cheyyoddu", "tarvata", "tarvatha", "taruvata", "taruvatha",
     )
 
+    /**
+     * Telugu joins "don't" onto the verb: పెట్టొద్దు, చేయవద్దు, pettoddu,
+     * cheyyavaddu. A word ending in one of these is a NO whatever the verb.
+     * // needs native check
+     */
+    private val noEndings = listOf(
+        "ొద్దు", "ొద్దండి", "ొద్దండీ", "వద్దు", "వద్దండి", "వద్దండీ",
+        "oddu", "oddandi", "vaddu", "vaddandi", "voddu",
+    ).map(Matcher::normalize)
+
+    /** Short syllables that, said twice or more in a row, are laughter. // needs native check */
+    private val laughSyllables = listOf("ha", "he", "hi", "हा", "ही", "హ", "హా").map(Matcher::normalize).toSet()
+    private val laughWord = Regex("^(?:(?:ha|he|hi){2,}h?|(?:हा|ही){2,}|(?:హ|హా){2,})$")
+
+    /** "ha ha", "haha", "हाहा", "హహహ": laughter, not a yes, even though "ha" alone is one. */
+    private fun laughing(tokens: List<String>): Boolean =
+        tokens.any { laughWord.matches(it) } ||
+            tokens.zipWithNext().any { (a, b) -> a in laughSyllables && b in laughSyllables }
+
     enum class Answer { YES, NO, UNCLEAR }
 
-    /** "No" wins over "yes" when both are heard, so a muddled answer never acts. */
+    /**
+     * "No" wins over "yes" when both are heard, so a muddled answer never acts.
+     * Laughter is UNCLEAR (asked again), never YES.
+     */
     fun read(text: String): Answer {
         val norm = " " + Matcher.normalize(text) + " "
         // Whole words only, in every script: a short yes such as "हा" must
         // not match inside a longer word, and "not" must not match "noted".
-        val tokens = norm.trim().split(' ')
+        val tokens = norm.trim().split(' ').filter { it.isNotEmpty() }
         fun hit(words: List<String>) = words.any { w ->
             val n = Matcher.normalize(w)
             if (n.contains(' ')) norm.contains(" $n ") else tokens.any { it == n }
         }
         return when {
-            hit(no) -> Answer.NO
+            hit(no) || tokens.any { t -> noEndings.any { t.endsWith(it) } } -> Answer.NO
+            laughing(tokens) -> Answer.UNCLEAR
             hit(yes) -> Answer.YES
             else -> Answer.UNCLEAR
         }
