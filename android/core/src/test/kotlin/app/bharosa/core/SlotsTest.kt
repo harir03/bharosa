@@ -82,3 +82,20 @@ class SlotsTest {
         assertEquals("home", slots("naa intiki daari chupinchu")["destination"])
     }
 }
+
+class MakeCallTest {
+    @Test fun askingToMakeACallIsNotARingerComplaint() {
+        for (s in listOf("Call my son Ravi", "beta ko call karo", "बेटे को कॉल करो", "మా అబ్బాయికి కాల్ చేయి", "call lagao")) {
+            assertNull(Matcher.match(s), s)
+        }
+        for (s in listOf("calls are not ringing", "nobody can call me, the phone is silent", "కాల్ వస్తే ఫోన్ మోగట్లేదు",
+            "my calls don't come")) {
+            assertEquals(RecipeId.CALLS_SILENT, Matcher.match(s)?.recipe, s)
+        }
+    }
+
+    @Test fun hindiWakeUp() {
+        val m = Matcher.match("kal subah 7 baje utha dena")!!
+        assertEquals(RecipeId.SET_ALARM, m.recipe); assertEquals("7", m.slots["hour"])
+    }
+}

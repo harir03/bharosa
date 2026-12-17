@@ -82,9 +82,9 @@ object Matcher {
         RecipeId.SET_ALARM to listOf(
             "alarm", "wake me", "remind me", "reminder",
             "tablet", "medicine", "pill", "pills",
-            "अलार्म", "जगा", "alarm laga", "jagana", "याद दिला", "yaad dila", "yaad dilana", "yaad dilao",
+            "अलार्म", "जगा", "alarm laga", "jagana", "उठा देना", "उठाना", "utha dena", "utha do", "uthana", "याद दिला", "yaad dila", "yaad dilana", "yaad dilao",
             "गोली", "दवा", "दवाई", "goli", "dawai", "davai",
-            "అలారం", "అలారమ", "లేపు", "alarm pettu", "lepu", "గుర్తు చేయ", "గుర్తు చెయ్య", "gurthu cheyyi",
+            "అలారం", "అలారమ", "లేపు", "లేపండి", "alarm pettu", "lepu", "lepandi", "గుర్తు చేయ", "గుర్తు చెయ్య", "gurthu cheyyi",
             "gurthu chey", "gurtu cheyyi", "మాత్ర", "మందు", "matra", "mathra", "mandu",
         ),
         RecipeId.VOLUME_UP to listOf(
@@ -151,9 +151,27 @@ object Matcher {
             // "8" alone never picks a recipe.
             if (hits.isNotEmpty() && id == RecipeId.CALENDAR_ADD && Slots.day(norm) != null) bonus++
             if (hits.isNotEmpty() && id == RecipeId.SET_ALARM && Slots.time(norm) != null) bonus++
+            if (id == RecipeId.CALLS_SILENT && isMakeCall(tokens, hits)) return@map Match(id, 0, emptyList())
             val at = hits.map { Slots.indexOf(tokens, it) }.minOrNull() ?: -1
             Match(id, hits.sumOf { weight(it) } + bonus, hits, at = at)
         }.filter { it.score > 0 }.sortedByDescending { it.score }
+    }
+
+    private val callWords = listOf("call", "calls", "कॉल", "కాల్").map(::normalize).toSet()
+    private val makeCallVerbs = listOf("karo", "kar", "karna", "kardo", "lagao", "laga", "milao",
+        "करो", "कर", "करना", "लगाओ", "लगा", "मिलाओ",
+        "చేయి", "చెయ్యి", "చేయండి", "cheyyi", "chey", "cheyi", "cheyandi", "kalupu", "కలుపు").map(::normalize).toSet()
+
+    /**
+     * "Call my son", "beta ko call karo", "అబ్బాయికి కాల్ చేయి" ask to make a
+     * call, which no recipe does; they must not start the ringer check. Only
+     * when "call" is the sole ringer word heard: "call vaste mogatledu" is
+     * still a complaint. // needs native check
+     */
+    private fun isMakeCall(tokens: List<String>, hits: List<String>): Boolean {
+        if (hits.isEmpty() || !hits.all { it in callWords }) return false
+        if (tokens.firstOrNull() in callWords) return true
+        return tokens.indices.any { i -> tokens[i] in callWords && tokens.getOrNull(i + 1) in makeCallVerbs }
     }
 
     /**

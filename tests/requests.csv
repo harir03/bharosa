@@ -69,3 +69,6 @@ hi-r-21,hi,kal subah 7 baje utha dena,SET_ALARM,hour=7;minute=0
 hi-22,hi,डॉक्टर के पास ले चलो,NAVIGATE,destination=hospital
 te-21,te,నా ఫోన్ లో అక్షరాలు పెద్దగా చేయి,TEXT_TOO_SMALL,
 te-r-22,te,"phone sound raavatledu, evaru call chesina vinipinchatledu",CALLS_SILENT,
+hi-r-23,hi,beta ko call karo,NONE,
+te-23,te,మా అబ్బాయికి కాల్ చేయి,NONE,
+te-24,te,కాల్ వస్తే ఫోన్ మోగట్లేదు,CALLS_SILENT,
