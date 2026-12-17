@@ -147,7 +147,7 @@ All Hindi and Telugu words need a native check.
 - The same goes for "torch kaam nahi kar rahi": the torch is refused. That case is harmless.
 
 **Fix:**
-1. Make the `no` + keyword cue `doOnly = true` (Matcher.kt:461), as the bare-`nahi` cue at :472 already is.
+1. Make the `no` + keyword cue `doOnly = true` (Matcher.kt:461), as the bare-`nahi` cue at :470 already is.
 2. Add tests that "no internet" gives DATA_SAVER and "no ring" gives CALLS_SILENT.
 3. Keep "no torch" and "no hospital" refused.
 
