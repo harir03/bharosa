@@ -1,6 +1,6 @@
 # Bharosa on the iQOO 16: tech stack and integration architecture
 
-Written 15 Dec 2026 for the iQOO Builders Cup (Smart Living track). Updated 15 Dec, 9 PM IST to match the winners research in the project doc ("Winners, prior art and the iQOO stack"): Fix recipes lead, proof the judges can see, a fallback ladder so the demo never breaks, last edition's iQOO 15 numbers, and Qualcomm GenieX as an NPU path. Section 0 lists what changed. Every number has a source. **Proven** means a public page shows it measured or documented. **Assumed** means it is our plan or an extrapolation that nobody has shown yet, so test it on the phone before saying it on stage.
+Written 15 Dec 2026 for the iQOO Builders Cup (Smart Living track). Updated 15 Dec, 9 PM IST to match the winners research in the project doc ("Winners, prior art and the iQOO stack"): Fix recipes lead, proof the judges can see, a fallback ladder so the demo never breaks, last edition's iQOO 15 numbers, and Qualcomm GenieX as an NPU path. Section 0 lists what changed. Updated 16 Dec with the Round 2 rules from the shortlist mail (section 6). Every number has a source. **Proven** means a public page shows it measured or documented. **Assumed** means it is our plan or an extrapolation that nobody has shown yet, so test it on the phone before saying it on stage.
 
 ## The one-line version
 
@@ -115,6 +115,7 @@ Each Fix recipe reads the fault through a public API where one exists, so Bharos
 ## 6. How the finale measures performance, battery and heat
 
 - **Proven (Builders Cup rules page):** iQOO's HackTracker app logs battery, heat, memory, CPU and GPU load, frame rate, which phone features you used and the AI agent's steps, from phone handover to code freeze. It does not read content. Repos are locked and checked against the logs. Final scoring: working on the iQOO 16 30, AI plus phone use 20, HackTracker 10, innovation and track fit 15, business 15, pitch 10.
+- **Proven (site and shortlist mail, checked 16 Dec):** Round 2 (prototype, 16 to 20 Dec) is scored differently: technical merit and feasibility 35, innovation 20, business viability 20, phone readiness 15, presentation (team video) 10. Any Android phone works for the prototype; only finalists build on the iQOO 16, collected at check-in on 26 Dec. AI may run on the phone, in the cloud or both, as long as the phone is central. So the NPU path matters for the Final, not for Round 2. See `docs/DEADLINES.md`.
 - **What we do about it:**
   - Budget per request: hear under 1 s, understand under 1 s, act 1 to 5 s, about 2 to 3 W while active (**assumed**, measure it).
   - NPU for the model and CPU for speech, so they do not fight; nothing runs when the mic is closed.
