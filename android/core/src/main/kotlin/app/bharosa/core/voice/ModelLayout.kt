@@ -24,7 +24,7 @@ object ModelLayout {
     const val MANIFEST = "model.properties"
     const val TOKENS = "tokens.txt"
 
-    /** Written before the native model load and deleted after it; if it is still there, the last load never finished. */
+    /** Holds how many native loads of this model started and never finished; deleted when a load ends. Two means skip it. */
     const val LOADING_MARKER = ".loading"
 
     fun asrDirName(langCode: String) = "asr-$langCode"
@@ -177,6 +177,13 @@ object ModelStore {
 
     fun findVad(roots: List<File>): File? =
         roots.map { File(File(it, ModelLayout.VAD_DIR), ModelLayout.VAD_FILE) }.firstOrNull { it.isFile && it.length() > 0 }
+
+    /** Count held by a [ModelLayout.LOADING_MARKER] file: 0 if absent, 1 if unreadable. */
+    fun unfinishedLoads(marker: File): Int = try {
+        if (marker.isFile) marker.readText().trim().toIntOrNull()?.coerceAtLeast(1) ?: 1 else 0
+    } catch (_: Exception) {
+        1
+    }
 
     fun readManifest(file: File): Map<String, String> {
         if (!file.isFile) return emptyMap()

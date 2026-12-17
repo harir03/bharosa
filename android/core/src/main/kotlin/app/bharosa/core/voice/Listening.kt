@@ -99,7 +99,7 @@ fun chooseEngine(
     lookup is AsrLookup.Missing -> EngineChoice(Engine.ANDROID, "no sherpa model: ${lookup.reason}")
     !nativeLibsPresent -> EngineChoice(Engine.ANDROID, "sherpa-onnx native libraries (libsherpa-onnx-jni.so) are not in this APK")
     lastLoadCrashed -> EngineChoice(Engine.ANDROID,
-        "the last load of ${(lookup as AsrLookup.Found).label} never finished (app closed or crashed); delete ${ModelLayout.LOADING_MARKER} in its folder to retry")
+        "the last two loads of ${(lookup as AsrLookup.Found).label} never finished (the app crashed or was closed while loading); delete ${ModelLayout.LOADING_MARKER} in its folder to retry")
     lastLoadError != null -> EngineChoice(Engine.ANDROID, "model load failed: $lastLoadError")
     else -> {
         val f = lookup as AsrLookup.Found

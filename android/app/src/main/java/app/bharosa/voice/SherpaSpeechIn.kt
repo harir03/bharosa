@@ -77,6 +77,7 @@ class SherpaSpeechIn(
     private val loadErrors = ConcurrentHashMap<String, String>()
     @Volatile private var loadingDir: String? = null
     @Volatile private var loadedDir: String? = null
+    @Volatile private var released = false
 
     // Touched only on the asr thread.
     private var loaded: Loaded? = null
@@ -98,8 +99,9 @@ class SherpaSpeechIn(
     fun choice(lang: Lang): EngineChoice {
         val l = lookup(lang)
         val dir = (l as? AsrLookup.Found)?.dir?.path
+        // One unfinished load may be the app being swiped away; two in a row is treated as a crash.
         val crashed = dir != null && dir != loadingDir && dir != loadedDir &&
-            File(dir, ModelLayout.LOADING_MARKER).exists()
+            ModelStore.unfinishedLoads(File(dir, ModelLayout.LOADING_MARKER)) >= 2
         return chooseEngine(l, nativeLibs, crashed, dir?.let { loadErrors[it] })
     }
 
@@ -127,6 +129,7 @@ class SherpaSpeechIn(
     }
 
     override fun listen(lang: Lang, onText: (String?) -> Unit) {
+        if (released) { main.post { onText(null) }; return }
         val c = choice(lang)
         val model = lookup(lang) as? AsrLookup.Found
         val my = ++session
@@ -163,6 +166,8 @@ class SherpaSpeechIn(
 
     /** Stops listening and frees the model, the VAD and both threads. The object can't be used after. */
     fun release() {
+        if (released) return
+        released = true
         session++
         mic.execute { vad?.release(); vad = null }
         asr.execute { loaded?.recognizer?.release(); loaded = null; loadedDir = null }
@@ -273,7 +278,7 @@ class SherpaSpeechIn(
         loaded = null; loadedDir = null
         val marker = File(model.dir, ModelLayout.LOADING_MARKER)
         loadingDir = dir
-        try { marker.writeText("loading started ${System.currentTimeMillis()}\n") } catch (_: Exception) {}
+        try { marker.writeText("${ModelStore.unfinishedLoads(marker) + 1}\n") } catch (_: Exception) {}
         val t = SystemClock.elapsedRealtime()
         try {
             val f = model.files

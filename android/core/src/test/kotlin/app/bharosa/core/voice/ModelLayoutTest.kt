@@ -105,6 +105,15 @@ class ModelLayoutTest {
         assertEquals(80, assertIs<AsrLookup.Found>(ModelStore.findAsr(listOf(root), "en")).featureDim)
     }
 
+    @Test fun loadingMarkerCount() {
+        val m = File(tmp, "asr-hi/.loading")
+        assertEquals(0, ModelStore.unfinishedLoads(m))
+        put("asr-hi/.loading"); m.writeText("2\n")
+        assertEquals(2, ModelStore.unfinishedLoads(m))
+        m.writeText("old text")
+        assertEquals(1, ModelStore.unfinishedLoads(m))
+    }
+
     @Test fun vadFile() {
         val root = File(tmp, "models")
         assertNull(ModelStore.findVad(listOf(root)))
