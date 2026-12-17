@@ -26,7 +26,11 @@ import app.bharosa.core.Step
  * - "Undo" (वापस करो, వెనక్కి, or the Undo button) puts back what the last
  *   request that ran a fix changed, through each recipe's undo(). Spoken
  *   undo asks a yes first, through the same yes gate as a fix (review B1),
- *   because undo puts the faulty state back; the Undo button is one tap.
+ *   because undo puts the faulty state back; the Undo button is one tap,
+ *   unless the change is more than 30 minutes old: then it asks too.
+ * - A yes question waits at most 90 s (ASK_LIMIT_MS, on the port's clocks).
+ *   Then it ends as UNCLEAR with nothing changed, Yes/No hidden, and a late
+ *   tap or "haan" is ignored (review N1).
  * - A fix that left a Settings page open is verified again when Bharosa
  *   comes back to the front ([left] then [back]).
  *
@@ -132,8 +136,13 @@ interface FlowPort {
     fun finished(summary: Summary)
 }
 
-/** What the picker step chose: the requests heard, in spoken order, and the ladder's trace for the readout (null without a ladder). */
-data class Chosen(val picks: List<Pick>, val trace: String? = null)
+/**
+ * What the picker step chose: the requests heard, in spoken order, and the ladder's trace for the readout (null without a ladder).
+ * [refused] is true when the sentence only says what NOT to do ("don't turn on the torch") and so [picks]
+ * is empty on purpose: the flow then says "Okay, I won't change anything" instead of the big-button list.
+ * Set it from the matcher's refused marker (review B6, matcher builder); nothing sets it in this build yet.
+ */
+data class Chosen(val picks: List<Pick>, val trace: String? = null, val refused: Boolean = false)
 
 class Flow internal constructor(
     private val port: FlowPort,
@@ -155,6 +164,9 @@ class Flow internal constructor(
     private var current: Req? = null
     /** The parts whose fix ran in the last request that ran one; what "undo" puts back. */
     private var undoable: List<Pick> = emptyList()
+    /** When [undoable] was saved, on both clocks (see [olderThan]). */
+    private var undoableMono = 0L
+    private var undoableWall = 0L
     /** Fixes that left a Settings page open, read back when Bharosa is in front again. */
     private val pages = mutableListOf<PageWait>()
 
@@ -211,6 +223,11 @@ class Flow internal constructor(
         }
         val trace = chosen.trace?.let { ". $it" } ?: ""
         val picks = chosen.picks
+        if (picks.isEmpty() && chosen.refused) {
+            record(r, Stage.PICKED, "Picked: nothing; the request says not to do it, so nothing is changed$trace", ms(t))
+            speak(r, SAID_NO) { end(r, Ending.DECLINED) }
+            return
+        }
         if (picks.isEmpty()) {
             record(r, Stage.PICKED, "Picked: nothing; showing the big-button list (rung ${Rung.BUTTONS.step})$trace", ms(t))
             port.showButtons()
@@ -237,10 +254,15 @@ class Flow internal constructor(
         run(r, p)
     }
 
-    /** The on-screen Undo button: same as saying "undo". */
+    /**
+     * The on-screen Undo button: one tap puts the last change back, unless that
+     * change is more than [UNDO_ASK_AFTER_MS] old (review should-fix 5): then it
+     * asks a yes first, as spoken undo does, because the phone may have changed since.
+     */
     fun undo(source: String = "tap") {
         val r = begin("[undo]")
         record(r, Stage.HEARD, "Undo ($source)", null)
+        if (undoable.isNotEmpty() && undoIsOld()) { askUndo(r); return }
         undoLast(r)
     }
 
@@ -320,9 +342,34 @@ class Flow internal constructor(
      */
     private fun gate(r: Req, still: () -> Boolean, onYes: () -> Unit) {
         val t = port.monoNanos()
+        val w = port.wallMillis()
         r.asking = true
+        // Closed once this ask is answered or has run out, so neither path can act twice.
+        var closed = false
+        fun runOut(late: Reply?) {
+            closed = true
+            r.asking = false
+            port.stopAsking()
+            r.waitedNanos += port.monoNanos() - t
+            record(r, Stage.ASK, "Waited for a yes", ms(t))
+            val lateNote = when (late) {
+                null -> ""
+                is Reply.Spoken -> "; a late voice answer was ignored"
+                is Reply.Tapped -> "; a late tap was ignored"
+            }
+            record(r, Stage.ANSWER, "UNCLEAR (no answer within ${ASK_LIMIT_MS / 1000} s$lateNote)", null)
+            if (r.queue.isNotEmpty()) {
+                record(r, Stage.INFO, "Not asked: ${r.queue.size} later part(s) (" + r.queue.joinToString(" + ") { it.recipe.name } +
+                    "), as nobody answered", null)
+                r.queue.clear()
+            }
+            speak(r, ASK_RAN_OUT) { partEnd(r, Ending.UNCLEAR) }
+        }
         port.askYes(once { reply ->
-            if (current !== r || !still()) return@once
+            if (closed || current !== r || !still()) return@once
+            // A Yes tapped long after the question (someone else, a phone that changed since) never acts (review N1).
+            if (olderThan(t, w, ASK_LIMIT_MS)) { runOut(reply); return@once }
+            closed = true
             r.asking = false
             r.waitedNanos += port.monoNanos() - t
             record(r, Stage.ASK, "Waited for a yes", ms(t))
@@ -341,7 +388,22 @@ class Flow internal constructor(
                 Confirm.Answer.UNCLEAR -> speak(r, SAID_UNCLEAR) { partEnd(r, Ending.UNCLEAR) }
             }
         })
+        // Silence: end the ask once the time is up. On a port whose later() runs at once
+        // (the default), the time is not up yet, and only the check above guards a late reply.
+        port.later(ASK_LIMIT_MS) {
+            if (!closed && current === r && still() && olderThan(t, w, ASK_LIMIT_MS)) runOut(null)
+        }
     }
+
+    /**
+     * True when at least [limitMs] has passed since ([mono0], [wall0]) on either clock.
+     * The monotonic clock can stop while the phone sleeps; the wall clock can jump.
+     * Either one passing the limit counts, so a doubt ends the ask (the safe side).
+     */
+    private fun olderThan(mono0: Long, wall0: Long, limitMs: Long): Boolean =
+        port.monoNanos() - mono0 >= limitMs * 1_000_000 || port.wallMillis() - wall0 >= limitMs
+
+    private fun undoIsOld() = olderThan(undoableMono, undoableWall, UNDO_ASK_AFTER_MS)
 
     private fun fix(r: Req, p: Pick) {
         val t = port.monoNanos()
@@ -439,8 +501,11 @@ class Flow internal constructor(
             speak(r, NOTHING_TO_UNDO) { end(r, Ending.CANNOT_UNDO) }
             return
         }
-        record(r, Stage.UNDO, "Spoken undo of " + targets.joinToString(" + ") { it.recipe.name } + ": asking for a yes first", null)
-        speak(r, undoQuestion(targets.map { it.recipe })) { gate(r, { true }) { undoLast(r) } }
+        val old = undoIsOld()
+        val who = if (r.heard == "[undo]") "Undo button" else "Spoken undo"
+        val why = if (old) " (the change is more than ${UNDO_ASK_AFTER_MS / 60_000} minutes old)" else ""
+        record(r, Stage.UNDO, "$who of " + targets.joinToString(" + ") { it.recipe.name } + ": asking for a yes first$why", null)
+        speak(r, undoQuestion(targets.map { it.recipe }, old)) { gate(r, { true }) { undoLast(r) } }
     }
 
     private fun undoLast(r: Req) {
@@ -507,7 +572,11 @@ class Flow internal constructor(
 
     private fun end(r: Req, ending: Ending) {
         if (current !== r) return
-        if (r.ranFix.isNotEmpty()) undoable = r.ranFix.toList()
+        if (r.ranFix.isNotEmpty()) {
+            undoable = r.ranFix.toList()
+            undoableMono = port.monoNanos()
+            undoableWall = port.wallMillis()
+        }
         val total = ms(r.t0)
         record(r, Stage.INFO, "Total: $ending", total)
         current = null
@@ -596,15 +665,36 @@ class Flow internal constructor(
             "वापस करते समय कुछ गड़बड़ हुई। किसी से फ़ोन दिखवाइए।",        // needs native check
             "వెనక్కి పెడుతుంటే ఏదో తప్పు జరిగింది. ఎవరితోనైనా ఫోన్ చూపించండి.", // needs native check
         )
-        /** "Shall I undo my last change (Call ringing) and put it back the way it was?" */
-        fun undoQuestion(ids: List<RecipeId>): Words {
+        /**
+         * "Shall I undo my last change (Call ringing)? Then calls will be silent again."
+         * Names each change and says what undo will do to the phone (UndoPreview, review N2).
+         * [old]: the change is more than [UNDO_ASK_AFTER_MS] old, and the question says so.
+         */
+        fun undoQuestion(ids: List<RecipeId>, old: Boolean = false): Words {
             fun names(tag: String) = ids.joinToString(", ") { Parts.NAMES[it]?.get(tag) ?: it.name }
+            val fx = UndoPreview.effects(ids)
+            val pre = if (old) UNDO_OLD else Words("", "", "")
             return Words(
-                "Shall I undo my last change (${names("en")}) and put it back the way it was?",
-                "क्या मैं अपना पिछला बदलाव (${names("hi")}) हटाकर पहले जैसा कर दूँ?",          // needs native check
-                "నా చివరి మార్పు (${names("te")}) తీసేసి, ముందు ఉన్నట్టు పెట్టమంటారా?",        // needs native check
+                "Shall I undo my last change (${names("en")})? " + pre.en + "Then ${fx.en}.",
+                "क्या मैं अपना पिछला बदलाव (${names("hi")}) हटा दूँ? " + pre.hi + "तब ${fx.hi}।",          // needs native check
+                "నా చివరి మార్పు (${names("te")}) తీసేయమంటారా? " + pre.te + "అప్పుడు ${fx.te}.",          // needs native check
             )
         }
+        private val UNDO_OLD = Words(
+            "It was made more than 30 minutes ago. ",
+            "यह 30 मिनट से ज़्यादा पहले किया गया था। ",                  // needs native check
+            "అది 30 నిమిషాల కంటే ముందు చేశాను. ",                        // needs native check
+        )
+        /** How long a yes question waits before it ends as UNCLEAR with nothing changed (review N1). */
+        const val ASK_LIMIT_MS = 90_000L
+        /** Past this age the Undo button asks a yes before it puts a change back (review should-fix 5). Keep UNDO_OLD in step. */
+        const val UNDO_ASK_AFTER_MS = 30 * 60_000L
+        /** Said when nobody answered a yes question in time. */
+        val ASK_RAN_OUT = Words(
+            "I'll leave it as it is. Ask me again any time.",
+            "मैं इसे वैसे ही छोड़ रहा हूँ। जब चाहें फिर से पूछिए।",            // needs native check
+            "అలాగే వదిలేస్తున్నాను. ఎప్పుడైనా మళ్ళీ అడగండి.",               // needs native check
+        )
         val VERIFY_FAILED = Words(
             "I made the change, but the problem is still there. Please ask someone to check the phone.",
             "मैंने बदलाव किया, पर समस्या अभी भी है। किसी से फ़ोन दिखवाइए।",   // needs native check

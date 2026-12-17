@@ -101,7 +101,7 @@ class SpokenUndoTest {
         val (port, flow) = fixed()
         flow.heard("वापस करो")
         assertEquals(listOf("ask"), port.calls)
-        assertEquals("Shall I undo my last change (Call ringing) and put it back the way it was?", port.said.last())
+        assertEquals("Shall I undo my last change (Call ringing)? Then calls will be silent again.", port.said.last())
         assertTrue(port.steps.any { it.stage == Stage.UNDO && it.text.contains("asking for a yes first") })
         port.reply(Reply.Spoken("haan"))
         assertEquals(listOf("ask", "undo CALLS_SILENT"), port.calls)

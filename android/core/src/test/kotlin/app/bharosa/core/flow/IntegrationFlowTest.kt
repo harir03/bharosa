@@ -245,7 +245,8 @@ class VerifyTimingTest {
         port.answer("yes")
         assertTrue(flow.busy)
         assertTrue(port.calls.none { it.startsWith("verify") }, "verify must wait for the timer")
-        assertEquals(listOf(1500L), port.timers.map { it.first })
+        // The yes question's own time limit (review N1), then the alarm's read-back wait.
+        assertEquals(listOf(Flow.ASK_LIMIT_MS, 1500L), port.timers.map { it.first })
         port.fireTimers()
         assertEquals(Ending.DONE, port.last.ending)
         assertEquals("(after a 1500 ms wait) PASS: Verify: PASS (next alarm 2026-12-17T20:00)", port.texts(Stage.VERIFY).single())
@@ -320,7 +321,7 @@ class UndoFlowTest {
             flow.heard(word)
             assertTrue(port.calls.none { it.startsWith("undo") }, "spoken undo waits for a yes: $word")
             assertEquals("ask", port.calls.last(), word)
-            assertEquals("Shall I undo my last change (Torch) and put it back the way it was?", port.said.last(), word)
+            assertEquals("Shall I undo my last change (Torch)? Then the torch will go off.", port.said.last(), word)
             port.answer("yes")
             assertEquals(listOf("undo TORCH_ON"), port.calls.filter { it.startsWith("undo") }, word)
             assertEquals(Ending.UNDONE, port.last.ending, word)
