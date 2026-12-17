@@ -67,7 +67,7 @@ data class Outcome(val done: Boolean, val readout: String, val say: Say, val ope
  */
 interface Recipe {
     val id: RecipeId
-    /** Every Fix recipe, and Do recipes that create something (alarm, calendar event), wait for a spoken yes. See core Risk. */
+    /** Every recipe waits for a yes (spoken or tapped) before it changes anything. See core Risk. */
     val needsYes: Boolean get() = Risk.needsYes(id)
     fun detect(ctx: Context, slots: Map<String, String>): Check
     fun fix(ctx: Context, slots: Map<String, String>): Outcome

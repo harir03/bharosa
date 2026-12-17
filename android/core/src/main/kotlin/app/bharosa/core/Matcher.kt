@@ -696,7 +696,7 @@ object Matcher {
  * yes word or a short filler from [yesTokens]/[yesPhrases]/[fillers], with at
  * least one real yes among them. Any NO word still wins (NO). Anything else,
  * one unknown word included ("ok forget it", "haan kyun", "haan ji boliye",
- * "haan hello"), is UNCLEAR: asked again, nothing changed. So a word missing
+ * "haan hello"), is UNCLEAR: nothing is changed and that request ends; the person can ask again. So a word missing
  * from a list can only cost a question, never an action. Typed text with a
  * "?" anywhere is UNCLEAR too ("haan?", "yes?"). // needs native check
  */
@@ -716,6 +716,11 @@ object Confirm {
         // Whitelist round (review B10). // needs native check
         "kijiye", "kijie", "कीजिए", "कीजिये", "kariye", "karein", "karen", "करिए", "करें",
         "please do", "kar dena", "कर देना", "theek hai", "thik hai", "ठीक है", "zaroor", "zarur", "ज़रूर", "जरूर",
+        // Yeses that repeat the question's verb, and other plain yeses (review N8). // needs native check
+        "kardo", "jala do", "जला दो", "badha do", "बढ़ा दो", "बढा दो", "khol do", "खोल दो", "chala do", "चला दो",
+        "chalega", "चलेगा", "turn it on", "of course", "yup",
+        "చెయ్యి", "హా", "వేయండి", "veyyandi", "veyandi", "వెయ్యి", "veyyi", "పెంచండి", "penchandi", "పెంచు", "penchu",
+        "తెరవండి", "teravandi",
     ).map(Matcher::normalize)
 
     /** Single-word yes answers. */
