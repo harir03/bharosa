@@ -275,11 +275,16 @@ object Matcher {
      */
     private fun withSlots(m: Match, norm: String, others: Set<RecipeId> = emptySet()): Match {
         val slots = linkedMapOf<String, String>()
-        fun time() = Slots.time(norm)?.let { (h, min) -> slots["hour"] = h.toString(); slots["minute"] = min.toString() }
+        fun put(h: Int, min: Int) { slots["hour"] = h.toString(); slots["minute"] = min.toString() }
+        fun time() = Slots.time(norm)?.let { (h, min) -> put(h, min) }
+        // An alarm and a calendar entry in one sentence, each with its own
+        // clock time: each takes the time nearest its own keywords.
+        val shared = setOf(RecipeId.SET_ALARM, RecipeId.CALENDAR_ADD)
+        val split = m.recipe in shared && others.containsAll(shared) && Slots.times(norm).size >= 2
         when (m.recipe) {
             RecipeId.APP_NOTIFICATIONS -> findApp(norm)?.let { slots["package"] = it }
             RecipeId.SET_ALARM -> {
-                time()
+                if (split) ownTime(RecipeId.SET_ALARM, norm)?.let { put(it.hour, it.minute) } else time()
                 // "in 10 minutes": no clock hour; the alarm recipe asks for the time until it reads inMinutes.
                 if ("hour" !in slots) Slots.inMinutes(norm)?.let { slots["inMinutes"] = it.toString() }
                 Slots.repeat(norm)?.let { slots["repeat"] = it }
@@ -288,12 +293,37 @@ object Matcher {
             RecipeId.CALENDAR_ADD -> {
                 (Slots.day(norm) ?: Slots.relativeDay(norm))?.let { slots["day"] = it }
                 Slots.title(norm)?.let { slots["title"] = it }
-                if (RecipeId.SET_ALARM !in others) time()
+                when {
+                    split -> ownTime(RecipeId.CALENDAR_ADD, norm)?.let { put(it.hour, it.minute) }
+                    RecipeId.SET_ALARM !in others -> time()
+                }
             }
             RecipeId.NAVIGATE -> slots["destination"] = Slots.destination(norm)
             else -> Unit
         }
         return m.copy(slots = slots)
+    }
+
+    /** Token positions of every keyword of [id] heard in [norm]. */
+    private fun keywordAt(id: RecipeId, norm: String): List<Int> {
+        val t = Slots.tokens(norm)
+        return lexicon.getValue(id).map { Slots.indexOf(t, it) }.filter { it >= 0 }
+    }
+
+    /**
+     * Two clock times, an alarm and a calendar entry: the pair of times that
+     * sits nearest both sets of keywords in all wins ("friday doctor at 10 am
+     * alarm at 6 pm": the alarm is 18:00, the doctor 10:00). On a tie the
+     * alarm takes the time spoken first.
+     */
+    private fun ownTime(id: RecipeId, norm: String): Slots.ClockTime? {
+        val times = Slots.times(norm)
+        fun dist(r: RecipeId, tm: Slots.ClockTime): Int =
+            keywordAt(r, norm).minOfOrNull { kotlin.math.abs(it - tm.at) } ?: 1000
+        val best = times.flatMap { a -> times.filter { it !== a }.map { c -> a to c } }
+            .minByOrNull { (a, c) -> dist(RecipeId.SET_ALARM, a) + dist(RecipeId.CALENDAR_ADD, c) }
+            ?: return null
+        return if (id == RecipeId.SET_ALARM) best.first else best.second
     }
 
     private fun findApp(norm: String): String? =

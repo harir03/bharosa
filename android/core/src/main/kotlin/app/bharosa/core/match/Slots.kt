@@ -267,6 +267,60 @@ object Slots {
             isAny(after, hourCue) || isAny(prev, partOfDay)
     }
 
+    /** A clock time heard in the sentence, and the token index of its number. */
+    data class ClockTime(val hour: Int, val minute: Int, val at: Int)
+
+    private enum class Pod { AM, PM, NIGHT, MIDNIGHT }
+
+    private val amWords = listOf("am", "morning", "सुबह", "subah", "subha", "ఉదయం", "udayam", "పొద్దున",
+        "podduna").map(::norm)
+
+    private fun podOf(token: String): Pod? = when {
+        token == "midnight" -> Pod.MIDNIGHT
+        isAny(token, pmWords) -> Pod.PM
+        isAny(token, nightWords) -> Pod.NIGHT
+        isAny(token, amWords) -> Pod.AM
+        else -> null
+    }
+
+    /**
+     * The part of day that belongs to number [n]. Each part-of-day word goes to
+     * the number nearest it (a tie goes to the number after the word, as in
+     * "subah 7", "రాత్రి 8"), and [n] takes the nearest of the words it owns.
+     * So in "subah 7 baje alarm lagao raat 8 baje dawai" the 7 is morning and
+     * "raat" belongs to the 8; with one number in the sentence every word is
+     * its own and the nearest wins ("alarm at 6 tomorrow morning ... friday
+     * evening" is 06:00).
+     */
+    private fun podFor(n: Num, nums: List<Num>, t: List<String>): Pod? {
+        if (n.suffix == "pm") return Pod.PM
+        if (n.suffix == "am") return Pod.AM
+        fun dist(a: Num, p: Int) = kotlin.math.abs(a.at - p) * 2 + (if (a.at > p) 0 else 1)
+        return t.indices.mapNotNull { p -> podOf(t[p])?.let { p to it } }
+            .filter { (p, _) -> nums.minByOrNull { dist(it, p) } === n }
+            .minByOrNull { (p, _) -> dist(n, p) }?.second
+    }
+
+    private fun resolve(n: Num, nums: List<Num>, t: List<String>): ClockTime? {
+        var hour = n.value
+        val minute = n.minute ?: 0
+        if (hour > 23 || minute > 59) return null
+        when (podFor(n, nums, t)) {
+            Pod.AM, Pod.MIDNIGHT -> if (hour == 12) hour = 0
+            Pod.PM -> if (hour in 1..11) hour += 12
+            Pod.NIGHT -> if (hour == 12) hour = 0 else if (hour in 4..11) hour += 12
+            null -> Unit
+        }
+        return ClockTime(hour, minute, n.at)
+    }
+
+    /** Numbers that may be a clock hour: next to a time word, or else the first digit number. */
+    private fun clockNumbers(t: List<String>): Pair<List<Num>, List<Num>> {
+        val nums = numbers(t).filter { lengthMinutes(it, t) == null && !isCount(it, t) }
+        val cued = nums.filter { isCued(it, t) }
+        return nums to cued.ifEmpty { listOfNotNull(nums.firstOrNull { it.digits }) }
+    }
+
     /**
      * Reads a time such as "7", "7:30", "7 30", "7 baje", "subah 6", "8 baje
      * raat", "రాత్రి 8", "ఉదయం 6", "शाम 7", "आठ बजे", "రాత్రి ఎనిమిది గంటలకు".
@@ -279,27 +333,23 @@ object Slots {
      * other digit number counts ("alarm 7"); a number written as a word counts
      * only beside a time word, so "do" or "ek" in ordinary speech is never an hour.
      *
-     * Part of day: "pm"/evening words add 12 to 1-11. Night words add 12 to
-     * 4-11, keep 1-3 (two at night is 02:00) and make 12 midnight (00:00),
-     * as do "am" and "midnight". Returns null when there is no hour, and the
-     * alarm recipe then asks for it. "Half past" / "साढ़े" are not read yet.
+     * Part of day, taken from the word nearest the number (see [podFor]):
+     * "pm"/evening words add 12 to 1-11. Night words add 12 to 4-11, keep 1-3
+     * (two at night is 02:00) and make 12 midnight (00:00), as do "am" and
+     * "midnight". Returns null when there is no hour, and the alarm recipe
+     * then asks for it. "Half past" / "साढ़े" are not read yet.
      */
     fun time(norm: String): Pair<Int, Int>? {
         val t = tokens(digitsToAscii(norm))
-        val nums = numbers(t).filter { lengthMinutes(it, t) == null && !isCount(it, t) }
-        val pick = nums.firstOrNull { isCued(it, t) } ?: nums.firstOrNull { it.digits } ?: return null
-        var hour = pick.value
-        val minute = pick.minute ?: 0
-        if (hour > 23 || minute > 59) return null
-        val pm = pmWords.any { indexOf(t, it) >= 0 } || pick.suffix == "pm"
-        val am = indexOf(t, "am") >= 0 || pick.suffix == "am"
-        val night = nightWords.any { indexOf(t, it) >= 0 }
-        when {
-            hour == 12 && (am || indexOf(t, "midnight") >= 0 || (night && !pm)) -> hour = 0
-            hour in 1..11 && pm -> hour += 12
-            hour in 4..11 && night && !am -> hour += 12
-        }
-        return hour to minute
+        val (nums, picks) = clockNumbers(t)
+        return picks.firstOrNull()?.let { resolve(it, nums, t) }?.let { it.hour to it.minute }
+    }
+
+    /** Every clock time heard, in spoken order, for a sentence with two requests. */
+    fun times(norm: String): List<ClockTime> {
+        val t = tokens(digitsToAscii(norm))
+        val (nums, picks) = clockNumbers(t)
+        return picks.mapNotNull { resolve(it, nums, t) }
     }
 
     /**
