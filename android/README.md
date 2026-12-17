@@ -41,15 +41,32 @@ First run on a phone: allow the microphone, then the app opens Do Not Disturb ac
 - `FONT_SCALE` writes and brightness range vary by phone. Untested on OriginOS.
 - The Telugu and Hindi lines were written by Claude and need a native speaker's read before the video.
 
-## Four-day plan (16 to 20 Dec)
+## How this PR lines up with docs/PLAN.md on main
 
-| Day | Build | Proof at the end of the day |
+`docs/PLAN.md` (merged to main on 16 Dec) is the plan of record; the day-by-day table that used to be here is gone so there is one plan. This PR is PLAN.md's Phase 1 done early, with these differences to settle before merging:
+
+| PLAN.md says | This PR does | Suggestion |
 |---|---|---|
-| Wed 16 | 0.1 in this PR: 5 Fix and 3 Do recipes, keyword matcher, spoken yes, readout, log, CI APK | CI green, APK installed on a real Android phone, each recipe tried once |
-| Thu 17 | Speech in: IndicConformer (Hindi int8, Telugu 600M int8) through sherpa-onnx, model files pushed with `adb push` (too big for the APK). Add 2 Do recipes: calendar reminder, call a saved contact (risky, spoken yes) | Same 10 requests by voice in airplane mode; write down speech time per request |
-| Fri 18 | Qwen3 1.7B Q4_0 through llama.cpp (CPU first, NPU if time) returns `{recipe, slots}` JSON from the fixed list; ladder picks model, then keywords; heat check skips the model at SEVERE | 30 written Telugu and Hindi requests: how many the model gets right vs the keyword matcher |
-| Sat 19 | Fix what failed. Two or three older relatives try 5 Fix and 5 Do requests, if the team can arrange it. Record the team video | Video recorded, README updated with real numbers |
-| Sun 20 | Buffer. Team lead sends the five links from the portal before 23:59 IST | Five links sent |
+| Kotlin + Jetpack Compose | Plain Activity, views built in code, no dependencies | Keep plain for Round 2: fewer downloads, nothing to break; Compose adds nothing a judge sees |
+| One JSON file per recipe | Recipes in Kotlin (`Recipes.kt`), words in `Matcher.kt` | Fine for Round 2; move to JSON only if the model path needs the list as data |
+| Four Fix recipes: Do Not Disturb, silent, Data Saver, an app's notifications | Five: calls silent (Do Not Disturb and silent together), app notifications, Data Saver, text too small, screen dim | Covers PLAN.md's four plus two from stack.md 3a |
+| App notifications fixed by an accessibility tap | Opens the app's notification page and says which switch to press | Accessibility tap waits for issue #10 (droidpilot) |
+| Do recipes: alarm, calendar, route to hospital | Torch, alarm, volume up | Add calendar and route on day 2; keep torch and volume, they are easy wins |
+| `tests/requests.csv`, 30 requests | Unit tests in `core/src/test` | Add the CSV and run it through `Matcher` in a test, so the pass rate in the deck comes from one command (WINNERS_TEARDOWN lesson 1) |
+
+`review/oss-scout-1` also edits the root `.gitignore`; merging both gives a small conflict there that keeps both sets of lines.
+
+## Building on a Windows laptop (GitHub's build is blocked by a billing lock)
+
+1. Install Android Studio (it brings the Android SDK and a JDK; the build only needs JDK 17 or newer).
+2. In Android Studio's SDK Manager, install Android SDK Platform 35 and Build-Tools 35.
+3. `git fetch origin` and `git checkout round2-android`, then open the `android` folder in Android Studio and let Gradle sync (it downloads the Android Gradle plugin and Gradle 8.14.3 the first time).
+4. In a terminal in `android`: `.\gradlew.bat :core:test :app:assembleDebug` (needs `JAVA_HOME` pointing at Android Studio's `jbr` folder if no other JDK is installed).
+5. Check there is no INTERNET permission: `aapt dump permissions app\build\outputs\apk\debug\app-debug.apk` (aapt is under the SDK's `build-tools\35.0.0`).
+6. Phone: turn on USB debugging, plug in, `adb install -r app\build\outputs\apk\debug\app-debug.apk`.
+7. Try each recipe once with `tools/test/faults.ps1` from `review/oss-scout-1` to switch faults on, and write the phone's model, chip and Android version in this README.
+
+Only the core tests have been run so far (10 tests pass on JDK 21, built for Java 17); the APK itself has never been built.
 
 ## The five Round 2 links (due Sun 20 Dec, 23:59 IST)
 
