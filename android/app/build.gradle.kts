@@ -13,7 +13,13 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1-round2"
+        // Phones (arm64) and the x86_64 emulator only, to keep the APK small.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
+
+    // sherpa-onnx native libraries come from tools/models/fetch_models.* into a
+    // git-ignored folder, so the .so files are never committed by accident.
+    sourceSets["main"].jniLibs.srcDir("../../tools/models/out/jniLibs")
 
     buildTypes {
         release {
@@ -23,6 +29,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 
     compileOptions {

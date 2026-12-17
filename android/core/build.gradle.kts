@@ -23,4 +23,6 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // The pass-rate test reads the request set; rerun it when only the CSV changes.
+    inputs.file("../../tests/requests.csv")
 }
