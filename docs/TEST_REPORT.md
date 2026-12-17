@@ -2,6 +2,8 @@
 
 Tester, run on the cloud computer on **2026-12-17 10:47 UTC**, branch `worker/tester` (based on `candidate/1` at `8c4303b`, all four builders merged, plus the tester's own test commits). Nothing here ran on a phone.
 
+> **Update, 17 Dec (app builder, review should-fix 16).** The counts and the `MainActivity` note below are from `8c4303b` and are stale. On `worker/app` (after the review B1/B3/B4 fixes, on top of `candidate/1` at `86e3bce`) the same command gives **260 tests, 0 failures, 0 errors, 0 skipped** (the 7 `@Ignore` bugs were fixed and un-ignored by the matcher builder before `86e3bce`). `MainActivity` now runs the Ladder, compound requests, spoken and button undo, and sherpa-onnx speech in when its model is present (merged in `c7774cb`, `8f529e8`). The header now reads "Bharosa network calls: 0", so `tools/test/maestro/_start.yaml` and `fix_calls_dnd.yaml` (which wait for "Cloud calls: 0") need updating, and a spoken undo now asks a yes first. The tester should re-run this report on the next candidate.
+
 ## What this environment can and cannot run
 
 - **Can:** the pure-Kotlin module `:core` with its JUnit tests, and `:appcheck`, which compiles the app's Kotlin sources against the Robolectric android-all jar (a compile check only).
@@ -80,7 +82,7 @@ Behaviour that is recorded by passing tests and is not a bug, but the overseer s
 - "no problem, go ahead" reads as NO (the safe side) — `ConfirmEdgeTest`.
 - A Fix and a Do in one sentence give only the Fix; the Do is dropped with nothing said ("calls are not ringing and set an alarm at 6" → CALLS_SILENT only) — `CompoundEdgeTest`.
 - "cant" without an apostrophe is not recognised ("I cant read, the text is too small" → no match; the same with "can't" → TEXT_TOO_SMALL). Found while writing the Maestro text-size flow.
-- `candidate/1` `MainActivity.kt` builds `Flow(port, MatcherPicker::pick)`: no Ladder, no compound request, no undo button or spoken undo, and speech in is `Ear` (Android SpeechRecognizer), not the sherpa-onnx recognizer. The app builder is wiring these in parallel; re-test after that merge.
+- (Stale, see the update at the top.) `candidate/1` `MainActivity.kt` builds `Flow(port, MatcherPicker::pick)`: no Ladder, no compound request, no undo button or spoken undo, and speech in is `Ear` (Android SpeechRecognizer), not the sherpa-onnx recognizer. The app builder is wiring these in parallel; re-test after that merge.
 
 ## Maestro flows: written, NOT RUN (no device)
 

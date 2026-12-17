@@ -1,8 +1,8 @@
 # Bharosa Android prototype (Round 2)
 
-A small Kotlin app that really works, Fix first. Version 0.1 runs fully on the phone, has **no INTERNET permission**, and uses the no-model rung of the fallback ladder in `../stack.md` (keyword matcher), so every demo path works before any model is added.
+**Built, not yet run on a phone.** A small Kotlin app, Fix first. Version 0.1 has **no INTERNET permission** (Bharosa itself makes no network calls) and uses the no-model rung of the fallback ladder in `../stack.md` (keyword matcher), so every demo path can work before any model is added. Speech in is sherpa-onnx on the phone when its model is pushed, otherwise the phone's own speech service, which may use the internet unless airplane mode is on; the screen says which, per request.
 
-## What works in 0.1
+## What 0.1 is built to do (every row phone-only, untested)
 
 | Recipe | Kind | Detect (public API) | Fix |
 |---|---|---|---|
@@ -14,14 +14,16 @@ A small Kotlin app that really works, Fix first. Version 0.1 runs fully on the p
 | Torch | Do | | `CameraManager.setTorchMode` |
 | Alarm at a time | Do | Time read from the words ("ఉదయం 6", "शाम 7 बजे", "7:30 pm") | `AlarmClock.ACTION_SET_ALARM` |
 | Louder | Do | | Ring, media and call volume to 85% |
+| Calendar entry | Do | Day and title read from the words | `ACTION_INSERT` opens the calendar filled in; the person taps Save |
+| Route to a place | Do | Place read from the words | Hands off to the maps app (`geo:`, then `google.navigation:`); that app needs its own offline maps in airplane mode |
 
-Every Fix reads the fault first, says why in Telugu, Hindi or English, and waits for a spoken yes (avunu, sare, haan, yes) or a tap on Yes. "No" always wins over "yes". After a fix it checks again and reports whether the check passed.
+Every Fix reads the fault first, says why in Telugu, Hindi or English, and waits for a spoken yes (avunu, sare, haan, yes) or a tap on Yes. "No" always wins over "yes". After a fix it checks again and reports whether the check passed. A spoken "undo" also asks a yes first; the Undo button is one tap.
 
 The step readout on screen (and `files/steps.jsonl`) shows what was heard, which recipe was picked and by which ladder step, each check, each fix, and the time each stage took. Mirror it to a laptop with `scrcpy` for the big screen.
 
 ## Build and install
 
-CI builds a debug APK on every push to this folder (Actions tab, artifact `bharosa-debug-apk`), runs the matcher tests, and fails if the APK ever asks for INTERNET.
+The CI workflow is written to build a debug APK, run the core tests and fail if the APK asks for INTERNET, but GitHub's build is blocked by a billing lock (see the Windows section), so no CI APK exists yet.
 
 Locally, with Android Studio or the SDK installed:
 
@@ -35,7 +37,7 @@ First run on a phone: allow the microphone, then the app opens Do Not Disturb ac
 
 ## Not yet true (say so on stage until tested)
 
-- Speech in uses Android's own recognizer. Bharosa has no internet, but whether the system recognizer runs offline for Telugu depends on the phone. Day 2 swaps in IndicConformer through sherpa-onnx.
+- Speech in: the sherpa-onnx (IndicConformer) code is in, but it only runs once the model files are pushed to the phone; English has no sherpa model. Otherwise the phone's speech service listens, and it may use the internet unless airplane mode is on. The screen and the step log say which engine heard each request.
 - No language model yet. Day 3 adds Qwen3 1.7B through llama.cpp as ladder steps 1 and 2.
 - No accessibility service yet, so the WhatsApp notification switch and Data Saver switch are pressed by the person on the page Bharosa opens.
 - `FONT_SCALE` writes and brightness range vary by phone. Untested on OriginOS.
@@ -60,13 +62,13 @@ First run on a phone: allow the microphone, then the app opens Do Not Disturb ac
 
 1. Install Android Studio (it brings the Android SDK and a JDK; the build only needs JDK 17 or newer).
 2. In Android Studio's SDK Manager, install Android SDK Platform 35 and Build-Tools 35.
-3. `git fetch origin` and `git checkout round2-android`, then open the `android` folder in Android Studio and let Gradle sync (it downloads the Android Gradle plugin and Gradle 8.14.3 the first time).
+3. `git fetch origin` and check out the branch the overseer names (`build/prototype-1` once a candidate passes review), then open the `android` folder in Android Studio and let Gradle sync (it downloads the Android Gradle plugin and Gradle 8.14.3 the first time).
 4. In a terminal in `android`: `.\gradlew.bat :core:test :app:assembleDebug` (needs `JAVA_HOME` pointing at Android Studio's `jbr` folder if no other JDK is installed).
 5. Check there is no INTERNET permission: `aapt dump permissions app\build\outputs\apk\debug\app-debug.apk` (aapt is under the SDK's `build-tools\35.0.0`).
 6. Phone: turn on USB debugging, plug in, `adb install -r app\build\outputs\apk\debug\app-debug.apk`.
 7. Try each recipe once with `tools/test/faults.ps1` from `review/oss-scout-1` to switch faults on, and write the phone's model, chip and Android version in this README.
 
-Only the core tests have been run so far (10 tests pass on JDK 21, built for Java 17); the APK itself has never been built.
+On the cloud computer only `:core:test` (260 JVM tests, 0 skipped, 0 failures on 17 Dec, JDK 21, built for Java 17) and `:appcheck:compileKotlin` (a type check of the app's Kotlin against android-all API 35, not an APK) have run. The Robolectric tests in `app/src/test` have never run, and the APK itself has never been built.
 
 ## The five Round 2 links (due Sun 20 Dec, 23:59 IST)
 
@@ -102,7 +104,7 @@ Film the phone and the mirrored readout together (laptop beside the phone, one c
 
 1. Problem: elders depend on family to fix everyday phone faults.
 2. Bharosa: a voice helper in Telugu, Hindi and English that checks, asks, fixes and re-checks.
-3. Why offline: no internet permission, nothing leaves the phone.
+3. Why offline: Bharosa has no internet permission and makes 0 network calls; with the speech model on the phone (or airplane mode on), the voice stays on the phone too.
 4. What works today: the five Fix and three Do recipes, with the demo video link.
 5. How it works: matcher, Fix recipes through public Android APIs, spoken yes gate, step log.
 6. Measured on the phone: speech accuracy, response time and heat, filled in only from real tests.
