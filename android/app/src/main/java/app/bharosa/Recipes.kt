@@ -464,7 +464,7 @@ object CalendarAdd : Recipe {
     // undo: null. The event exists only once the person taps Save, and Bharosa cannot read or delete calendar events.
 }
 
-/** "Route to the hospital": opens a maps app. Creates nothing, so no yes. */
+/** "Route to the hospital": opens a maps app. Like every recipe it waits for a yes first (Risk). */
 object Navigate : Recipe {
     override val id = RecipeId.NAVIGATE
 

@@ -79,8 +79,8 @@ class IntentsTest {
         assertEquals(Intent.ACTION_INSERT, started().action)
     }
 
-    @Test fun routeOpensGeoQueryWithoutAYes() {
-        assertFalse(Navigate.needsYes)
+    @Test fun routeAsksAYesThenOpensGeoQuery() {
+        assertTrue(Navigate.needsYes) // every recipe waits for a yes (review B8)
         val out = Navigate.fix(app, emptyMap())
         assertTrue(out.readout, out.done)
         val i = started()
