@@ -1,5 +1,7 @@
 package app.bharosa.core
 
+import app.bharosa.core.match.Slots
+
 /**
  * Step 3 of the fallback ladder in stack.md: a keyword matcher with no model.
  * It turns what the person said into one recipe id, or null when it cannot
@@ -31,15 +33,21 @@ data class Match(
     val score: Int,
     val matched: List<String>,
     val slots: Map<String, String> = emptyMap(),
+    /** Token index of the first matched word; orders the parts of a compound request. */
+    val at: Int = -1,
 )
 
 object Matcher {
 
-    // Single words match a whole word (Roman) or the start of a word (Indic
-    // scripts, whose speech output joins suffixes onto the stem: మోగ matches
-    // మోగట్లేదు). Phrases with a space count double. Generic words such as
-    // "not coming" / "nahi aa rahe" / "raavatledu" are left out on purpose,
-    // because they fit every complaint and would cause false ties.
+    // Single words match a whole word (short Roman words) or the start of a
+    // word (Indic scripts, and Roman words of 5+ letters), because speech
+    // output joins suffixes onto the stem: మోగ matches మోగట్లేదు,
+    // cheekati matches cheekatiga. Phrases with a space count double.
+    // Generic words such as "not coming" / "nahi aa rahe" / "raavatledu" are
+    // left out on purpose, because they fit every complaint and would cause
+    // false ties. Generic verbs ("add", "put", "जोड़", "పెట్టు") are left out
+    // for the same reason.
+    // Hindi and Telugu entries: // needs native check
     private val lexicon: Map<RecipeId, List<String>> = mapOf(
         RecipeId.CALLS_SILENT to listOf(
             "call", "calls", "ring", "ringing", "ringtone", "silent", "do not disturb", "dnd", "not ringing",
@@ -64,7 +72,7 @@ object Matcher {
         RecipeId.SCREEN_DIM to listOf(
             "dim", "dark", "brightness", "screen off", "screen goes off", "screen dark",
             "अंधेरा", "धुंधला", "रोशनी", "स्क्रीन बंद", "roshni", "andhera", "screen band",
-            "చీకటి", "వెలుతురు", "బ్రైట్‌నెస", "స్క్రీన్ ఆఫ", "cheekati", "veluthuru",
+            "చీకటి", "వెలుతురు", "బ్రైట్‌నెస", "స్క్రీన్ ఆఫ", "డిమ్", "cheekati", "veluthuru",
         ),
         RecipeId.TORCH_ON to listOf(
             "torch", "flashlight", "flash light", "light on",
@@ -72,16 +80,32 @@ object Matcher {
             "టార్చ", "torch veyyi", "light veyyi",
         ),
         RecipeId.SET_ALARM to listOf(
-            "alarm", "wake me",
-            "अलार्म", "जगा", "alarm laga", "jagana",
-            "అలారం", "అలారమ", "లేపు", "alarm pettu", "lepu",
+            "alarm", "wake me", "remind me", "reminder",
+            "tablet", "medicine", "pill", "pills",
+            "अलार्म", "जगा", "alarm laga", "jagana", "याद दिला", "yaad dila", "yaad dilana", "yaad dilao",
+            "गोली", "दवा", "दवाई", "goli", "dawai", "davai",
+            "అలారం", "అలారమ", "లేపు", "alarm pettu", "lepu", "గుర్తు చేయ", "గుర్తు చెయ్య", "gurthu cheyyi",
+            "gurthu chey", "gurtu cheyyi", "మాత్ర", "మందు", "matra", "mathra", "mandu",
         ),
         RecipeId.VOLUME_UP to listOf(
             "volume", "louder", "can t hear", "cannot hear", "volume up", "increase volume",
             "आवाज़ बढ़ा", "आवाज बढ़ा", "वॉल्यूम", "awaaz badha", "awaz badhao",
             "వాల్యూమ", "గట్టిగా", "volume penchu", "gattiga",
         ),
-    )
+        RecipeId.CALENDAR_ADD to listOf(
+            "doctor", "dentist", "appointment", "calendar", "checkup", "check up",
+            "डॉक्टर", "डाक्टर", "अपॉइंटमेंट", "अपॉइन्टमेंट", "अपोइंटमेंट", "कैलेंडर", "कैलेण्डर", "चेकअप",
+            "daktar", "doctar",
+            "డాక్టర", "అపాయింట్‌మెంట్", "అపాయింట్మెంట్", "క్యాలెండర", "క్యాలండర", "చెకప్",
+        ),
+        RecipeId.NAVIGATE to listOf(
+            "hospital", "route", "way to", "directions", "map", "maps", "take me", "go to", "how to go", "how do i go",
+            "अस्पताल", "हॉस्पिटल", "रास्ता", "रास्ते", "ले चलो", "ले चलिए", "कैसे जाऊं", "कैसे जाऊँ", "नक्शा",
+            "aspatal", "haspatal", "rasta", "raasta", "le chalo", "kaise jaun", "kaise jau",
+            "ఆసుపత్రి", "ఆస్పత్రి", "హాస్పిటల్", "దారి", "ఎలా వెళ్ళాల", "ఎలా వెళ్లాల", "తీసుకెళ్ళ", "తీసుకెళ్ల",
+            "మ్యాప్", "daari", "dari", "ela vellali", "teesukellu", "tisukellu",
+        ),
+    ).mapValues { (_, ws) -> ws.map(::normalize) }
 
     /** Apps a person may name in an APP_NOTIFICATIONS request. */
     private val appNames: Map<String, String> = mapOf(
@@ -93,6 +117,21 @@ object Matcher {
         "telegram" to "org.telegram.messenger",
     )
 
+    /**
+     * When two recipes score the same, some pairs still have a clear winner:
+     * "turn on the torch, it is dark" names the torch; "remind me of the
+     * doctor on Friday" with a day is a calendar entry.
+     */
+    private fun pairWinner(a: Match, b: Match, norm: String): RecipeId? {
+        val pair = setOf(a.recipe, b.recipe)
+        return when {
+            RecipeId.APP_NOTIFICATIONS in pair && findApp(norm) != null -> RecipeId.APP_NOTIFICATIONS
+            pair == setOf(RecipeId.TORCH_ON, RecipeId.SCREEN_DIM) -> RecipeId.TORCH_ON
+            pair == setOf(RecipeId.SET_ALARM, RecipeId.CALENDAR_ADD) && Slots.day(norm) != null -> RecipeId.CALENDAR_ADD
+            else -> null
+        }
+    }
+
     fun normalize(text: String): String =
         java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC)
             .lowercase()
@@ -101,42 +140,137 @@ object Matcher {
             .replace(Regex("\\s+"), " ")
             .trim()
 
+    /** Every recipe with at least one hit, best first. */
+    private fun scoreAll(norm: String): List<Match> {
+        val tokens = Slots.tokens(norm)
+        return lexicon.map { (id, words) ->
+            val hits = words.filter { Slots.indexOf(tokens, it) >= 0 }.distinct()
+            var bonus = 0
+            if (id == RecipeId.APP_NOTIFICATIONS && findApp(norm) != null) bonus++
+            // Slot evidence counts only beside a real keyword, so "Monday" or
+            // "8" alone never picks a recipe.
+            if (hits.isNotEmpty() && id == RecipeId.CALENDAR_ADD && Slots.day(norm) != null) bonus++
+            if (hits.isNotEmpty() && id == RecipeId.SET_ALARM && Slots.time(norm) != null) bonus++
+            val at = hits.map { Slots.indexOf(tokens, it) }.minOrNull() ?: -1
+            Match(id, hits.sumOf { weight(it) } + bonus, hits, at = at)
+        }.filter { it.score > 0 }.sortedByDescending { it.score }
+    }
+
     /**
      * Returns the single best recipe, or null when nothing matched or two
      * recipes tie, in which case the app shows the big-button list.
      */
     fun match(text: String): Match? {
         val norm = " " + normalize(text) + " "
-        val scored = lexicon.map { (id, words) ->
-            val hits = words.filter { contains(norm, it) }.distinct()
-            val bonus = if (id == RecipeId.APP_NOTIFICATIONS && findApp(norm) != null) 1 else 0
-            Match(id, hits.sumOf { weight(it) } + bonus, hits)
-        }.filter { it.score > 0 }.sortedByDescending { it.score }
-
+        val scored = scoreAll(norm)
         if (scored.isEmpty()) return null
         if (scored.size > 1 && scored[0].score == scored[1].score) {
-            return tieBreak(scored[0], scored[1], norm)
+            // A three-way tie is never broken.
+            if (scored.size > 2 && scored[2].score == scored[0].score) return null
+            val w = pairWinner(scored[0], scored[1], norm) ?: return null
+            return withSlots(scored.first { it.recipe == w }, norm)
         }
         return withSlots(scored[0], norm)
     }
 
-    /** A named app means the person is talking about that app's messages. */
-    private fun tieBreak(a: Match, b: Match, norm: String): Match? {
-        val pair = setOf(a.recipe, b.recipe)
-        if (RecipeId.APP_NOTIFICATIONS in pair && findApp(norm) != null) {
-            val m = if (a.recipe == RecipeId.APP_NOTIFICATIONS) a else b
-            return withSlots(m, norm)
+    // ---- compound requests ---------------------------------------------
+
+    // Words that join two requests. "కూడా" (also) is left out: it follows the
+    // object ("doctor kooda"), so splitting there would cut a request in half.
+    private val joiners = listOf(
+        "and", "also", "then", "plus", "और", "तथा", "फिर", "साथ ही", "aur", "or", "phir", "fir",
+        "మరియు", "ఇంకా", "తర్వాత", "తరువాత", "mariyu", "inka", "tarvata", "taruvata",
+    ).map(::normalize)
+
+    /**
+     * Splits what was heard into clauses at commas, full stops, danda and
+     * joining words ("and", "और", "aur", "మరియు", "inka"). Returns one
+     * normalized string per clause; a sentence with no joiner gives one.
+     */
+    fun clauses(text: String): List<String> {
+        val parts = text.split(Regex("[,;।॥\\n]|\\.(\\s|$)"))
+        val out = mutableListOf<String>()
+        for (p in parts) {
+            val tokens = Slots.tokens(normalize(p))
+            var cur = mutableListOf<String>()
+            var i = 0
+            while (i < tokens.size) {
+                val j = joiners.firstOrNull { w ->
+                    val ws = w.split(' ')
+                    i + ws.size <= tokens.size && tokens.subList(i, i + ws.size) == ws
+                }
+                if (j != null) {
+                    if (cur.isNotEmpty()) out += cur.joinToString(" ")
+                    cur = mutableListOf(); i += j.split(' ').size
+                } else { cur += tokens[i]; i++ }
+            }
+            if (cur.isNotEmpty()) out += cur.joinToString(" ")
         }
-        return null
+        return out
     }
 
-    private fun withSlots(m: Match, norm: String): Match {
-        val slots = mutableMapOf<String, String>()
+    /**
+     * Every request in one sentence, in the order spoken: "Remind me to take
+     * my BP tablet at 8 every night and add my eye doctor on Friday" gives
+     * SET_ALARM (20:00, daily) then CALENDAR_ADD (FRIDAY, "eye doctor").
+     *
+     * Only Do recipes are combined; a Fix is a diagnosis and runs on its own.
+     * 1. Split at joiners and commas; if two or more clauses give different
+     *    Do requests, return those.
+     * 2. Otherwise (speech engines give no commas, and Telugu often has no
+     *    joiner) look for two Do recipes in the whole sentence that each have
+     *    a score of 2 or more and their own slot (alarm: an hour; calendar:
+     *    a day). Slots are given by type: the time and "daily" to the alarm,
+     *    the day and title to the calendar.
+     * 3. Otherwise return match(text) alone (or nothing).
+     * match() is unchanged by this.
+     */
+    fun matchAll(text: String): List<Match> {
+        val pieces = clauses(text)
+        if (pieces.size > 1) {
+            val found = pieces.mapNotNull { match(it) }
+                .filter { it.recipe.kind == RecipeId.Kind.DO }
+                .distinctBy { it.recipe to it.slots }
+            if (found.size >= 2) return found
+        }
+        val norm = " " + normalize(text) + " "
+        val anchored = scoreAll(norm).filter { it.recipe.kind == RecipeId.Kind.DO && it.score >= 2 }
+            .filter {
+                when (it.recipe) {
+                    RecipeId.SET_ALARM -> Slots.time(norm) != null
+                    RecipeId.CALENDAR_ADD -> Slots.day(norm) != null
+                    else -> true
+                }
+            }
+        if (anchored.size >= 2) {
+            val ids = anchored.map { it.recipe }.toSet()
+            return anchored.sortedBy { it.at }.map { withSlots(it, norm, ids) }
+        }
+        return listOfNotNull(match(text))
+    }
+
+    // ---- slots ----------------------------------------------------------
+
+    /**
+     * `others` are the other recipes heard in the same sentence; a slot that
+     * belongs to one of them (the alarm's time) is not given to this one.
+     */
+    private fun withSlots(m: Match, norm: String, others: Set<RecipeId> = emptySet()): Match {
+        val slots = linkedMapOf<String, String>()
+        fun time() = Slots.time(norm)?.let { (h, min) -> slots["hour"] = h.toString(); slots["minute"] = min.toString() }
         when (m.recipe) {
             RecipeId.APP_NOTIFICATIONS -> findApp(norm)?.let { slots["package"] = it }
-            RecipeId.SET_ALARM -> parseTime(norm)?.let { (h, min) ->
-                slots["hour"] = h.toString(); slots["minute"] = min.toString()
+            RecipeId.SET_ALARM -> {
+                time()
+                Slots.repeat(norm)?.let { slots["repeat"] = it }
+                Slots.label(norm)?.let { slots["label"] = it }
             }
+            RecipeId.CALENDAR_ADD -> {
+                Slots.day(norm)?.let { slots["day"] = it }
+                Slots.title(norm)?.let { slots["title"] = it }
+                if (RecipeId.SET_ALARM !in others) time()
+            }
+            RecipeId.NAVIGATE -> slots["destination"] = Slots.destination(norm)
             else -> Unit
         }
         return m.copy(slots = slots)
@@ -151,30 +285,11 @@ object Matcher {
     internal fun contains(norm: String, word: String): Boolean {
         val w = normalize(word)
         if (w.isEmpty()) return false
-        val ascii = w.all { it.code < 128 }
-        return if (w.contains(' ')) {
-            if (ascii) norm.contains(" $w ") else norm.contains(" $w")
-        } else {
-            val tokens = norm.split(' ')
-            if (ascii) tokens.any { it == w } else tokens.any { it.startsWith(w) }
-        }
+        return Slots.indexOf(Slots.tokens(norm), w) >= 0
     }
 
-    /**
-     * Reads a time such as "7", "7:30", "7 30", "7 baje", "subah 6",
-     * "ఉదయం 6", "शाम 7". Evening words add 12 hours. Returns null when
-     * there is no hour, and the alarm recipe then asks for it.
-     */
-    fun parseTime(norm: String): Pair<Int, Int>? {
-        val m = Regex("(\\d{1,2})(?:[: ](\\d{2}))?").find(norm) ?: return null
-        var hour = m.groupValues[1].toInt()
-        val minute = m.groupValues[2].ifEmpty { "0" }.toInt()
-        if (hour > 23 || minute > 59) return null
-        val evening = listOf("pm", "evening", "night", "शाम", "रात", "sham", "raat", "సాయంత్రం", "రాత్రి", "sayantram", "ratri")
-        if (hour in 1..11 && evening.any { contains(" $norm ", it) }) hour += 12
-        if (hour == 12 && listOf("am", "midnight").any { contains(" $norm ", it) }) hour = 0
-        return hour to minute
-    }
+    /** See Slots.time. Kept here because callers already use it. */
+    fun parseTime(norm: String): Pair<Int, Int>? = Slots.time(normalize(norm))
 }
 
 /** The spoken yes that every risky step waits for. */
