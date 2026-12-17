@@ -1,0 +1,60 @@
+package app.bharosa.core.flow
+
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.fail
+import org.w3c.dom.Element
+
+/**
+ * Static checks of app/src/main/AndroidManifest.xml and the backup rules, on
+ * the JVM. They do not replace aapt or lint (laptop only): they check the
+ * XML parses and says what the build relies on.
+ */
+class ManifestTest {
+    private val android = "http://schemas.android.com/apk/res/android"
+
+    private fun file(rel: String): File =
+        listOf(File("../$rel"), File(rel)).firstOrNull { it.isFile } ?: fail("$rel not found from ${File(".").absolutePath}")
+
+    private fun parse(rel: String) = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        .newDocumentBuilder().parse(file(rel)).documentElement
+
+    private fun Element.all(tag: String): List<Element> =
+        getElementsByTagName(tag).let { nl -> (0 until nl.length).map { nl.item(it) as Element } }
+
+    private val manifest by lazy { parse("app/src/main/AndroidManifest.xml") }
+
+    @Test fun noInternetAndNoBackup() {
+        val perms = manifest.all("uses-permission").map { it.getAttributeNS(android, "name") }
+        assertTrue(perms.none { it.endsWith(".INTERNET") }, "$perms")
+        val app = manifest.all("application").single()
+        assertEquals("false", app.getAttributeNS(android, "allowBackup"))
+        assertEquals("@xml/data_extraction_rules", app.getAttributeNS(android, "dataExtractionRules"))
+    }
+
+    @Test fun queriesCoverEveryPackageTheMatcherCanName() {
+        val queried = manifest.all("queries").single().all("package").map { it.getAttributeNS(android, "name") }.toSet()
+        val matcher = file("core/src/main/kotlin/app/bharosa/core/Matcher.kt").readText()
+        val names = matcher.substringAfter("private val appNames").substringBefore("\n    )")
+        val pkgs = Regex("\"((?:com|org|in|net)\\.[a-z0-9_.]+)\"").findAll(names).map { it.groupValues[1] }.toSet()
+        assertTrue(pkgs.size >= 4, "parsed $pkgs")
+        assertTrue(queried.containsAll(pkgs), "missing from <queries>: ${pkgs - queried}")
+        assertTrue("com.google.android.apps.maps" in queried)
+    }
+
+    @Test fun backupRulesExcludeEveryDomainFromCloudAndTransfer() {
+        val rules = parse("app/src/main/res/xml/data_extraction_rules.xml")
+        assertEquals("data-extraction-rules", rules.tagName)
+        val domains = setOf("root", "file", "database", "sharedpref", "external")
+        for (section in listOf("cloud-backup", "device-transfer")) {
+            val s = rules.all(section).single()
+            assertTrue(s.all("include").isEmpty(), "$section has an include")
+            val ex = s.all("exclude")
+            assertEquals(domains, ex.map { it.getAttribute("domain") }.toSet(), section)
+            assertTrue(ex.all { it.getAttribute("path") == "." }, section)
+        }
+    }
+}
