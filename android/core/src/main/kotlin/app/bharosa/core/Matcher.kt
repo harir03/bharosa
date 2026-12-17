@@ -312,15 +312,41 @@ object Matcher {
 
 /** The spoken yes that every risky step waits for. */
 object Confirm {
+    // Polite Telugu forms (-ండి) and Hindi "जी" forms are listed whole,
+    // because matching is by whole token. // needs native check
     private val yes = listOf(
         "yes", "ok", "okay", "do it", "go ahead",
-        "हाँ", "हां", "हा", "ठीक", "करो", "haan", "han", "ha", "theek", "karo",
-        "అవును", "సరే", "చేయి", "avunu", "sare", "cheyyi", "chey",
+        "हाँ", "हां", "हा", "ठीक", "करो", "कर दो", "हाँ जी", "जी हाँ",
+        "haan", "han", "ha", "theek", "karo", "kar do", "haan ji", "ji haan",
+        "అవును", "అవునండి", "సరే", "సరేనండి", "సరేనండీ", "చేయి", "చేయండి", "చెయ్యండి",
+        "avunu", "avunandi", "sare", "sarenandi", "cheyyi", "chey", "cheyandi", "cheyyandi",
     )
+
+    /**
+     * Any of these makes the answer NO, even beside a yes word: a negation
+     * ("not", "never", "नहीं", "కాదు"), a refusal ("cancel", "मत", "వద్దు"),
+     * or a deferral ("later", "बाद में", "తర్వాత"), because "do not do it",
+     * "haan nahin" and "ok, not now" all mean: do nothing yet.
+     * Roman Hindi "na" is left out on purpose: "haan karo na" is a yes.
+     * Reading too much as NO is the safe side: the step simply does not run.
+     */
     private val no = listOf(
-        "no", "stop", "don't", "dont", "cancel", "wait",
-        "नहीं", "मत", "रुको", "nahi", "mat", "ruko",
-        "వద్దు", "కాదు", "ఆగు", "vaddu", "kaadu", "aagu",
+        // English
+        "no", "nope", "nah", "not", "never", "stop", "don't", "dont", "do not", "cancel", "wait",
+        "hold on", "later", "leave it", "never mind", "nevermind",
+        // Hindi, Devanagari
+        "नहीं", "नही", "नहि", "नहिं", "मत", "रुको", "रुकिए", "रुकिये", "बाद में", "बाद", "रहने दो",
+        "छोड़ो", "छोड़ दो", "कैंसल",
+        // Hindi, Roman
+        "nahi", "nahin", "nahee", "nahii", "nai", "nhi", "mat", "ruko", "rukiye", "rukie",
+        "baad", "baad mein", "baad me", "rehne do", "rahne do", "chhodo", "chodo",
+        // Telugu, script
+        "వద్దు", "వద్దండి", "వద్దండీ", "కాదు", "కాదండి", "ఆగు", "ఆగండి", "ఆపు", "ఆపండి",
+        "చేయకు", "చేయకండి", "చెయ్యకు", "చెయ్యకండి", "చేయొద్దు", "చెయ్యొద్దు", "చేయవద్దు",
+        "తర్వాత", "తరువాత", "ఇప్పుడు కాదు",
+        // Telugu, Roman
+        "vaddu", "vaddandi", "voddu", "oddu", "kaadu", "kadu", "kaadandi", "aagu", "agu", "aagandi", "aapu",
+        "cheyaku", "cheyyaku", "cheyakandi", "cheyyoddu", "tarvata", "tarvatha", "taruvata", "taruvatha",
     )
 
     enum class Answer { YES, NO, UNCLEAR }
@@ -329,7 +355,7 @@ object Confirm {
     fun read(text: String): Answer {
         val norm = " " + Matcher.normalize(text) + " "
         // Whole words only, in every script: a short yes such as "हा" must
-        // not match inside a longer word.
+        // not match inside a longer word, and "not" must not match "noted".
         val tokens = norm.trim().split(' ')
         fun hit(words: List<String>) = words.any { w ->
             val n = Matcher.normalize(w)
