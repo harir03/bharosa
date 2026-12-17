@@ -1,6 +1,7 @@
 package app.bharosa.core.flow
 
 import app.bharosa.core.Confirm
+import app.bharosa.core.Ladder
 import app.bharosa.core.Pick
 import app.bharosa.core.RecipeId
 import app.bharosa.core.Rung
@@ -19,6 +20,13 @@ import app.bharosa.core.Step
  * - Every stage emits a Step with its duration; every request ends with one
  *   INFO step "Total: <ending>" carrying the whole request's time, and one
  *   FlowPort.finished(Summary).
+ * - A compound request ("alarm at 8 every night and add my eye doctor on
+ *   Friday", deck slide 9) runs its parts one after another, each with its
+ *   own detect, ask, fix and verify, then one line reads every part back.
+ * - "Undo" (वापस करो, వెనక్కి, or the Undo button) puts back what the last
+ *   request that ran a fix changed, through each recipe's undo().
+ * - A fix that left a Settings page open is verified again when Bharosa
+ *   comes back to the front ([left] then [back]).
  *
  * The Android side (MainActivity) implements FlowPort. Text-to-speech and
  * speech recognition are callbacks there, so the flow is written as a chain
@@ -64,7 +72,13 @@ enum class Ending {
     VERIFY_FAILED,  // fix ran, but the read-back still shows the fault
     ERROR,          // a recipe or the picker threw
     CANCELLED,      // a new request came in before this one finished
+    MIXED,          // a compound request whose parts ended differently (see Summary.parts)
+    UNDONE,         // undo put the last change back
+    CANNOT_UNDO,    // nothing to undo, the recipe cannot undo, or the undo was refused
 }
+
+/** One part of a request: one recipe run with its own ending. A single request has one part. */
+data class Part(val pick: Pick, val ending: Ending, val fixRan: Boolean)
 
 /** One finished request, for the readout header and the meter. */
 data class Summary(
@@ -76,6 +90,8 @@ data class Summary(
     /** Part of totalMs spent waiting for the person's yes or no. */
     val waitedMs: Double,
     val steps: List<Step>,
+    /** Each recipe the request ran, in order; one entry for a single request, none when nothing was picked. */
+    val parts: List<Part> = emptyList(),
 )
 
 /** Everything the flow needs from the phone. MainActivity implements it; tests use a fake. */
@@ -92,6 +108,12 @@ interface FlowPort {
     fun fix(id: RecipeId, slots: Map<String, String>): Did
     /** Reads the state again after a fix. Null when the recipe has no read-back (most Do intents). */
     fun verify(id: RecipeId, slots: Map<String, String>): Found?
+    /** Puts back what the recipe's last fix changed. Null when the recipe cannot undo. */
+    fun undo(id: RecipeId): Did? = null
+    /** How long to wait after a fix before verify, for a recipe whose change lands a moment later (the clock app). */
+    fun verifyDelayMs(id: RecipeId): Long = 0
+    /** Calls [then] after [ms] on the flow's thread, without blocking it. */
+    fun later(ms: Long, then: () -> Unit) = then()
 
     /** Speaks, then calls [then] once speech is over (or at once if it cannot speak). */
     fun say(text: String, then: () -> Unit)
@@ -108,16 +130,50 @@ interface FlowPort {
     fun finished(summary: Summary)
 }
 
-class Flow(private val port: FlowPort, private val pick: (String) -> Pick?) {
+/** What the picker step chose: the requests heard, in spoken order, and the ladder's trace for the readout (null without a ladder). */
+data class Chosen(val picks: List<Pick>, val trace: String? = null)
+
+class Flow internal constructor(
+    private val port: FlowPort,
+    private val choose: (String) -> Chosen,
+    @Suppress("UNUSED_PARAMETER") marker: Unit,
+) {
+    /** One request per sentence from any picker (tests, MatcherPicker::pick). Unchanged single-request path. */
+    constructor(port: FlowPort, pick: (String) -> Pick?) : this(port, { t: String -> Chosen(listOfNotNull(pick(t))) }, Unit)
+
+    /**
+     * The fallback ladder: every request heard in the sentence (Ladder.run with
+     * all = true), rungs in Ladder.hotSkips skipped while [hot] says so, and the
+     * per-rung trace added to the PICKED step.
+     */
+    constructor(port: FlowPort, ladder: Ladder, hot: () -> Boolean = { false }) :
+        this(port, { t: String -> LadderTrace.choose(ladder, t, hot()) }, Unit)
 
     private var count = 0
     private var current: Req? = null
+    /** The parts whose fix ran in the last request that ran one; what "undo" puts back. */
+    private var undoable: List<Pick> = emptyList()
+    /** Fixes that left a Settings page open, read back when Bharosa is in front again. */
+    private val pages = mutableListOf<PageWait>()
+
+    private class PageWait(val request: Int, val pick: Pick, var armed: Boolean = false)
 
     private inner class Req(val n: Int, val heard: String, val t0: Long) {
         val steps = mutableListOf<Step>()
+        /** The part running now. */
         var pick: Pick? = null
+        var first: Pick? = null
         var asking = false
         var waitedNanos = 0L
+        /** Parts still to run, and how many the request has in all. */
+        val queue = ArrayDeque<Pick>()
+        var size = 1
+        val parts = mutableListOf<Part>()
+        /** What was last spoken for each finished part, for the final read-back. */
+        val partSays = mutableListOf<Words>()
+        var said: Words? = null
+        var fixRan = false
+        val ranFix = mutableListOf<Pick>()
     }
 
     /** True from heard/tapped until the request's Total step. */
@@ -126,31 +182,48 @@ class Flow(private val port: FlowPort, private val pick: (String) -> Pick?) {
     /** Milliseconds since the current request began, for a live timer; null when idle. */
     fun elapsedMs(): Double? = current?.let { ms(it.t0) }
 
-    /** Text from the recognizer or the typed box. [listenMs] is the time the ear took, when known. */
-    fun heard(text: String?, source: String = "voice", listenMs: Double? = null) {
+    /** True when there is a change that "undo" would put back. */
+    val canUndo: Boolean get() = undoable.isNotEmpty()
+
+    /**
+     * Text from the recognizer or the typed box. [listenMs] is the time the ear
+     * took, when known; [detail] (the recognizer's timing line) is added to the HEARD step.
+     */
+    fun heard(text: String?, source: String = "voice", listenMs: Double? = null, detail: String? = null) {
         val r = begin(text?.trim().orEmpty())
+        val tail = detail?.let { " · $it" } ?: ""
         if (r.heard.isEmpty()) {
-            record(r, Stage.HEARD, "Heard ($source): nothing", listenMs)
+            record(r, Stage.HEARD, "Heard ($source): nothing$tail", listenMs)
             port.showButtons()
             speak(r, NOT_HEARD) { end(r, Ending.NOT_HEARD) }
             return
         }
-        record(r, Stage.HEARD, "Heard ($source): \"${r.heard}\"", listenMs)
+        record(r, Stage.HEARD, "Heard ($source): \"${r.heard}\"$tail", listenMs)
+        if (UndoWords.isUndo(r.heard)) { undoLast(r); return }
         val t = port.monoNanos()
-        val p = try {
-            pick(r.heard)
+        val chosen = try {
+            choose(r.heard)
         } catch (e: Exception) {
             record(r, Stage.ERROR, "Picker threw ${e.javaClass.simpleName}: ${e.message}", ms(t))
-            null
+            Chosen(emptyList())
         }
-        if (p == null) {
-            record(r, Stage.PICKED, "Picked: nothing; showing the big-button list (rung ${Rung.BUTTONS.step})", ms(t))
+        val trace = chosen.trace?.let { ". $it" } ?: ""
+        val picks = chosen.picks
+        if (picks.isEmpty()) {
+            record(r, Stage.PICKED, "Picked: nothing; showing the big-button list (rung ${Rung.BUTTONS.step})$trace", ms(t))
             port.showButtons()
             speak(r, NOT_UNDERSTOOD) { end(r, Ending.NO_MATCH) }
             return
         }
-        record(r, Stage.PICKED, describe(p), ms(t))
-        run(r, p)
+        if (picks.size == 1) {
+            record(r, Stage.PICKED, describe(picks[0]) + trace, ms(t))
+            run(r, picks[0])
+            return
+        }
+        record(r, Stage.PICKED, "Picked ${picks.size} requests: " + picks.joinToString(" + ") { it.recipe.name } + trace, ms(t))
+        r.size = picks.size
+        r.queue.addAll(picks.drop(1))
+        startPart(r, picks[0])
     }
 
     /** A tap on the big-button list (ladder rung 4). */
@@ -162,6 +235,13 @@ class Flow(private val port: FlowPort, private val pick: (String) -> Pick?) {
         run(r, p)
     }
 
+    /** The on-screen Undo button: same as saying "undo". */
+    fun undo(source: String = "tap") {
+        val r = begin("[undo]")
+        record(r, Stage.HEARD, "Undo ($source)", null)
+        undoLast(r)
+    }
+
     /** A line from the phone side (recognizer, speech engine). Kept with the current request if there is one. */
     fun note(text: String) {
         val r = current
@@ -169,10 +249,47 @@ class Flow(private val port: FlowPort, private val pick: (String) -> Pick?) {
         else port.step(Step(port.wallMillis(), Stage.INFO, text, null, port.langTag()))
     }
 
+    /** Bharosa went to the background (Activity.onPause). Settings pages opened before now wait for the person. */
+    fun left() {
+        pages.forEach { it.armed = true }
+    }
+
+    /**
+     * Bharosa is in front again (Activity.onResume): read back each recipe
+     * whose fix left a Settings page open, and log one VERIFY step for it.
+     * Nothing is spoken and nothing is changed. Each page is read back once.
+     */
+    fun back() {
+        val due = pages.filter { it.armed }
+        if (due.isEmpty()) return
+        pages.removeAll(due)
+        for (w in due) {
+            val t = port.monoNanos()
+            val head = "After return to Bharosa (request ${w.request}, ${w.pick.recipe}): "
+            val (stage, line) = try {
+                val v = port.verify(w.pick.recipe, w.pick.slots)
+                Stage.VERIFY to (if (v == null) "no read-back for this task" else verdict(v))
+            } catch (e: Exception) {
+                Stage.ERROR to "verify threw ${e.javaClass.simpleName}: ${e.message}"
+            }
+            val r = current
+            if (r != null && r.n == w.request) record(r, stage, head + line, ms(t))
+            else port.step(Step(port.wallMillis(), stage, head + line, ms(t), port.langTag()))
+        }
+    }
+
     // ---- stages -----------------------------------------------------------
+
+    private fun startPart(r: Req, p: Pick) {
+        record(r, Stage.INFO, "Part ${r.parts.size + 1} of ${r.size}: " + describe(p).removePrefix("Picked: "), null)
+        run(r, p)
+    }
 
     private fun run(r: Req, p: Pick) {
         r.pick = p
+        if (r.first == null) r.first = p
+        r.fixRan = false
+        r.said = null
         val t = port.monoNanos()
         val found = try {
             port.detect(p.recipe, p.slots)
@@ -181,7 +298,7 @@ class Flow(private val port: FlowPort, private val pick: (String) -> Pick?) {
         }
         record(r, Stage.DETECT, readout(found.readout) + if (found.fault) " → fault" else " → no fault", ms(t))
         if (!found.fault) {
-            speak(r, found.say) { end(r, Ending.NO_FAULT) }
+            speak(r, found.say) { partEnd(r, Ending.NO_FAULT) }
             return
         }
         if (!port.needsYes(p.recipe)) {
@@ -195,7 +312,7 @@ class Flow(private val port: FlowPort, private val pick: (String) -> Pick?) {
         val t = port.monoNanos()
         r.asking = true
         port.askYes(once { reply ->
-            if (current !== r) return@once
+            if (current !== r || r.pick !== p) return@once
             r.asking = false
             r.waitedNanos += port.monoNanos() - t
             record(r, Stage.ASK, "Waited for a yes", ms(t))
@@ -210,14 +327,16 @@ class Flow(private val port: FlowPort, private val pick: (String) -> Pick?) {
             record(r, Stage.ANSWER, "$answer ($how)", null)
             when (answer) {
                 Confirm.Answer.YES -> fix(r, p)
-                Confirm.Answer.NO -> speak(r, SAID_NO) { end(r, Ending.DECLINED) }
-                Confirm.Answer.UNCLEAR -> speak(r, SAID_UNCLEAR) { end(r, Ending.UNCLEAR) }
+                Confirm.Answer.NO -> speak(r, SAID_NO) { partEnd(r, Ending.DECLINED) }
+                Confirm.Answer.UNCLEAR -> speak(r, SAID_UNCLEAR) { partEnd(r, Ending.UNCLEAR) }
             }
         })
     }
 
     private fun fix(r: Req, p: Pick) {
         val t = port.monoNanos()
+        r.fixRan = true
+        r.ranFix += p
         val did = try {
             port.fix(p.recipe, p.slots)
         } catch (e: Exception) {
@@ -231,42 +350,109 @@ class Flow(private val port: FlowPort, private val pick: (String) -> Pick?) {
         record(r, Stage.FIX, head + did.readout, ms(t))
         when {
             !did.done && did.opened -> {
-                record(r, Stage.VERIFY, "Skipped: a Settings page is open for the person to finish", null)
-                speak(r, did.say) { end(r, Ending.OPENED_PAGE) }
+                pages.removeAll { it.pick.recipe == p.recipe }
+                pages += PageWait(r.n, p)
+                record(r, Stage.VERIFY, "Skipped for now: a Settings page is open for the person to finish; read back when Bharosa is in front again", null)
+                speak(r, did.say) { partEnd(r, Ending.OPENED_PAGE) }
             }
             !did.done -> {
                 record(r, Stage.VERIFY, "Skipped: the fix reported it could not do it", null)
-                speak(r, did.say) { end(r, Ending.NOT_DONE) }
+                speak(r, did.say) { partEnd(r, Ending.NOT_DONE) }
             }
-            else -> verify(r, p, did)
+            else -> {
+                val wait = port.verifyDelayMs(p.recipe)
+                if (wait > 0) port.later(wait) { if (current === r && r.pick === p) verify(r, p, did, wait) }
+                else verify(r, p, did, 0)
+            }
         }
     }
 
-    private fun verify(r: Req, p: Pick, did: Did) {
+    private fun verify(r: Req, p: Pick, did: Did, waitedMs: Long) {
         val ok = if (p.recipe.kind == RecipeId.Kind.DO) Ending.DONE else Ending.FIXED
+        val pre = if (waitedMs > 0) "(after a $waitedMs ms wait) " else ""
         val t = port.monoNanos()
         val v = try {
             port.verify(p.recipe, p.slots)
         } catch (e: Exception) {
             crash(r, "verify", e, t, VERIFY_CRASHED); return
         }
-        if (v == null) {
-            record(r, Stage.VERIFY, "No read-back for this task; the fix reported done", ms(t))
-            speak(r, did.say) { end(r, ok) }
-            return
-        }
-        if (!v.fault) {
-            record(r, Stage.VERIFY, "PASS: " + readout(v.readout), ms(t))
-            speak(r, did.say) { end(r, ok) }
-        } else {
-            record(r, Stage.VERIFY, "FAIL: " + readout(v.readout), ms(t))
-            speak(r, VERIFY_FAILED) { end(r, Ending.VERIFY_FAILED) }
+        when {
+            v == null -> {
+                record(r, Stage.VERIFY, pre + "No read-back for this task; the fix reported done", ms(t))
+                speak(r, did.say) { partEnd(r, ok) }
+            }
+            cannotRead(v) -> {
+                // The fix reported done and the read-back can neither confirm nor deny it: say what verify says.
+                record(r, Stage.VERIFY, pre + verdict(v), ms(t))
+                speak(r, if (v.say.isBlank()) did.say else v.say) { partEnd(r, ok) }
+            }
+            !v.fault -> {
+                record(r, Stage.VERIFY, pre + verdict(v), ms(t))
+                speak(r, did.say) { partEnd(r, ok) }
+            }
+            else -> {
+                record(r, Stage.VERIFY, pre + verdict(v), ms(t))
+                speak(r, VERIFY_FAILED) { partEnd(r, Ending.VERIFY_FAILED) }
+            }
         }
     }
 
     private fun crash(r: Req, where: String, e: Exception, t: Long, line: Words) {
         record(r, Stage.ERROR, "$where threw ${e.javaClass.simpleName}: ${e.message}", ms(t))
-        speak(r, line) { end(r, Ending.ERROR) }
+        speak(r, line) { partEnd(r, Ending.ERROR) }
+    }
+
+    /** One part is over: run the next, or read every part back, or end a single request. */
+    private fun partEnd(r: Req, ending: Ending) {
+        if (current !== r) return
+        val p = r.pick ?: return end(r, ending)
+        r.parts += Part(p, ending, r.fixRan)
+        r.partSays += r.said ?: Words("", "", "")
+        val next = r.queue.removeFirstOrNull()
+        when {
+            next != null -> startPart(r, next)
+            r.parts.size > 1 -> {
+                record(r, Stage.INFO, "Read back: " + r.parts.joinToString(", ") { "${it.pick.recipe} ${it.ending}" }, null)
+                speak(r, Parts.readBack(r.parts, r.partSays)) { end(r, Parts.overall(r.parts.map { it.ending })) }
+            }
+            else -> end(r, ending)
+        }
+    }
+
+    // ---- undo -------------------------------------------------------------
+
+    private fun undoLast(r: Req) {
+        val targets = undoable.reversed()
+        undoable = emptyList()
+        if (targets.isEmpty()) {
+            record(r, Stage.UNDO, "Nothing to undo: no fix has run since the app started, or it was already put back", null)
+            speak(r, NOTHING_TO_UNDO) { end(r, Ending.CANNOT_UNDO) }
+            return
+        }
+        undoNext(r, ArrayDeque(targets), mutableListOf())
+    }
+
+    private fun undoNext(r: Req, queue: ArrayDeque<Pick>, endings: MutableList<Ending>) {
+        if (current !== r) return
+        val p = queue.removeFirstOrNull() ?: return end(r, Parts.overall(endings))
+        val t = port.monoNanos()
+        val did = try {
+            port.undo(p.recipe)
+        } catch (e: Exception) {
+            record(r, Stage.ERROR, "undo ${p.recipe} threw ${e.javaClass.simpleName}: ${e.message}", ms(t))
+            endings += Ending.CANNOT_UNDO
+            speak(r, UNDO_CRASHED) { undoNext(r, queue, endings) }
+            return
+        }
+        val (ending, line, say) = when {
+            did == null -> Triple(Ending.CANNOT_UNDO, "this task has no undo", CANNOT_UNDO_THIS)
+            did.done -> Triple(Ending.UNDONE, "Done: " + did.readout, did.say)
+            did.opened -> Triple(Ending.OPENED_PAGE, "Opened page: " + did.readout, did.say)
+            else -> Triple(Ending.CANNOT_UNDO, "Not done: " + did.readout, did.say)
+        }
+        record(r, Stage.UNDO, "${p.recipe}: $line", ms(t))
+        endings += ending
+        speak(r, say) { undoNext(r, queue, endings) }
     }
 
     // ---- plumbing ---------------------------------------------------------
@@ -286,6 +472,7 @@ class Flow(private val port: FlowPort, private val pick: (String) -> Pick?) {
     private fun speak(r: Req, words: Words, then: () -> Unit) {
         val text = words.get(port.langTag())
         if (text.isBlank()) { then(); return }
+        r.said = words
         val t = port.monoNanos()
         var used = false
         port.say(text) {
@@ -298,10 +485,11 @@ class Flow(private val port: FlowPort, private val pick: (String) -> Pick?) {
 
     private fun end(r: Req, ending: Ending) {
         if (current !== r) return
+        if (r.ranFix.isNotEmpty()) undoable = r.ranFix.toList()
         val total = ms(r.t0)
         record(r, Stage.INFO, "Total: $ending", total)
         current = null
-        port.finished(Summary(r.n, r.heard, r.pick, ending, total, r.waitedNanos / 1e6, r.steps.toList()))
+        port.finished(Summary(r.n, r.heard, r.first, ending, total, r.waitedNanos / 1e6, r.steps.toList(), r.parts.toList()))
     }
 
     private fun record(r: Req, stage: Stage, text: String, ms: Double?) {
@@ -319,6 +507,15 @@ class Flow(private val port: FlowPort, private val pick: (String) -> Pick?) {
     }
 
     private fun readout(lines: List<String>) = if (lines.isEmpty()) "(no readout)" else lines.joinToString("; ")
+
+    /** Recipes mark a read-back that could not tell with a readout line "Verify: CANNOT READ …" (core/fix Common.verifyLine). */
+    private fun cannotRead(v: Found) = v.readout.any { it.startsWith("Verify: CANNOT READ") }
+
+    private fun verdict(v: Found) = when {
+        cannotRead(v) -> "CANNOT READ: "
+        !v.fault -> "PASS: "
+        else -> "FAIL: "
+    } + readout(v.readout)
 
     /** A callback that runs at most once, so a double callback from TTS or a tap can't act twice. */
     private fun <T> once(f: (T) -> Unit): (T) -> Unit {
@@ -364,6 +561,18 @@ class Flow(private val port: FlowPort, private val pick: (String) -> Pick?) {
             "I made the change, but I could not check it. Please ask me again.",
             "मैंने बदलाव कर दिया, पर जाँच नहीं पाया। फिर से पूछिए।",       // needs native check
             "మార్పు చేశాను, కానీ చెక్ చేయలేకపోయాను. మళ్ళీ అడగండి.",       // needs native check
+        )
+        val NOTHING_TO_UNDO = Words(app.bharosa.core.fix.Common.NOTHING_TO_UNDO.en,
+            app.bharosa.core.fix.Common.NOTHING_TO_UNDO.hi, app.bharosa.core.fix.Common.NOTHING_TO_UNDO.te)
+        val CANNOT_UNDO_THIS = Words(
+            "I can't put that one back myself.",
+            "इसे मैं खुद वापस नहीं कर सकता।",                       // needs native check
+            "దాన్ని నేను వెనక్కి పెట్టలేను.",                         // needs native check
+        )
+        val UNDO_CRASHED = Words(
+            "Something went wrong while putting it back. Please ask someone to check the phone.",
+            "वापस करते समय कुछ गड़बड़ हुई। किसी से फ़ोन दिखवाइए।",        // needs native check
+            "వెనక్కి పెడుతుంటే ఏదో తప్పు జరిగింది. ఎవరితోనైనా ఫోన్ చూపించండి.", // needs native check
         )
         val VERIFY_FAILED = Words(
             "I made the change, but the problem is still there. Please ask someone to check the phone.",
