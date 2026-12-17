@@ -68,7 +68,7 @@ First run on a phone: allow the microphone, then the app opens Do Not Disturb ac
 6. Phone: turn on USB debugging, plug in, `adb install -r app\build\outputs\apk\debug\app-debug.apk`.
 7. Try each recipe once with `tools/test/faults.ps1` from `review/oss-scout-1` to switch faults on, and write the phone's model, chip and Android version in this README.
 
-On the cloud computer only `:core:test` (361 JVM tests, 0 skipped, 0 failures on 17 Dec, after the round-3 fixes, JDK 21, built for Java 17) and `:appcheck:compileKotlin` (a type check of the app's Kotlin against android-all API 35, not an APK) have run. The Robolectric tests in `app/src/test` have never run, and the APK itself has never been built.
+On the cloud computer only `:core:test` (382 JVM tests, 0 skipped, 0 failures on 17 Dec, after the round-4 fixes, JDK 21, built for Java 17) and `:appcheck:compileKotlin` (a type check of the app's Kotlin against android-all API 35, not an APK) have run. The Robolectric tests in `app/src/test` have never run, and the APK itself has never been built.
 
 ## The five Round 2 links (due Sun 20 Dec, 23:59 IST)
 
