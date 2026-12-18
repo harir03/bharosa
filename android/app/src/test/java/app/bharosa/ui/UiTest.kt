@@ -93,7 +93,7 @@ class UiTest {
     @Test fun bridgeReadsBackOnlyRecipesWithAVerifyAndUnknownRecipesAYes() {
         val b = RecipeBridge(app)
         for (id in listOf(RecipeId.TORCH_ON, RecipeId.VOLUME_UP, RecipeId.NAVIGATE)) assertNull(b.verify(id, emptyMap()))
-        // CALENDAR_ADD has its own verify: no READ_CALENDAR, so it always says CANNOT READ (laptop only, not run on the cloud computer)
+        // CALENDAR_ADD has its own verify: READ_CALENDAR is not granted here, so it says CANNOT READ (laptop only, not run on the cloud computer)
         val cal = b.verify(RecipeId.CALENDAR_ADD, mapOf("day" to "FRIDAY", "title" to "eye doctor"))
         assertNotNull(cal)
         assertTrue(cal!!.readout.joinToString(), cal.readout.first().startsWith("Verify: CANNOT READ"))

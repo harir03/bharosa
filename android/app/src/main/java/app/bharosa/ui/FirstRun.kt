@@ -22,7 +22,7 @@ import app.bharosa.core.flow.Words
 import app.bharosa.service
 
 /**
- * First-run screen: the permissions Bharosa needs (the fourth, Accessibility, is optional), each with one plain
+ * First-run screen: the permissions Bharosa needs (the last two, Calendar and Accessibility, are optional), each with one plain
  * sentence of why in Telugu, Hindi and English, and a button that opens the
  * right page. Shown until the person taps Start; remembered in
  * SharedPreferences. Reopened from the Permissions button on the home screen.
@@ -37,6 +37,8 @@ class FirstRun(private val activity: Activity, private val onDone: () -> Unit) {
         const val KEY_DONE = "first_run_done"
         private const val KEY_MIC_ASKED = "mic_asked"
         const val REQ_MIC = 21
+        const val REQ_CALENDAR = 22
+        private const val KEY_CAL_ASKED = "calendar_asked"
 
         fun done(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DONE, false)
         fun markDone(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_DONE, true).apply()
@@ -44,6 +46,7 @@ class FirstRun(private val activity: Activity, private val onDone: () -> Unit) {
         fun hasMic(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         fun hasDndAccess(ctx: Context) = ctx.service<NotificationManager>().isNotificationPolicyAccessGranted
         fun canWriteSettings(ctx: Context) = Settings.System.canWrite(ctx)
+        fun canReadCalendar(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
     }
 
     class Item(val title: Words, val why: Words, val granted: () -> Boolean, val open: () -> Unit)
@@ -75,6 +78,16 @@ class FirstRun(private val activity: Activity, private val onDone: () -> Unit) {
             ),
             { canWriteSettings(activity) },
             { open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + activity.packageName))) },
+        ),
+        Item(
+            Words("Calendar (optional)", "कैलेंडर (ज़रूरी नहीं)", "క్యాలెండర్ (తప్పనిసరి కాదు)"),  // needs native check
+            Words(
+                "So Bharosa can check that a visit you added was saved. It only reads; it never changes or deletes an event.",
+                "ताकि भरोसा देख सके कि आपकी जोड़ी हुई मुलाक़ात सेव हुई। यह सिर्फ़ पढ़ता है, कुछ बदलता या मिटाता नहीं।",  // needs native check
+                "మీరు చేర్చిన అపాయింట్‌మెంట్ సేవ్ అయిందో భరోసా చూడడానికి. ఇది చదువుతుంది మాత్రమే, ఏదీ మార్చదు, తొలగించదు.",  // needs native check
+            ),
+            { canReadCalendar(activity) },
+            ::openCalendar,
         ),
         Item(
             Words("Accessibility (optional)", "सुलभता (ज़रूरी नहीं)", "యాక్సెసిబిలిటీ (తప్పనిసరి కాదు)"),  // needs native check
@@ -121,6 +134,18 @@ class FirstRun(private val activity: Activity, private val onDone: () -> Unit) {
         } else {
             prefs.edit().putBoolean(KEY_MIC_ASKED, true).apply()
             activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+        }
+    }
+
+    /** Runtime permission like the mic: ask in place, or the app's info page once Android stops showing the dialog. */
+    private fun openCalendar() {
+        if (canReadCalendar(activity)) return
+        val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_CAL_ASKED, false) && !activity.shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR)) {
+            appDetails()
+        } else {
+            prefs.edit().putBoolean(KEY_CAL_ASKED, true).apply()
+            activity.requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), REQ_CALENDAR)
         }
     }
 

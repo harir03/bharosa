@@ -161,6 +161,9 @@ data class EventPlan(
         if (dayGiven) "" else " (no day heard: tomorrow)"
 }
 
+/** One calendar instance as CalendarContract.Instances gives it. */
+data class CalEvent(val title: String, val beginMillis: Long)
+
 data class EventDecision(val plan: EventPlan, val readout: List<String>, val say: Tri)
 
 /**
@@ -216,13 +219,46 @@ object Event {
             "${d.te} ${t.te} ${p.title} క్యాలెండర్‌లో చేర్చమంటారా?")               // needs native check
     }
 
+    /** Window either side of the planned start in which a saved event counts as this one (calendar apps round to the minute). */
+    const val MATCH_MS = 60_000L
+
     /**
-     * Bharosa has no READ_CALENDAR permission (and does not ask for it), so it
-     * cannot read the event back after the calendar app saves it.
+     * Read back after the person returns from the calendar app.
+     * `found` is what CalendarContract.Instances holds within MATCH_MS of the
+     * planned start, or null when Bharosa may not read the calendar
+     * (READ_CALENDAR is optional and asked only on the first-run screen).
+     * PASS needs an event at that start whose title holds the planned title
+     * (case ignored), because the person may have edited it.
      */
-    fun verify(p: EventPlan): Verdict = Verdict(Result.CANNOT_READ,
-        listOf(Common.verifyLine(Result.CANNOT_READ, "no READ_CALENDAR permission; '${p.title}' is saved only when the person taps Save")),
-        guide(p))
+    fun verify(p: EventPlan, zone: ZoneId, found: List<CalEvent>?): Verdict {
+        if (found == null) return Verdict(Result.CANNOT_READ,
+            listOf(Common.verifyLine(Result.CANNOT_READ, "no READ_CALENDAR permission; '${p.title}' is saved only when the person taps Save")),
+            guide(p))
+        val at = p.beginMillis(zone)
+        val near = found.filter { kotlin.math.abs(it.beginMillis - at) <= MATCH_MS }
+        val hit = near.firstOrNull {
+            it.title.contains(p.title, ignoreCase = true) ||
+                (it.title.isNotBlank() && p.title.contains(it.title.trim(), ignoreCase = true))
+        }
+        return if (hit != null) Verdict(Result.PASS,
+            listOf(Common.verifyLine(Result.PASS, "event '${hit.title}' found in CalendarContract at ${p.begin.toLocalDate()} ${Spoken.clock24(p.begin.hour, p.begin.minute)}")),
+            SAVED(p))
+        else Verdict(Result.FAIL,
+            listOf(Common.verifyLine(Result.FAIL, "no event '${p.title}' at ${p.begin.toLocalDate()} ${Spoken.clock24(p.begin.hour, p.begin.minute)}" +
+                if (near.isEmpty()) "" else " (${near.size} other event(s) then)")),
+            NOT_SAVED(p))
+    }
+
+    /** Old read-back with no calendar access. */
+    fun verify(p: EventPlan): Verdict = verify(p, ZoneId.systemDefault(), null)
+
+    fun SAVED(p: EventPlan) = Tri("${p.title} is in your calendar.",
+        "${p.title} आपके कैलेंडर में है।",                                       // needs native check
+        "${p.title} మీ క్యాలెండర్‌లో ఉంది.")                                      // needs native check
+
+    fun NOT_SAVED(p: EventPlan) = Tri("I don't see ${p.title} in the calendar yet. Open the calendar and tap Save.",
+        "${p.title} अभी कैलेंडर में नहीं दिख रहा। कैलेंडर खोलकर सेव दबाइए।",          // needs native check
+        "${p.title} ఇంకా క్యాలెండర్‌లో కనిపించలేదు. క్యాలెండర్ తెరిచి సేవ్ నొక్కండి.")   // needs native check
 
     /** Said once the calendar app shows the filled-in event. */
     fun guide(p: EventPlan) = Tri("The calendar is open with ${p.title} filled in. Tap Save.",

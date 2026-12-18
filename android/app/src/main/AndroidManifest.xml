@@ -17,6 +17,8 @@
     <!-- PHONE_FULL: count old videos before asking to move them to the bin. -->
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Optional: read back that a calendar event was saved (CALENDAR_ADD verify). Never writes. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Granted by the user on a Settings page (font size, brightness, timeout). -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS"
