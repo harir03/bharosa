@@ -123,6 +123,12 @@ object Recipes {
 /** Starts the first intent some app answers. Never throws. */
 internal fun open(ctx: Context, vararg intents: Intent): Boolean = open(ctx, intents.toList())
 
+/** Back from a guided page: stop the guide and add how it ended to the readout. The setting itself was read by [c]. */
+internal fun guidedVerify(c: Check): Check {
+    val end = BharosaAccess.stopGuide() ?: return c
+    return c.copy(readout = c.readout + "Guide: ${end.readout}")
+}
+
 internal fun open(ctx: Context, intents: List<Intent>): Boolean {
     for (i in intents) {
         try {
@@ -220,9 +226,7 @@ object AppNotifications : Recipe {
             }
             is AppNotifAction.OpenAppNotificationPage -> {
                 // With the accessibility service on, arm the tap job first so it sees the page open.
-                val tap = canTap && BharosaAccess.arm(AppNotif.tapWant(s),
-                    "Bharosa is pressing the switch.\nPlease don't touch the screen.",
-                    "I could not press it safely.\n" + AppNotif.GUIDE.en)
+                val tap = canTap && BharosaAccess.arm(AppNotif.tapWant(s), AppNotif.PRESSING, AppNotif.guideWant(s))
                 val ok = open(ctx, Intents.appNotifications(action.pkg))
                 if (tap && !ok) BharosaAccess.takeEnd()   // stops the job
                 tapArmed = tap && ok
@@ -281,11 +285,15 @@ object MessagesLate : Recipe {
         val s = state(ctx, slots)
         val p = AppBattery.decide(s)
         if (!p.fault) return Outcome(true, "Nothing to change: " + p.readout.last(), p.say.say())
+        // Guided mode when the accessibility service is on: it points at each control and speaks the step.
+        val guided = BharosaAccess.connected() && BharosaAccess.guide(AppBattery.guideWant(s))
         val ok = open(ctx, Intents.appBattery(s.packageName))
-        return Outcome(false, "Opened ${s.packageName} app page: $ok", (if (ok) p.guide!! else Common.NOT_FULLY).say(), opened = ok)
+        if (guided && !ok) BharosaAccess.stopGuide()
+        return Outcome(false, "Opened ${s.packageName} app page: $ok" + (if (guided && ok) "; guided mode points at each step" else ""),
+            (if (!ok) Common.NOT_FULLY else if (guided) Common.GUIDING else p.guide!!).say(), opened = ok)
     }
 
-    override fun verify(ctx: Context, slots: Map<String, String>) = AppBattery.verify(state(ctx, slots)).check()
+    override fun verify(ctx: Context, slots: Map<String, String>) = guidedVerify(AppBattery.verify(state(ctx, slots)).check())
     // undo: null. The person chose the setting on the page.
 }
 
@@ -300,11 +308,15 @@ object DataSaver : Recipe {
     override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
         val p = Network.decide(Read.net(ctx))
         val page = p.page ?: return Outcome(true, "Nothing to change: online, Data Saver off", p.say.say())
+        val want = Network.guideWant(page)
+        val guided = want != null && BharosaAccess.connected() && BharosaAccess.guide(want)
         val ok = open(ctx, Intents.netPage(page))
-        return Outcome(false, "Opened $page page: $ok", (if (ok) p.guide!! else Common.NOT_FULLY).say(), opened = ok)
+        if (guided && !ok) BharosaAccess.stopGuide()
+        return Outcome(false, "Opened $page page: $ok" + (if (guided && ok) "; guided mode points at the switch" else ""),
+            (if (!ok) Common.NOT_FULLY else if (guided) Common.GUIDING else p.guide!!).say(), opened = ok)
     }
 
-    override fun verify(ctx: Context, slots: Map<String, String>) = Network.verify(Read.net(ctx)).check()
+    override fun verify(ctx: Context, slots: Map<String, String>) = guidedVerify(Network.verify(Read.net(ctx)).check())
     // undo: null. Bharosa changed nothing; the person used the switch.
 }
 

@@ -11,17 +11,17 @@ Status, exactly one per row:
 
 There is no Android SDK, no emulator and no phone here, and Google's Maven is blocked (403 again on 17 Dec, round 3), so no APK was built and no Robolectric or Maestro test ran. Test counts and the exact command are in `docs/TEST_REPORT.md`.
 
-Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app pattern from `docs/REFERENCES.md` that would close them. A plan note does not change a row's status. On 18 Dec six rows moved from not built to phone-only (marked *(18 Dec)*): the accessibility service that presses the WhatsApp notification switch. Later on 18 Dec five more moved: phone full (two rows), the side key, the Quick Settings tile (phone-only) and asking only what is missing (tested here), then the battery step for late messages, the floating mic, RAM on the meter, the calendar read-back and the assistant-role row (phone-only). Then the Gemma 4 E2B rung: two rows to phone-only, one new row tested here (21 / 50 / 16 / 20 = 107 before). Before them: 20 / 41 / 26 / 20. A fallback APK now exists (`tools/apk-nosdk/build.sh`), but nothing has run it on a phone. Commit hashes in this file are from before the 17 Dec history rewrite (all commits now authored as Hari), so they no longer exist on GitHub; the backup bundle keeps them.
+Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app pattern from `docs/REFERENCES.md` that would close them. A plan note does not change a row's status. On 18 Dec six rows moved from not built to phone-only (marked *(18 Dec)*): the accessibility service that presses the WhatsApp notification switch. Later on 18 Dec five more moved: phone full (two rows), the side key, the Quick Settings tile (phone-only) and asking only what is missing (tested here), then the battery step for late messages, the floating mic, RAM on the meter, the calendar read-back and the assistant-role row (phone-only). Then the Gemma 4 E2B rung: two rows to phone-only, one new row tested here (21 / 50 / 16 / 20 = 107 before). Then guided mode: two new rows, one phone-only and one tested here. Before them: 20 / 41 / 26 / 20. A fallback APK now exists (`tools/apk-nosdk/build.sh`), but nothing has run it on a phone. Commit hashes in this file are from before the 17 Dec history rewrite (all commits now authored as Hari), so they no longer exist on GitHub; the backup bundle keeps them.
 
 ## Totals
 
 | Status | Rows |
 |---|---|
-| **built + tested here** | 22 |
-| **built, phone-only (untested)** | 52 |
+| **built + tested here** | 23 |
+| **built, phone-only (untested)** | 53 |
 | **not built** | 14 |
 | **claim/plan only** | 20 |
-| Total | 108 |
+| Total | 110 |
 
 Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow logic, built + tested here); three rows moved from not built to built, phone-only (undo on the screen, compound request on the screen, the video's "one word undoes it"). Before: 19 / 32 / 35 / 20 = 106.
 
@@ -58,7 +58,9 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
 | Messages stopped: app notifications off | S4, S9, site | **built, phone-only (untested)** | See slide 3 row; opens the page, does not flip the switch itself |
-| Messages stopped: battery optimisation fixed | S4, site ('Unrestricted' tapped) | **built, phone-only (untested)** | *(18 Dec)* MESSAGES_LATE ('WhatsApp messages come late', in three languages): reads PowerManager.isIgnoringBatteryOptimizations, after the yes opens the app's own page and says to tap Unrestricted; the person taps it (Bharosa does not press it yet). Verify reads it back (AppBatteryTest 6) |
+| Messages stopped: battery optimisation fixed | S4, site ('Unrestricted' tapped) | **built, phone-only (untested)** | *(18 Dec)* MESSAGES_LATE ('WhatsApp messages come late', in three languages): reads PowerManager.isIgnoringBatteryOptimizations, after the yes opens the app's own page and says to tap Unrestricted; the person taps it (Bharosa does not press it yet). Verify reads it back (AppBatteryTest 6). *(18 Dec, later)* With the accessibility service on, guided mode points at 'App battery usage', then 'Allow background usage', then 'Unrestricted' and speaks each step (rows below) |
+| Guided mode: shows which button to press where Bharosa can't or may not press it | Hari's ask, 18 Dec | **built, phone-only (untested)** | *(18 Dec)* access/BharosaAccess.kt + Overlay.kt: a pulsing yellow ring and an arrow on the control, the step captioned and spoken (TextToSpeech in the service, in the chosen language), 'Done' and back to Bharosa when the screen shows the change; Bharosa's verify then reads the setting. Used by late messages (battery), Data Saver and airplane mode, and by the notification switch when the tap job stops. Needs the accessibility service on; without it the step is only spoken. Not run on a phone; Settings labels on OriginOS assumed |
+| Guided mode rules: steps in order, furthest step on screen wins, never points at pay/send/delete or a doubled label, stops on lock, OTP and password screens | Hari's ask, 18 Dec | **built + tested here** | *(18 Dec)* core/access/GuideJob.kt, GuideJobTest (10 tests) on built Settings screens |
 | Messages stopped / no internet: Data Saver | S4, S9, site | **built, phone-only (untested)** | DATA_SAVER: detected (NetworkTest); no public setter, so Bharosa opens the Data Saver page and says which switch; maestro fix_data_saver.yaml not run |
 | No internet: airplane mode | S4, site (site turns it off itself) | **built, phone-only (untested)** | Detected first (Network.kt causes, NetworkTest); Bharosa opens the airplane page, the person turns it off. On stage the phone is in airplane mode for the whole demo, so 'internet not working' will name airplane mode first |
 | No internet: mobile data off | S4, site | **built, phone-only (untested)** | NO_NETWORK cause opens the internet panel (Network.kt, NetworkTest); no switch flipped by Bharosa |
@@ -193,7 +195,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
-| Site 'messages' scene flips WhatsApp notifications and battery 'Unrestricted' itself through accessibility | site | **built, phone-only (untested)** | *(18 Dec)* The notification switch is pressed by the accessibility service after the yes (rows above); the battery Unrestricted step is still not built |
+| Site 'messages' scene flips WhatsApp notifications and battery 'Unrestricted' itself through accessibility | site | **built, phone-only (untested)** | *(18 Dec)* The notification switch is pressed by the accessibility service after the yes (rows above); *(18 Dec, later)* the battery Unrestricted step is guided (ring and spoken step), the person taps it |
 | Site 'internet' scene turns airplane mode and Data Saver off itself | site | **not built** | The app cannot switch either (no public setter); it opens the page |
 | Alarm and calendar wait for a spoken yes (the site runs both with no yes) | site alarm and calendar scenes | **built + tested here** | The app is stricter than the site: both wait for a yes (Risk, DoPlansTest.whichRecipesNeedAYes); the site differs from the app here |
 | Site calendar: 'event found in CalendarContract', reminder 1 hour before | site | **built, phone-only (untested)** | *(18 Dec)* Event.verify reads CalendarContract.Instances within a minute of the start when the optional READ_CALENDAR is granted (first-run screen; read-only): PASS 'event found in CalendarContract', FAIL 'not saved yet' (DoPlansTest 3 new). No reminder: the new-event page takes none, and adding one would need WRITE_CALENDAR, which Bharosa does not ask for |

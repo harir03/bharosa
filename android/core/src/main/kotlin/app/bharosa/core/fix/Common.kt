@@ -57,6 +57,18 @@ object Common {
         "इस पेज पर अनुमतियों में भरोसा को वीडियो देखने की अनुमति दीजिए, फिर दोबारा पूछिए। मैं सिर्फ़ गिनता हूँ।",   // needs native check
         "ఈ పేజీలో అనుమతులలో భరోసాకు వీడియోలు చూసే అనుమతి ఇవ్వండి, తర్వాత మళ్ళీ అడగండి. నేను లెక్క మాత్రమే పెడతాను.", // needs native check
     )
+    /** Said when the page opens in guided mode; the guide then speaks each step itself. */
+    val GUIDING = Tri(
+        "I opened the page. Look for the yellow ring and arrow: press what it points at.",
+        "मैंने पेज खोल दिया है। पीला घेरा और तीर देखिए, जिस पर वह इशारा करे उसे दबाइए।",       // needs native check
+        "పేజీ తెరిచాను. పసుపు వృత్తం, బాణం చూడండి, అది చూపించేదాన్ని నొక్కండి.",                  // needs native check
+    )
+
+    /** Said by the guide when the tap job stopped and the person must press the switch. */
+    val COULD_NOT_PRESS = Tri("I could not press it safely, so I will show you where to press.",
+        "मैं इसे सुरक्षित रूप से नहीं दबा पाया, इसलिए मैं दिखाता हूँ कहाँ दबाना है।",              // needs native check
+        "నేను దాన్ని సురక్షితంగా నొక్కలేకపోయాను, ఎక్కడ నొక్కాలో చూపిస్తాను.")                        // needs native check
+
     val NOT_FULLY = Tri(
         "I could not fix it fully.",
         "मैं इसे पूरी तरह ठीक नहीं कर पाया।",

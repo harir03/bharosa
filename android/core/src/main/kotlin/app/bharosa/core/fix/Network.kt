@@ -111,6 +111,25 @@ object Network {
             "ఈ ప్యానెల్‌లో మొబైల్ డేటా లేదా వై-ఫై ఆన్ చేయండి.")    // needs native check
     }
 
+    /**
+     * Guided mode for the switch pages. The internet panel is a pop-up panel,
+     * not a Settings page, so it gets no guide (the spoken step stays).
+     * Hindi and Telugu labels need a native check.
+     */
+    fun guideWant(p: NetPage): app.bharosa.core.access.GuideWant? = when (p) {
+        NetPage.DATA_SAVER -> app.bharosa.core.access.GuideWant(
+            steps = listOf(app.bharosa.core.access.GuideStep(
+                listOf("Use Data Saver", "Data Saver", "डेटा सेवर का उपयोग करें", "डेटा सेवर", "డేటా సేవర్‌ను ఉపయోగించండి", "డేటా సేవర్"),
+                guide(p), wantChecked = false)),
+            done = Tri("Done. Data Saver is off.", "हो गया। डेटा सेवर बंद है।", "అయిపోయింది. డేటా సేవర్ ఆఫ్ అయ్యింది.")) // needs native check (hi, te)
+        NetPage.AIRPLANE -> app.bharosa.core.access.GuideWant(
+            steps = listOf(app.bharosa.core.access.GuideStep(
+                listOf("Airplane mode", "Aeroplane mode", "Flight mode", "एयरप्लेन मोड", "हवाई जहाज़ मोड", "ఎయిర్‌ప్లేన్ మోడ్"),
+                guide(p), wantChecked = false)),
+            done = Tri("Done. Airplane mode is off.", "हो गया। एयरप्लेन मोड बंद है।", "అయిపోయింది. ఎయిర్‌ప్లేన్ మోడ్ ఆఫ్ అయ్యింది.")) // needs native check (hi, te)
+        NetPage.INTERNET -> null
+    }
+
     /** Re-read after the person used the page. */
     fun verify(after: NetState): Verdict {
         val left = causes(after)
