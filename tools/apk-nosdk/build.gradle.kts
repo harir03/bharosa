@@ -1,0 +1,15 @@
+// Compiles :core and :app Kotlin for build.sh (an APK without Android Studio
+// or Google's Maven). Java 8 bytecode with lambdas as classes, because the dx
+// dexer from Ubuntu's archive cannot desugar invokedynamic the way d8 does.
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+plugins { id("org.jetbrains.kotlin.jvm") }
+java { sourceCompatibility = JavaVersion.VERSION_1_8; targetCompatibility = JavaVersion.VERSION_1_8 }
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_1_8)
+        freeCompilerArgs.addAll("-Xlambdas=class", "-Xsam-conversions=class", "-Xstring-concat=inline")
+    }
+}
+sourceSets { main { kotlin.srcDirs("../../android/core/src/main/kotlin", "../../android/app/src/main/java") } }
+dependencies { compileOnly("org.robolectric:android-all:15-robolectric-14663667-2") } // API 35 classes, Maven Central
+val runtimeJars by tasks.registering(Copy::class) { from(configurations.runtimeClasspath); into(layout.buildDirectory.dir("rt")) }
