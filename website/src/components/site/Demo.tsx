@@ -102,8 +102,9 @@ function line(t: Tri | string, lang: Lang) {
 
 function PhoneLog({ steps, lang, run }: { steps: Step[]; lang: Lang; run: number }) {
   return (
-    <div className="relative mx-auto w-full max-w-[22rem] overflow-hidden rounded-[2.6rem] border-[10px] border-[#0b1b33] bg-[#f5f8fd] shadow-[0_30px_60px_-35px_rgba(11,27,51,0.55)]">
-      <div className="mx-auto mt-2 h-5 w-24 rounded-full bg-[#0b1b33]" />
+    <div className="relative mx-auto w-full max-w-[22rem] rounded-[2.6rem] border-[1.5px] border-foreground/80 p-2.5">
+    <div className="paper overflow-hidden rounded-[2.1rem] bg-[#f5f8fd]">
+      <div className="mx-auto mt-2 h-5 w-24 rounded-full bg-foreground" />
       <div className="flex items-center justify-between px-5 pt-3 pb-2 text-[11px] text-muted-foreground">
         <span className="font-semibold text-foreground">Bharosa</span>
         <span>✈ airplane mode · network calls 0</span>
@@ -136,6 +137,7 @@ function PhoneLog({ steps, lang, run }: { steps: Step[]; lang: Lang; run: number
         </AnimatedList>
       </div>
     </div>
+    </div>
   )
 }
 
@@ -145,15 +147,16 @@ export function Demo() {
   return (
     <Section
       id="demo"
+      no="04"
       eyebrow="Try it"
       title="Watch one request go through, in the elder's language"
       lead="Pick a problem and a language. The phone replays the steps the app takes, using the app's own spoken lines and readout. It is an animation of the logic, not a screen recording."
     >
       <Tabs defaultValue="calls" onValueChange={() => setRun((r) => r + 1)} className="gap-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList className="h-auto flex-wrap rounded-full p-1">
+          <TabsList className="h-auto flex-wrap rounded-none border border-(--border) bg-transparent p-1">
             {SCENARIOS.map((s) => (
-              <TabsTrigger key={s.id} value={s.id} className="rounded-full px-4 py-2">
+              <TabsTrigger key={s.id} value={s.id} className="rounded-none px-4 py-2 text-muted-foreground data-[state=active]:bg-foreground data-[state=active]:text-background">
                 {s.title}
               </TabsTrigger>
             ))}
@@ -164,14 +167,14 @@ export function Demo() {
                 key={l.id}
                 size="sm"
                 variant={lang === l.id ? "default" : "outline"}
-                className="rounded-full font-indic"
+                className={cn("font-indic", lang !== l.id && "bg-transparent")}
                 onClick={() => setLang(l.id)}
                 aria-pressed={lang === l.id}
               >
                 {l.label}
               </Button>
             ))}
-            <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setRun((r) => r + 1)}>
+            <Button size="sm" variant="ghost" onClick={() => setRun((r) => r + 1)}>
               <RotateCcw className="size-4" /> Replay
             </Button>
           </div>
@@ -180,8 +183,9 @@ export function Demo() {
           <TabsContent key={s.id} value={s.id}>
             <div className="grid items-start gap-10 lg:grid-cols-[1fr_22rem]">
               <div className="grid gap-4">
-                <div className="rounded-2xl border p-6">
-                  <h3 className="text-lg font-semibold">What you are seeing</h3>
+                <div className="bp-frame p-6">
+                  <p className="spec text-cyan">Key</p>
+                  <h3 className="mt-1 text-lg font-semibold">What you are seeing</h3>
                   <ol className="mt-3 grid gap-2 text-sm text-muted-foreground">
                     <li><b className="text-foreground">Heard:</b> the request, as speech-to-text gives it.</li>
                     <li><b className="text-foreground">Picked:</b> the one recipe and its details. Bharosa never makes up steps.</li>
@@ -208,7 +212,7 @@ function TestVideo() {
   const url = TEST_VIDEO_URL
   const yt = url.match(/(?:youtu\.be\/|v=)([\w-]{11})/)?.[1]
   return (
-    <div id="video" className="relative overflow-hidden rounded-2xl border">
+    <div id="video" className="bp-frame relative overflow-hidden">
       {url ? (
         yt ? (
           <iframe
@@ -222,9 +226,9 @@ function TestVideo() {
           <video className="aspect-video w-full bg-black" src={url} controls preload="metadata" />
         )
       ) : (
-        <div className="grid aspect-video place-items-center bg-[repeating-linear-gradient(135deg,#eef4ff_0_12px,#f8fbff_12px_24px)] p-6 text-center">
+        <div className="grid aspect-video place-items-center bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.05)_0_12px,transparent_12px_24px)] p-6 text-center">
           <div>
-            <Video className="mx-auto size-10 text-primary" aria-hidden />
+            <Video className="mx-auto size-10 text-cyan" aria-hidden />
             <p className="mt-3 font-semibold">Test run on an Android emulator</p>
             <p className="mt-1 text-sm text-muted-foreground">The recording goes here once it's made.</p>
           </div>
@@ -232,7 +236,7 @@ function TestVideo() {
       )}
       <div className="flex items-center justify-between gap-3 border-t px-5 py-3 text-sm">
         <span className="text-muted-foreground">Earlier concept demo, made before the app was built</span>
-        <a className="inline-flex items-center gap-1 font-medium text-primary hover:underline" href={LINKS.conceptDemo} target="_blank" rel="noreferrer">
+        <a className="inline-flex items-center gap-1 font-medium underline decoration-cyan/60 underline-offset-4 hover:text-cyan" href={LINKS.conceptDemo} target="_blank" rel="noreferrer">
           Open <ExternalLink className="size-3.5" />
         </a>
       </div>

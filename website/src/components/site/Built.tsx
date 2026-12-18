@@ -72,35 +72,36 @@ export function Built() {
   const [ref, inView] = useInView<HTMLDivElement>()
   const parts: { s: Status; n: number; c: string }[] = [
     { s: "tested", n: CHECKLIST.tested, c: "bg-primary" },
-    { s: "phone", n: CHECKLIST.phoneOnly, c: "bg-[repeating-linear-gradient(135deg,#1d5bd8_0_3px,#b9cdf5_3px_7px)]" },
-    { s: "notbuilt", n: CHECKLIST.notBuilt, c: "bg-[#c9d2e1]" },
-    { s: "plan", n: CHECKLIST.claim, c: "bg-[#eef2f8]" },
+    { s: "phone", n: CHECKLIST.phoneOnly, c: "bg-[repeating-linear-gradient(135deg,#ffffff_0_3px,#5b80bd_3px_7px)]" },
+    { s: "notbuilt", n: CHECKLIST.notBuilt, c: "bg-(--grey)" },
+    { s: "plan", n: CHECKLIST.claim, c: "bg-[repeating-linear-gradient(90deg,#3d66a6_0_2px,transparent_2px_5px)]" },
   ]
   return (
     <Section
       id="built"
+      no="05"
       eyebrow="What's built"
       title="What works today, and what doesn't yet"
       lead={`Every claim in the deck and on this site has a row in the feature checklist, with the test or file behind it. As of ${CHECKLIST.date}, nothing has run on a phone yet: the cloud build has no Android emulator, so phone tests come next.`}
     >
       <div className="grid gap-14 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         <div ref={ref}>
-          <div className="grid grid-cols-2 gap-8">
+          <div className="bp-frame grid grid-cols-2 gap-8 p-5 sm:p-6">
             <div>
-              <p className="text-5xl font-semibold tracking-tight text-primary tabular-nums">{CHECKLIST.tests}</p>
+              <p className="font-mono text-5xl font-semibold tracking-tight tabular-nums">{CHECKLIST.tests}</p>
               <p className="mt-2 text-sm text-muted-foreground">tests on the app's core logic, 0 failing, 0 skipped</p>
             </div>
             <div>
-              <p className="text-5xl font-semibold tracking-tight text-primary tabular-nums">
+              <p className="font-mono text-5xl font-semibold tracking-tight tabular-nums">
                 {CHECKLIST.requests.passed}<span className="text-2xl text-muted-foreground">/{CHECKLIST.requests.total}</span>
               </p>
               <p className="mt-2 text-sm text-muted-foreground">test requests in three languages picked right by the keywords</p>
             </div>
           </div>
 
-          <p className="mt-12 text-sm font-medium">{CHECKLIST.total} features and claims</p>
+          <p className="spec mt-12 text-cyan">{CHECKLIST.total} features and claims</p>
           <div
-            className="mt-3 flex h-3 w-full overflow-hidden rounded-full bg-muted"
+            className="mt-3 flex h-4 w-full overflow-hidden rounded-[2px] border border-(--border) bg-muted"
             role="img"
             aria-label={parts.map((p) => `${STATUS_LABEL[p.s]} ${p.n}`).join(", ")}
           >
@@ -123,20 +124,20 @@ export function Built() {
           </ul>
           <p className="mt-5 text-xs text-muted-foreground">Build branch commit {CHECKLIST.commit}. Tests and the requests file were run again on it for this page.</p>
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <a className="inline-flex items-center gap-1 font-medium text-primary hover:underline" href={LINKS.checklist} target="_blank" rel="noreferrer">
+            <a className="inline-flex items-center gap-1 font-medium underline decoration-cyan/60 underline-offset-4 hover:text-cyan" href={LINKS.checklist} target="_blank" rel="noreferrer">
               Full checklist <ExternalLink className="size-3.5" />
             </a>
-            <a className="inline-flex items-center gap-1 font-medium text-primary hover:underline" href={LINKS.testReport} target="_blank" rel="noreferrer">
+            <a className="inline-flex items-center gap-1 font-medium underline decoration-cyan/60 underline-offset-4 hover:text-cyan" href={LINKS.testReport} target="_blank" rel="noreferrer">
               Test report <ExternalLink className="size-3.5" />
             </a>
           </div>
 
-          <p className="mt-12 text-sm font-medium">Open-source parts, each checked for licence and network use</p>
+          <p className="spec mt-12 text-cyan">Bill of materials · open-source parts, each checked for licence and network use</p>
           <ul className="mt-3 grid grid-cols-1 gap-x-6 text-sm sm:grid-cols-2">
             {TOOLS.map(([t, l]) => (
               <li key={t} className="flex justify-between gap-3 border-b py-2">
                 <span>{t}</span>
-                <span className="text-muted-foreground">{l}</span>
+                <span className="font-mono text-xs text-muted-foreground">{l}</span>
               </li>
             ))}
           </ul>

@@ -2,7 +2,7 @@ import { QRCodeSVG } from "qrcode.react"
 import { useEffect, useState } from "react"
 import { Download, Info } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Figure, Reveal, Section, StatusTag } from "./common"
+import { Figure, Mark, Reveal, Section, SheetHead, StatusTag } from "./common"
 import { ValueDiagram, YesGateDiagram } from "./Diagrams"
 import { LINKS, TEAM, type Status } from "@/content"
 
@@ -23,24 +23,30 @@ export function DownloadSection() {
     ["Ask", "Open Bharosa, tap the big mic, and say what's wrong in Telugu, Hindi or English."],
   ]
   return (
-    <section id="download" className="border-t bg-secondary/60">
+    <section id="download" className="border-t bg-[#0a3170]/70">
       <div className="mx-auto grid max-w-6xl gap-12 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
-        <Reveal>
-          <p className="text-sm font-semibold text-primary">Download</p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-[2.5rem] sm:leading-[1.12]">Put Bharosa on an Android phone</h2>
-          <p className="mt-4 max-w-md text-lg text-muted-foreground">Scan the code with an Android phone. It opens this part of the page there, with the download button.</p>
-          <div className="mt-8 flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-            <div className="rounded-2xl border bg-white p-4 shadow-[0_20px_50px_-30px_rgba(29,91,216,0.5)]">
+        <div>
+          <SheetHead
+            no="01"
+            eyebrow="Download"
+            title="Put Bharosa on an Android phone"
+            lead="Scan the code with an Android phone. It opens this part of the page there, with the download button."
+          />
+          <Reveal className="mt-8 flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+            <div className="bp-frame p-3">
+              <div className="paper bg-white p-3">
               {qrTarget ? (
                 <QRCodeSVG value={qrTarget} size={176} level="M" fgColor="#0b1b33" marginSize={0} title="QR code: open the Bharosa download on your phone" />
               ) : (
                 <div className="size-[176px]" />
               )}
+              </div>
+              <p className="spec mt-2 text-center text-[0.6rem] text-cyan">Scan · opens #download</p>
             </div>
             <div className="grid gap-3">
               {apk.url ? (
                 <>
-                  <Button asChild size="lg" className="h-12 rounded-full px-6 text-base">
+                  <Button asChild size="lg" className="h-12 px-6 text-base">
                     <a href={apk.url} download="bharosa-debug.apk">
                       <Download className="size-5" /> Download APK{apk.bytes ? ` · ${fmtBytes(apk.bytes)}` : ""}
                     </a>
@@ -52,19 +58,19 @@ export function DownloadSection() {
                   )}
                 </>
               ) : (
-                <p className="max-w-xs rounded-xl border border-primary/20 bg-white p-3 text-sm text-secondary-foreground">
+                <p className="max-w-xs border border-dashed border-cyan/60 p-3 text-sm text-secondary-foreground">
                   The download link isn't on this version of the site yet.
                 </p>
               )}
-              <p className="max-w-xs text-xs break-all text-muted-foreground">{qrTarget}</p>
+              <p className="max-w-xs font-mono text-[11px] break-all text-muted-foreground">{qrTarget}</p>
             </div>
-          </div>
-        </Reveal>
+          </Reveal>
+        </div>
         <Reveal>
           <ol className="grid gap-5">
             {steps.map(([t, d], k) => (
               <li key={t} className="grid grid-cols-[2rem_1fr] gap-4">
-                <span className="grid size-8 place-items-center rounded-full border border-primary text-sm font-semibold text-primary tabular-nums">{k + 1}</span>
+                <span className="grid size-8 place-items-center border border-cyan font-mono text-sm text-cyan tabular-nums">{String(k + 1).padStart(2, "0")}</span>
                 <div>
                   <p className="font-semibold">{t}</p>
                   <p className="text-sm text-muted-foreground">{d}</p>
@@ -72,8 +78,8 @@ export function DownloadSection() {
               </li>
             ))}
           </ol>
-          <p className="mt-8 flex gap-3 border-t border-primary/15 pt-5 text-sm text-muted-foreground">
-            <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+          <p className="mt-8 flex gap-3 border-t border-dashed pt-5 text-sm text-muted-foreground">
+            <Info className="mt-0.5 size-4 shrink-0 text-cyan" aria-hidden />
             <span>
               A debug build for the prototype round, signed with a test key, not from the Play Store. Android 10 or later, no internet permission. It understands
               requests with the keyword matcher; the Gemma model is not in this build. Menu names differ a little on iQOO and vivo phones.
@@ -93,9 +99,9 @@ export function Safety() {
     ["Guided mode stays out of the way", "It never points at pay, send or delete, or at a doubled label, and stops on lock, OTP and password screens.", "tested"],
   ]
   return (
-    <Section id="safety" eyebrow="Safety" title="It acts in someone's name, so it asks first" lead="Elders trust a helper that never surprises them. These rules live in the code and have tests.">
-      <div className="grid gap-14 lg:grid-cols-[440px_1fr] lg:items-start">
-        <Figure caption="Every recipe waits for a yes. Only the Undo button acts without one.">
+    <Section id="safety" no="06" eyebrow="Safety" title="It acts in someone's name, so it asks first" lead="Elders trust a helper that never surprises them. These rules live in the code and have tests.">
+      <div className="grid gap-14 lg:grid-cols-[480px_1fr] lg:items-start">
+        <Figure tag="Fig. 6.1 · The yes gate" caption="Every recipe waits for a yes. Only the Undo button acts without one.">
           <YesGateDiagram />
         </Figure>
         <Reveal>
@@ -125,21 +131,22 @@ export function Business() {
   return (
     <Section
       id="business"
+      no="07"
       eyebrow="Business"
       title="Who it helps, and who pays"
       lead="The value to iQOO and vivo is our hypothesis, not validated yet. We plan to try Bharosa with a few elders and track fixes done without help and the time each took."
     >
-      <div className="grid gap-14 lg:grid-cols-[440px_1fr] lg:items-start">
-        <Figure caption="The dotted box is a hypothesis we still have to test.">
+      <div className="grid gap-14 lg:grid-cols-[480px_1fr] lg:items-start">
+        <Figure tag="Fig. 7.1 · Who gains, who pays" caption="The dotted box is a hypothesis we still have to test.">
           <ValueDiagram />
         </Figure>
         <Reveal>
-          <p className="text-sm font-medium">Roadmap</p>
-          <ol className="mt-5 grid gap-7 border-l border-primary/30 pl-6">
+          <p className="spec text-cyan">Roadmap</p>
+          <ol className="mt-5 grid gap-7 border-l border-dashed border-cyan/60 pl-6">
             {road.map(([when, t, d]) => (
               <li key={t} className="relative">
-                <span className="absolute top-1.5 -left-[29px] size-2.5 rounded-full bg-primary ring-4 ring-white" />
-                <p className="text-sm text-primary">{when}</p>
+                <span className="absolute top-1.5 -left-[30px] size-2.5 rotate-45 border border-cyan bg-background" />
+                <p className="font-mono text-xs tracking-wider text-cyan uppercase">{when}</p>
                 <p className="font-semibold">{t}</p>
                 <p className="text-muted-foreground">{d}</p>
               </li>
@@ -157,12 +164,12 @@ export function Business() {
 
 export function Team() {
   return (
-    <Section id="team" eyebrow="Team" title={TEAM.name}>
+    <Section id="team" no="08" eyebrow="Team" title={TEAM.name}>
       <ul className="grid gap-8 sm:grid-cols-3">
         {TEAM.members.map((m) => (
-          <li key={m.name} className="border-t pt-5">
+          <li key={m.name} className="bp-frame p-5">
             <p className="font-semibold">{m.name}</p>
-            <p className="text-sm text-primary">{m.role}</p>
+            <p className="font-mono text-xs tracking-wider text-cyan uppercase">{m.role}</p>
             <p className="mt-1 text-sm text-muted-foreground">{m.line}</p>
           </li>
         ))}
@@ -172,34 +179,50 @@ export function Team() {
 }
 
 export function Footer() {
+  const cells: [string, string][] = [
+    ["Project", "Bharosa"],
+    ["Drawing", "Showcase site, 8 sheets"],
+    ["Event", "iQOO Builders Cup 2026 · Smart Living"],
+    ["Rev", "D · 18 Dec 2026"],
+  ]
   return (
     <footer className="border-t">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-14 sm:px-8 md:flex-row md:items-end md:justify-between">
-        <div>
-          <p className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
-            <img src="/favicon.svg" alt="" className="size-8" /> Bharosa means trust.
-          </p>
-          <p className="mt-2 max-w-md text-muted-foreground">Say what's wrong, in your own language, and the phone fixes itself.</p>
-          <p className="mt-3 text-sm text-muted-foreground">iQOO Builders Cup 2026 · Smart Living</p>
+      <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
+        <div className="grid gap-10 md:grid-cols-[1fr_auto] md:items-end">
+          <div>
+            <p className="flex items-center gap-3 text-2xl font-semibold tracking-tight">
+              <Mark className="size-8" /> Bharosa means trust.
+            </p>
+            <p className="mt-2 max-w-md text-muted-foreground">Say what's wrong, in your own language, and the phone fixes itself.</p>
+          </div>
+          <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Links">
+            {(
+              [
+                ["Code", LINKS.repo],
+                ["Pitch deck", LINKS.deck],
+                ["Feature checklist", LINKS.checklist],
+                ["Concept demo", LINKS.conceptDemo],
+              ] as const
+            ).map(([t, href]) => (
+              <a key={t} href={href} target="_blank" rel="noreferrer" className="font-medium underline decoration-cyan/60 underline-offset-4 hover:text-cyan">
+                {t}
+              </a>
+            ))}
+          </nav>
         </div>
-        <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Links">
-          {(
-            [
-              ["Code", LINKS.repo],
-              ["Pitch deck", LINKS.deck],
-              ["Feature checklist", LINKS.checklist],
-              ["Concept demo", LINKS.conceptDemo],
-            ] as const
-          ).map(([t, href]) => (
-            <a key={t} href={href} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">
-              {t}
-            </a>
+        {/* The title block, as in the corner of an engineering drawing. */}
+        <dl className="mt-10 grid grid-cols-2 border-t border-l border-(--border) md:grid-cols-4">
+          {cells.map(([k, v]) => (
+            <div key={k} className="border-r border-b border-(--border) px-4 py-3">
+              <dt className="spec text-[0.6rem] text-cyan">{k}</dt>
+              <dd className="mt-1 text-sm">{v}</dd>
+            </div>
           ))}
-        </nav>
+        </dl>
+        <p className="mt-6 text-xs text-muted-foreground">
+          Illustrations are designs, not photos of a device. Figures marked as targets are not measured yet. {TEAM.contact}
+        </p>
       </div>
-      <p className="mx-auto max-w-6xl px-5 pb-8 text-xs text-muted-foreground sm:px-8">
-        Illustrations are designs, not photos of a device. Figures marked as targets are not measured yet. {TEAM.contact}
-      </p>
     </footer>
   )
 }

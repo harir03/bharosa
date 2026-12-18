@@ -1,8 +1,9 @@
 // Hand-drawn SVG diagrams for the site, all 440 units wide so they stay
 // readable on a phone (about 0.8 scale at 360 px). Box styles carry the
-// status: solid blue = built and tested, dashed blue = built, needs a phone,
-// grey = not built yet, dotted grey = plan or hypothesis.
-import { Box, Label, Line, Svg } from "./common"
+// status: solid white = built and tested, dashed white = built, needs a phone,
+// dim = not built yet, dotted dim = plan or hypothesis. Cyan lines are
+// dimensions and callouts, as on an engineering drawing.
+import { Box, Dim, Label, Line, Svg } from "./common"
 
 export function ProblemDiagram() {
   const screens = ["Settings", "Apps", "WhatsApp", "Notifications"]
@@ -20,13 +21,14 @@ export function ProblemDiagram() {
           ))}
           <Line m={m} kind="grey" i={4} d="M100 280V300" />
           <g className="pop" style={{ ["--i" as string]: 5 }}>
-            <rect x={70} y={304} width={60} height={30} rx={15} fill="#fff" stroke="#9aa7bd" strokeWidth={1.6} />
-            <circle cx={86} cy={319} r={10} fill="#9aa7bd" />
+            <rect x={70} y={304} width={60} height={30} rx={15} fill="none" stroke="var(--grey)" strokeWidth={1.4} />
+            <circle cx={86} cy={319} r={10} fill="var(--grey)" />
           </g>
           <Label x={100} y={360} anchor="middle" className="s" i={5}>
             the switch, in English menus
           </Label>
 
+          <Dim m={m} x1={215} y1={36} x2={215} y2={334} label="4 menus, then a switch" i={6} />
           <Box x={240} y={36} w={190} h={64} title="నా వాట్సాప్ మెసేజులు" sub="రావట్లేదు" i={1} />
           <Line m={m} i={2} d="M335 100V128" />
           <Box x={240} y={130} w={190} h={56} title="Bharosa" sub="reads 5 likely causes" kind="key" i={3} />
@@ -61,6 +63,7 @@ export function PipelineDiagram() {
         <>
           <rect className="zone pop" x={0} y={0} width={440} height={612} rx={16} />
           <Label x={22} y={30}>On the phone · no INTERNET permission</Label>
+          <Dim m={m} x1={424} y1={50} x2={424} y2={584} label="7 steps · all on the phone" i={8} />
           {PIPE.map((p, k) => {
             const y = 50 + k * 80
             return (
