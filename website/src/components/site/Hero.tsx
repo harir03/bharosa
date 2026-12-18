@@ -132,7 +132,7 @@ function PhoneMock() {
     ["WhatsApp notifications: off", false],
   ]
   return (
-    <figure className="hero-in mx-auto w-full max-w-[21rem] [animation-delay:120ms]">
+    <figure className="hero-in mx-auto hidden w-full max-w-[21rem] lg:block [animation-delay:120ms]">
       <div className="relative rounded-[2.6rem] border border-[#dfe6f2] bg-white p-2.5 shadow-[0_30px_80px_-30px_rgba(29,91,216,0.35)]">
         <div className="overflow-hidden rounded-[2.1rem] border border-[#eef2f8] bg-white">
           <div className="flex items-center justify-between px-6 pt-4 text-xs text-muted-foreground">
