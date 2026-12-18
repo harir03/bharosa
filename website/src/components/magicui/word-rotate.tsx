@@ -43,13 +43,13 @@ export function WordRotate({
     <div className="overflow-hidden py-2">
       <MotionConfig reducedMotion="user">
         <AnimatePresence mode="wait">
-          <motion.h1
+          <motion.span
             key={words[index]}
             className={cn(className)}
             {...motionProps}
           >
             {words[index]}
-          </motion.h1>
+          </motion.span>
         </AnimatePresence>
       </MotionConfig>
     </div>

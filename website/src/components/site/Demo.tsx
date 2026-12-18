@@ -149,7 +149,7 @@ export function Demo() {
       id="demo"
       eyebrow="Try it"
       title="Watch one request go through, in the elder's language"
-      lead="Pick a problem and a language. The phone on the right replays the steps the app takes, using the app's own spoken lines and readout. It is an animation of the logic, not a screen recording."
+      lead="Pick a problem and a language. The phone replays the steps the app takes, using the app's own spoken lines and readout. It is an animation of the logic, not a screen recording."
     >
       <Tabs defaultValue="calls" onValueChange={() => setRun((r) => r + 1)} className="gap-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
