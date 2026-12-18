@@ -2,7 +2,12 @@ package app.bharosa
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.app.Activity
 import android.content.Intent
+import android.content.IntentSender
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -30,6 +35,9 @@ import app.bharosa.core.fix.ScreenState
 import app.bharosa.core.fix.Sound
 import app.bharosa.core.fix.SoundChange
 import app.bharosa.core.fix.SoundState
+import app.bharosa.core.fix.Storage
+import app.bharosa.core.fix.StorageAction
+import app.bharosa.core.fix.StorageState
 import app.bharosa.core.fix.Tri
 import app.bharosa.core.fix.Verdict
 import app.bharosa.recipes.Apply
@@ -85,7 +93,7 @@ interface Recipe {
 
 object Recipes {
     val all: Map<RecipeId, Recipe> = listOf(
-        CallsSilent, AppNotifications, DataSaver, TextTooSmall, ScreenDim,
+        CallsSilent, AppNotifications, DataSaver, TextTooSmall, ScreenDim, PhoneFull,
         TorchOn, SetAlarm, VolumeUp, CalendarAdd, Navigate,
     ).associateBy { it.id }
 
@@ -96,6 +104,7 @@ object Recipes {
         RecipeId.DATA_SAVER to Say("Internet not working", "इंटरनेट नहीं चल रहा", "ఇంటర్నెట్ రావట్లేదు"),
         RecipeId.TEXT_TOO_SMALL to Say("Text too small", "अक्षर छोटे हैं", "అక్షరాలు చిన్నగా ఉన్నాయి"),
         RecipeId.SCREEN_DIM to Say("Screen too dark", "स्क्रीन अंधेरी है", "స్క్రీన్ చీకటిగా ఉంది"),
+        RecipeId.PHONE_FULL to Say("Phone is full", "फ़ोन भर गया है", "ఫోన్ నిండిపోయింది"),   // needs native check
         RecipeId.TORCH_ON to Say("Turn on torch", "टॉर्च जलाओ", "టార్చ్ వెయ్యి"),
         RecipeId.SET_ALARM to Say("Alarm at 6 in the morning", "सुबह 6 बजे अलार्म", "ఉదయం 6కి అలారం"),
         RecipeId.VOLUME_UP to Say("Louder", "आवाज़ बढ़ाओ", "వాల్యూమ్ పెంచు"),
@@ -338,6 +347,66 @@ object ScreenDim : Recipe {
         val b = before ?: return nothingToUndo()
         return undoDisplay(ctx, Display.undoScreen(b, Read.screen(ctx))) { before = null }
     }
+}
+
+/**
+ * Phone full. After the yes, asks Android to move videos older than a year
+ * to the bin (MediaStore.createTrashRequest): Android shows its own dialog,
+ * so nothing moves without a second tap on Allow, and the bin keeps them
+ * about 30 days. No undo here; the person restores from Photos or Files.
+ */
+object PhoneFull : Recipe {
+    override val id = RecipeId.PHONE_FULL
+    const val TRASH_REQUEST = 4107
+    @Volatile private var before: StorageState? = null
+    @Volatile private var action: StorageAction? = null
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val p = Storage.decide(Read.storage(ctx))
+        return Check(p.fault, p.readout, p.say.say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val uris = mutableListOf<Uri>()
+        val s = Read.storage(ctx, uris)
+        val p = Storage.decide(s)
+        if (!p.fault) return Outcome(true, "Nothing to change: " + Storage.readout(s).first(), p.say.say())
+        p.blockedBy?.let { return askVideos(ctx) }
+        before = s
+        action = p.action
+        if (p.action == StorageAction.TRASH_OLD_VIDEOS && Build.VERSION.SDK_INT >= 30 && uris.isNotEmpty() && ctx is Activity) {
+            try {
+                val pi = MediaStore.createTrashRequest(ctx.contentResolver, uris, true)
+                ctx.startIntentSenderForResult(pi.intentSender, TRASH_REQUEST, null, 0, 0, 0)
+                return Outcome(false, "Asked Android to move ${uris.size} videos to the bin; its dialog is up",
+                    Storage.ANDROID_ASKS.say(), opened = true)
+            } catch (e: IntentSender.SendIntentException) {
+            } catch (e: RuntimeException) {
+            }
+        }
+        action = StorageAction.OPEN_STORAGE_PAGE
+        val ok = open(ctx, Intents.storagePage())
+        return Outcome(false, "Opened storage page: $ok", (if (ok) Storage.PAGE_GUIDE else Common.NOT_FULLY).say(), opened = ok)
+    }
+
+    /** READ_MEDIA_VIDEO is a runtime permission: Android's own prompt from the activity, else the app page. */
+    private fun askVideos(ctx: Context): Outcome {
+        if (ctx is Activity) {
+            ctx.requestPermissions(arrayOf(Read.videoPermission()), TRASH_REQUEST + 1)
+            return Outcome(false, "${Permission.VIDEOS.readout} not granted: asked with Android's prompt",
+                Common.ask(Permission.VIDEOS).say(), opened = true)
+        }
+        return askPermission(ctx, Permission.VIDEOS)
+    }
+
+    override fun verify(ctx: Context, slots: Map<String, String>): Check {
+        val b = before
+        val a = action
+        val now = Read.storage(ctx)
+        if (b == null || a == null) return Storage.verify(StorageAction.OPEN_STORAGE_PAGE, now, now).check()
+        return Storage.verify(a, b, now).check()
+    }
+    // undo: null. The bin is Android's; Photos or Files puts videos back for 30 days.
 }
 
 object TorchOn : Recipe {

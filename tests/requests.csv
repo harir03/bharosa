@@ -96,3 +96,9 @@ hi-31,hi,दोपहर 2 बजे दवाई याद दिलाना,S
 te-r-29,te,torch vaddu,NONE,
 te-30,te,వాల్యూమ్ తగ్గించు,NONE,
 te-31,te,ఈరోజుకి డాక్టర్ అపాయింట్మెంట్,CALENDAR_ADD,day=TODAY
+en-40,en,My phone is full and I can't take photos,PHONE_FULL,
+en-41,en,There is no space on my phone,PHONE_FULL,
+hi-40,hi,मेरा फ़ोन भर गया है,PHONE_FULL,
+hi-r-40,hi,phone ki memory full ho gayi,PHONE_FULL,
+te-40,te,నా ఫోన్ నిండిపోయింది,PHONE_FULL,
+te-r-40,te,phone lo space ledu,PHONE_FULL,

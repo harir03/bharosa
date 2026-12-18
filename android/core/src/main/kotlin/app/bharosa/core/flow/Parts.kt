@@ -12,6 +12,7 @@ object Parts {
         RecipeId.DATA_SAVER to Words("Internet", "इंटरनेट", "ఇంటర్నెట్"),
         RecipeId.TEXT_TOO_SMALL to Words("Text size", "अक्षरों का आकार", "అక్షరాల సైజు"),          // needs native check
         RecipeId.SCREEN_DIM to Words("Screen brightness", "स्क्रीन की रोशनी", "స్క్రీన్ వెలుతురు"),   // needs native check
+        RecipeId.PHONE_FULL to Words("Phone space", "फ़ोन की जगह", "ఫోన్ స్థలం"),                  // needs native check
         RecipeId.TORCH_ON to Words("Torch", "टॉर्च", "టార్చ్"),
         RecipeId.SET_ALARM to Words("Alarm", "अलार्म", "అలారం"),
         RecipeId.VOLUME_UP to Words("Volume", "आवाज़", "వాల్యూమ్"),
