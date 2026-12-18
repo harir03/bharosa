@@ -37,6 +37,7 @@ object Readout {
         batteryTempC: Double?,
         lastTotalMs: Double?,
         liveMs: Double?,
+        ram: Ram? = null,
     ): String = buildString {
         append(VoiceClaims.NETWORK)
         append("  ·  Heat: ").append(thermalStatus?.let { Meter.thermalName(it) } ?: "?")
@@ -44,5 +45,21 @@ object Readout {
         append("  ·  Battery: ").append(batteryPct?.let { "$it%" } ?: "?")
         append("  ·  Last request: ").append(lastTotalMs?.let { millis(it) } ?: "—")
         if (liveMs != null) append("  ·  Now: ").append(millis(liveMs))
+        ram?.let { append("  ·  ").append(ram(it)) }
+    }
+
+    /**
+     * Memory for the header: Bharosa's own PSS (Debug.getMemoryInfo) and the
+     * phone's free and total RAM (ActivityManager.MemoryInfo), in decimal GB.
+     */
+    data class Ram(val appPssKb: Long?, val phoneAvailBytes: Long?, val phoneTotalBytes: Long?)
+
+    /** "RAM: Bharosa 85 MB, phone 3.1 of 8.0 GB free"; parts the phone did not report read "?". */
+    fun ram(r: Ram): String {
+        fun gb(b: Long) = String.format(Locale.US, "%.1f", b / 1e9)
+        val app = r.appPssKb?.takeIf { it > 0 }?.let { "${(it + 512) / 1024} MB" } ?: "?"
+        val phone = if (r.phoneAvailBytes != null && r.phoneTotalBytes != null && r.phoneTotalBytes > 0)
+            "${gb(r.phoneAvailBytes)} of ${gb(r.phoneTotalBytes)} GB free" else "?"
+        return "RAM: Bharosa $app, phone $phone"
     }
 }

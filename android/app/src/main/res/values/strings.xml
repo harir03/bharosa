@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Bharosa</string>
     <string name="access_label">Bharosa</string>
-    <string name="access_summary">Presses a Settings switch for you, only after you say yes.</string>
-    <string name="access_description">Bharosa uses this to press one switch on a Settings page after you say yes, for example to turn WhatsApp notifications back on. It only reads the Settings app. It never presses Pay, Send or Delete, and it stops on lock, password, OTP and permission screens, or as soon as you touch the screen. Bharosa has no internet permission, so nothing it reads leaves the phone.</string>
+    <string name="access_summary">Presses a Settings switch for you, only after you say yes, and shows a floating mic.</string>
+    <string name="access_description">Bharosa uses this to press one switch on a Settings page after you say yes, for example to turn WhatsApp notifications back on. It also shows a round mic button over other apps: tap it to ask Bharosa, drag it to move it, hold it to hide it. It only reads the Settings app. It never presses Pay, Send or Delete, and it stops on lock, password, OTP and permission screens, or as soon as you touch the screen. Bharosa has no internet permission, so nothing it reads leaves the phone.</string>
 </resources>

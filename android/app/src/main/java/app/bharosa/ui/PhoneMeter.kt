@@ -1,10 +1,13 @@
 package app.bharosa.ui
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.Debug
 import android.os.PowerManager
+import app.bharosa.core.flow.Readout
 import app.bharosa.service
 
 /**
@@ -16,6 +19,13 @@ class PhoneMeter(private val ctx: Context) {
     data class Reading(val thermal: Int?, val batteryPct: Int?, val tempC: Double?)
 
     fun read() = Reading(thermal(), batteryPct(), batteryTempC())
+
+    /** Bharosa's own PSS (Debug.getMemoryInfo) and the phone's free and total RAM. */
+    fun ram(): Readout.Ram = try {
+        val mi = ActivityManager.MemoryInfo().also { ctx.service<ActivityManager>().getMemoryInfo(it) }
+        val dm = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }
+        Readout.Ram(dm.totalPss.toLong(), mi.availMem, mi.totalMem)
+    } catch (_: RuntimeException) { Readout.Ram(null, null, null) }
 
     /** PowerManager.THERMAL_STATUS_* (API 29+). */
     fun thermal(): Int? = try { ctx.service<PowerManager>().currentThermalStatus } catch (_: RuntimeException) { null }
