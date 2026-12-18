@@ -102,3 +102,9 @@ hi-40,hi,मेरा फ़ोन भर गया है,PHONE_FULL,
 hi-r-40,hi,phone ki memory full ho gayi,PHONE_FULL,
 te-40,te,నా ఫోన్ నిండిపోయింది,PHONE_FULL,
 te-r-40,te,phone lo space ledu,PHONE_FULL,
+en-42,en,WhatsApp messages come late,MESSAGES_LATE,package=com.whatsapp
+en-43,en,My messages only come when I open WhatsApp,MESSAGES_LATE,package=com.whatsapp
+hi-41,hi,व्हाट्सएप के मैसेज देर से आते हैं,MESSAGES_LATE,package=com.whatsapp
+hi-r-41,hi,whatsapp message late aate hain,MESSAGES_LATE,package=com.whatsapp
+te-41,te,వాట్సాప్ మెసేజులు ఆలస్యంగా వస్తున్నాయి,MESSAGES_LATE,package=com.whatsapp
+te-r-41,te,whatsapp messages late ga vastunnayi,MESSAGES_LATE,package=com.whatsapp

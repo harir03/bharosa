@@ -86,7 +86,7 @@ object AppNotif {
             "Fault: " + causes.joinToString(),
             "Plan: " + action.readout + if (blocked != null) " (blocked: needs ${blocked.readout})" else "",
         ) + if (AppNotifCause.BATTERY_OPTIMISED in causes)
-            listOf("Next if still missing: battery optimisation page (ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)") else emptyList()
+            listOf("Next if still missing or late: MESSAGES_LATE (the app's battery page, AppBattery.kt)") else emptyList()
         val say = if (action == AppNotifAction.TurnOffDnd)
             Tri("Do Not Disturb is on, so messages are hidden. Shall I turn it off?",
                 "डू नॉट डिस्टर्ब चालू है, इसलिए मैसेज छिप रहे हैं। क्या मैं इसे बंद कर दूँ?",

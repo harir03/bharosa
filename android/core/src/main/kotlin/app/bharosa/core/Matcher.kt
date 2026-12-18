@@ -14,6 +14,7 @@ enum class RecipeId(val kind: Kind) {
     // Fix: repair the phone itself
     CALLS_SILENT(Kind.FIX),        // Do Not Disturb, silent or ring volume 0
     APP_NOTIFICATIONS(Kind.FIX),   // "WhatsApp messages aren't coming"
+    MESSAGES_LATE(Kind.FIX),       // "messages come late": the app's battery limit
     DATA_SAVER(Kind.FIX),
     TEXT_TOO_SMALL(Kind.FIX),
     SCREEN_DIM(Kind.FIX),
@@ -70,6 +71,12 @@ object Matcher {
             "message", "messages", "notification", "notifications", "chat",
             "मैसेज", "मेसेज", "नोटिफिकेशन", "messege", "msg",
             "మెసేజ", "నోటిఫికేషన", "message lu", "messages raavatledu",
+        ),
+        // Only words for late or delayed: "messages" alone stays APP_NOTIFICATIONS.
+        RecipeId.MESSAGES_LATE to listOf(
+            "late", "come late", "coming late", "delayed", "delay", "only when i open", "when i open",
+            "देर से", "देरी", "लेट", "der se", "deri", "late aate", "late aa rahe", "खोलने पर", "kholne par",
+            "ఆలస్య", "లేట్", "aalasyam", "alasyam", "late ga", "late avutunnayi", "తెరిస్తేనే", "teriste ne",
         ),
         RecipeId.DATA_SAVER to listOf(
             "data saver", "internet", "data", "net", "mobile data",
@@ -145,6 +152,8 @@ object Matcher {
     private fun pairWinner(a: Match, b: Match, norm: String): RecipeId? {
         val pair = setOf(a.recipe, b.recipe)
         return when {
+            // "WhatsApp messages come late": the late words decide it.
+            pair == setOf(RecipeId.APP_NOTIFICATIONS, RecipeId.MESSAGES_LATE) -> RecipeId.MESSAGES_LATE
             RecipeId.APP_NOTIFICATIONS in pair && findApp(norm) != null -> RecipeId.APP_NOTIFICATIONS
             pair == setOf(RecipeId.TORCH_ON, RecipeId.SCREEN_DIM) -> RecipeId.TORCH_ON
             pair == setOf(RecipeId.SET_ALARM, RecipeId.CALENDAR_ADD) && Slots.day(norm) != null -> RecipeId.CALENDAR_ADD
@@ -167,6 +176,7 @@ object Matcher {
             val hits = words.filter { Slots.indexOf(tokens, it) >= 0 }.distinct()
             var bonus = 0
             if (id == RecipeId.APP_NOTIFICATIONS && findApp(norm) != null) bonus++
+            if (hits.isNotEmpty() && id == RecipeId.MESSAGES_LATE && findApp(norm) != null) bonus++
             // Slot evidence counts only beside a real keyword, so "Monday" or
             // "8" alone never picks a recipe.
             if (hits.isNotEmpty() && id == RecipeId.CALENDAR_ADD && Slots.day(norm) != null) bonus++
@@ -636,7 +646,7 @@ object Matcher {
         val shared = setOf(RecipeId.SET_ALARM, RecipeId.CALENDAR_ADD)
         val split = m.recipe in shared && others.containsAll(shared) && Slots.times(norm).size >= 2
         when (m.recipe) {
-            RecipeId.APP_NOTIFICATIONS -> findApp(norm)?.let { slots["package"] = it }
+            RecipeId.APP_NOTIFICATIONS, RecipeId.MESSAGES_LATE -> findApp(norm)?.let { slots["package"] = it }
             RecipeId.SET_ALARM -> {
                 if (split) ownTime(RecipeId.SET_ALARM, norm)?.let { put(it.hour, it.minute) } else time()
                 // "in 10 minutes": no clock hour; the alarm recipe asks for the time until it reads inMinutes.

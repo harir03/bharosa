@@ -19,6 +19,8 @@ import app.bharosa.core.fix.Alarm
 import app.bharosa.core.fix.AlarmPlan
 import app.bharosa.core.fix.AppNotif
 import app.bharosa.core.fix.AppNotifAction
+import app.bharosa.core.fix.AppBattery
+import app.bharosa.core.fix.AppBatteryState
 import app.bharosa.core.fix.Common
 import app.bharosa.core.fix.Display
 import app.bharosa.core.fix.DisplayChange
@@ -93,7 +95,7 @@ interface Recipe {
 
 object Recipes {
     val all: Map<RecipeId, Recipe> = listOf(
-        CallsSilent, AppNotifications, DataSaver, TextTooSmall, ScreenDim, PhoneFull,
+        CallsSilent, AppNotifications, MessagesLate, DataSaver, TextTooSmall, ScreenDim, PhoneFull,
         TorchOn, SetAlarm, VolumeUp, CalendarAdd, Navigate,
     ).associateBy { it.id }
 
@@ -101,6 +103,7 @@ object Recipes {
     val labels: Map<RecipeId, Say> = mapOf(
         RecipeId.CALLS_SILENT to Say("Calls not ringing", "कॉल की घंटी नहीं बज रही", "కాల్ మోగట్లేదు"),
         RecipeId.APP_NOTIFICATIONS to Say("WhatsApp messages not coming", "व्हाट्सएप मैसेज नहीं आ रहे", "వాట్సాప్ మెసేజులు రావట్లేదు"),
+        RecipeId.MESSAGES_LATE to Say("Messages come late", "मैसेज देर से आते हैं", "మెసేజులు ఆలస్యంగా వస్తున్నాయి"),   // needs native check
         RecipeId.DATA_SAVER to Say("Internet not working", "इंटरनेट नहीं चल रहा", "ఇంటర్నెట్ రావట్లేదు"),
         RecipeId.TEXT_TOO_SMALL to Say("Text too small", "अक्षर छोटे हैं", "అక్షరాలు చిన్నగా ఉన్నాయి"),
         RecipeId.SCREEN_DIM to Say("Screen too dark", "स्क्रीन अंधेरी है", "స్క్రీన్ చీకటిగా ఉంది"),
@@ -256,6 +259,36 @@ object AppNotifications : Recipe {
 }
 
 /** Data Saver, airplane mode, or no network. No public setter for any of them, so it opens the page. */
+/**
+ * Messages late: battery optimisation holds the app until it is opened.
+ * Reads it (PowerManager), opens the app's own page after the yes and says
+ * to tap Unrestricted; the person taps it. Verify reads it back.
+ */
+object MessagesLate : Recipe {
+    override val id = RecipeId.MESSAGES_LATE
+
+    private fun state(ctx: Context, slots: Map<String, String>): AppBatteryState {
+        val s = Read.appNotif(ctx, AppNotif.packageFrom(slots))
+        return AppBatteryState(s.packageName, s.appName, s.installed, s.ignoringBatteryOptimizations)
+    }
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val p = AppBattery.decide(state(ctx, slots))
+        return Check(p.fault, p.readout, p.say.say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val s = state(ctx, slots)
+        val p = AppBattery.decide(s)
+        if (!p.fault) return Outcome(true, "Nothing to change: " + p.readout.last(), p.say.say())
+        val ok = open(ctx, Intents.appBattery(s.packageName))
+        return Outcome(false, "Opened ${s.packageName} app page: $ok", (if (ok) p.guide!! else Common.NOT_FULLY).say(), opened = ok)
+    }
+
+    override fun verify(ctx: Context, slots: Map<String, String>) = AppBattery.verify(state(ctx, slots)).check()
+    // undo: null. The person chose the setting on the page.
+}
+
 object DataSaver : Recipe {
     override val id = RecipeId.DATA_SAVER
 

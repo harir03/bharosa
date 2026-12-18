@@ -9,6 +9,7 @@ object Parts {
     val NAMES: Map<RecipeId, Words> = mapOf(
         RecipeId.CALLS_SILENT to Words("Call ringing", "कॉल की घंटी", "కాల్ రింగ్"),               // needs native check
         RecipeId.APP_NOTIFICATIONS to Words("App messages", "ऐप के मैसेज", "యాప్ మెసేజులు"),       // needs native check
+        RecipeId.MESSAGES_LATE to Words("App battery limit", "ऐप की बैटरी सीमा", "యాప్ బ్యాటరీ పరిమితి"),  // needs native check
         RecipeId.DATA_SAVER to Words("Internet", "इंटरनेट", "ఇంటర్నెట్"),
         RecipeId.TEXT_TOO_SMALL to Words("Text size", "अक्षरों का आकार", "అక్షరాల సైజు"),          // needs native check
         RecipeId.SCREEN_DIM to Words("Screen brightness", "स्क्रीन की रोशनी", "స్క్రీన్ వెలుతురు"),   // needs native check
