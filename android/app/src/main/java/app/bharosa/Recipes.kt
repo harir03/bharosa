@@ -8,6 +8,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.provider.Settings
+import app.bharosa.access.BharosaAccess
 import app.bharosa.core.RecipeId
 import app.bharosa.core.fix.Alarm
 import app.bharosa.core.fix.AlarmPlan
@@ -58,8 +59,10 @@ data class Outcome(val done: Boolean, val readout: String, val say: Say, val ope
 /**
  * A tested recipe: detect the fault through a public API, then fix it with
  * the most direct API the platform allows (executor order in stack.md §3).
- * Version one has no accessibility service, so where Android gives no API
- * the recipe opens the exact Settings page and says which switch to press.
+ * Where Android gives no API the recipe opens the exact Settings page and
+ * says which switch to press. With Bharosa's accessibility service on
+ * (access/BharosaAccess.kt), APP_NOTIFICATIONS presses that switch itself
+ * after the yes, then reads it back.
  *
  * Decisions live in core/fix (pure Kotlin, JVM-tested); a recipe here only
  * reads the phone, calls the decision and applies it. All of it is
@@ -175,16 +178,20 @@ object AppNotifications : Recipe {
     override val id = RecipeId.APP_NOTIFICATIONS
     @Volatile private var lastAction: AppNotifAction? = null
     @Volatile private var filterBefore: Filter? = null
+    /** A tap job was armed by the last fix; verify reads its end. */
+    @Volatile private var tapArmed = false
 
     override fun detect(ctx: Context, slots: Map<String, String>): Check {
-        val p = AppNotif.decide(Read.appNotif(ctx, AppNotif.packageFrom(slots)))
+        val p = AppNotif.decide(Read.appNotif(ctx, AppNotif.packageFrom(slots)), canTap = BharosaAccess.connected())
         return Check(p.fault, p.readout, p.say.say())
     }
 
     override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
         val pkg = AppNotif.packageFrom(slots)
         val s = Read.appNotif(ctx, pkg)
-        val p = AppNotif.decide(s)
+        val canTap = BharosaAccess.connected()
+        val p = AppNotif.decide(s, canTap)
+        tapArmed = false
         val action = p.action ?: return Outcome(false, p.readout.last(), p.say.say())
         p.blockedBy?.let { return askPermission(ctx, it) }
         lastAction = action
@@ -200,9 +207,16 @@ object AppNotifications : Recipe {
                 Outcome(v.result == Result.PASS, "Fixed: ${action.readout}; " + v.readout.joinToString(), v.say.say())
             }
             is AppNotifAction.OpenAppNotificationPage -> {
+                // With the accessibility service on, arm the tap job first so it sees the page open.
+                val tap = canTap && BharosaAccess.arm(AppNotif.tapWant(s),
+                    "Bharosa is pressing the switch.\nPlease don't touch the screen.",
+                    "I could not press it safely.\n" + AppNotif.GUIDE.en)
                 val ok = open(ctx, Intents.appNotifications(action.pkg))
-                Outcome(false, "${action.readout}: " + if (ok) "opened" else "no page answered",
-                    (if (ok) AppNotif.GUIDE else Common.NOT_FULLY).say(), opened = ok)
+                if (tap && !ok) BharosaAccess.takeEnd()   // stops the job
+                tapArmed = tap && ok
+                Outcome(false, "${action.readout}: " + (if (ok) "opened" else "no page answered") +
+                    (if (tapArmed) "; accessibility service will press the switch" else ""),
+                    (if (!ok) Common.NOT_FULLY else if (tapArmed) AppNotif.PRESSING else AppNotif.GUIDE).say(), opened = ok)
             }
         }
     }
@@ -210,6 +224,12 @@ object AppNotifications : Recipe {
     override fun verify(ctx: Context, slots: Map<String, String>): Check {
         val s = Read.appNotif(ctx, AppNotif.packageFrom(slots))
         val action = lastAction ?: AppNotif.decide(s).action ?: return detect(ctx, slots)
+        if (tapArmed) {
+            tapArmed = false
+            val end = BharosaAccess.takeEnd()
+            val v = AppNotif.verifyTap(action, s, end)
+            return Check(v.result == Result.FAIL, v.readout + listOfNotNull(BharosaAccess.lastDetail.takeIf { end != null && it.isNotEmpty() }?.let { "Tap: $it" }), v.say.say())
+        }
         return AppNotif.verify(action, s).check()
     }
 

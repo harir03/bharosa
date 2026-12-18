@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Bharosa's accessibility service (access/BharosaAccess.kt).
+  packageNames: events come only from the Settings apps, so the service
+  never reads WhatsApp, a bank app, the keyboard or anything else.
+  Events: a new window, a change in it, and the elder touching the screen
+  (which stops a running job). No gestures, no key filtering, no screenshots.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/access_description"
+    android:summary="@string/access_summary"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeTouchInteractionStart"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds|flagIncludeNotImportantViews"
+    android:canRetrieveWindowContent="true"
+    android:notificationTimeout="100"
+    android:packageNames="com.android.settings,com.vivo.settings,com.samsung.android.settings" />
