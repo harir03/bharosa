@@ -138,7 +138,7 @@ export function Business() {
           <ol className="mt-5 grid gap-7 border-l border-primary/30 pl-6">
             {road.map(([when, t, d]) => (
               <li key={t} className="relative">
-                <span className="absolute top-1.5 -left-[1.85rem] size-2.5 rounded-full bg-primary ring-4 ring-white" />
+                <span className="absolute top-1.5 -left-[29px] size-2.5 rounded-full bg-primary ring-4 ring-white" />
                 <p className="text-sm text-primary">{when}</p>
                 <p className="font-semibold">{t}</p>
                 <p className="text-muted-foreground">{d}</p>

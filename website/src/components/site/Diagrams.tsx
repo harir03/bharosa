@@ -111,9 +111,12 @@ export function LadderDiagram() {
           <Label x={180} y={410} className="s" i={4}>no match</Label>
 
           <Line m={m} kind="grey" i={2} d="M40 33H16V239H38" />
-          <text className="s pop" x={12} y={150} transform="rotate(-90 12 150)" textAnchor="middle" style={{ ["--i" as string]: 2 }}>
-            hot phone skips
-          </text>
+          {/* The rotation sits on a group: .pop animates transform on the text itself. */}
+          <g transform="rotate(-90 11 136)">
+            <text className="xs pop" x={11} y={136} textAnchor="middle" style={{ ["--i" as string]: 2 }}>
+              hot phone skips
+            </text>
+          </g>
 
           {ys.map((y, k) => (
             <Line key={y} m={m} i={k + 2} end={false} d={`M300 ${y + 31}H372`} />
