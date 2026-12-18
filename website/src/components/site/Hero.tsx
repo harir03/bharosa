@@ -104,9 +104,27 @@ function PhoneMock() {
       setStep(5)
       return
     }
-    // Starts as the loading screen fades, then one beat per row.
-    const ts = [1500, 2100, 2700, 3400, 4300].map((t, k) => window.setTimeout(() => setStep(k + 1), t))
-    return () => ts.forEach(clearTimeout)
+    // Starts once the loading screen fades (main.tsx adds "ready"), then one beat per row.
+    let ts: number[] = []
+    const start = () => {
+      ts = [700, 1300, 1900, 2600, 3500].map((t, k) => window.setTimeout(() => setStep(k + 1), t))
+    }
+    const root = document.documentElement
+    let mo: MutationObserver | undefined
+    if (root.classList.contains("ready")) start()
+    else {
+      mo = new MutationObserver(() => {
+        if (root.classList.contains("ready")) {
+          mo?.disconnect()
+          start()
+        }
+      })
+      mo.observe(root, { attributes: true, attributeFilter: ["class"] })
+    }
+    return () => {
+      mo?.disconnect()
+      ts.forEach(clearTimeout)
+    }
   }, [])
   const checks: [string, boolean][] = [
     ["Airplane mode: off", true],

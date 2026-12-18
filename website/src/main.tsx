@@ -16,14 +16,18 @@ createRoot(document.getElementById("root")!).render(
 
 // Fade the loading screen out once the fonts are in, but show the mark for at
 // least 1.2 s after the page started loading so the draw-in finishes, and never wait more than 3 s.
+// The hero rises in as the loading screen fades (see .hero-in in index.css).
+const ready = () => document.documentElement.classList.add("ready")
 const boot = document.getElementById("boot")
-if (boot) {
+if (!boot) ready()
+else {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
   const min = reduced ? 0 : 1200
   const hide = () => {
     const wait = Math.max(0, min - performance.now())
     window.setTimeout(() => {
       boot.classList.add("done")
+      ready()
       window.setTimeout(() => boot.remove(), 500)
     }, wait)
   }
