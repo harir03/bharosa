@@ -1,0 +1,4 @@
+node_modules
+dist
+public/*.apk
+.vercel
