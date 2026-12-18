@@ -16,12 +16,13 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import app.bharosa.access.BharosaAccess
 import app.bharosa.core.flow.VoiceClaims
 import app.bharosa.core.flow.Words
 import app.bharosa.service
 
 /**
- * First-run screen: the three permissions Bharosa needs, each with one plain
+ * First-run screen: the permissions Bharosa needs (the fourth, Accessibility, is optional), each with one plain
  * sentence of why in Telugu, Hindi and English, and a button that opens the
  * right page. Shown until the person taps Start; remembered in
  * SharedPreferences. Reopened from the Permissions button on the home screen.
@@ -74,6 +75,17 @@ class FirstRun(private val activity: Activity, private val onDone: () -> Unit) {
             ),
             { canWriteSettings(activity) },
             { open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + activity.packageName))) },
+        ),
+        Item(
+            Words("Accessibility (optional)", "सुलभता (ज़रूरी नहीं)", "యాక్సెసిబిలిటీ (తప్పనిసరి కాదు)"),  // needs native check
+            Words(
+                "So Bharosa can press a Settings switch for you after you say yes. " +
+                    "If the switch is greyed out: App info, the three dots, Allow restricted settings.",
+                "ताकि आपके हाँ कहने पर भरोसा सेटिंग का स्विच खुद दबा सके। अगर स्विच धुंधला हो: ऐप की जानकारी, तीन बिंदु, 'Allow restricted settings'।",  // needs native check
+                "మీరు సరే అన్నాక భరోసా సెట్టింగ్స్ స్విచ్ తనే నొక్కడానికి. స్విచ్ పని చేయకపోతే: యాప్ సమాచారం, మూడు చుక్కలు, 'Allow restricted settings'.",  // needs native check
+            ),
+            { BharosaAccess.enabledInSettings(activity) },
+            { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
         ),
     )
 
@@ -133,9 +145,9 @@ class FirstRun(private val activity: Activity, private val onDone: () -> Unit) {
         col.addView(TextView(activity).apply { text = "Bharosa"; textSize = 32f; setTypeface(typeface, Typeface.BOLD) })
         col.addView(TextView(activity).apply {
             textSize = 18f
-            text = "భరోసా పని చేయడానికి ఈ మూడు అనుమతులు కావాలి.\n" +   // needs native check
-                "भरोसा को काम करने के लिए ये तीन अनुमतियाँ चाहिए।\n" +    // needs native check
-                "Bharosa needs these three permissions to work."
+            text = "భరోసా పని చేయడానికి ఈ అనుమతులు కావాలి.\n" +   // needs native check
+                "भरोसा को काम करने के लिए ये अनुमतियाँ चाहिए।\n" +    // needs native check
+                "Bharosa needs these permissions to work."
             setPadding(0, dp(8), 0, dp(8))
         })
         for (item in items) {
