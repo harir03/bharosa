@@ -124,6 +124,14 @@ object AppNotif {
     fun tapWant(s: AppNotifState) = app.bharosa.core.access.TapWant(
         mustShow = listOf(s.appName), labels = switchLabels(s.appName), turnOn = true)
 
+    /** Guided mode, when the tap job could not press the switch: point at it and wait for the person to turn it on. */
+    fun guideWant(s: AppNotifState) = app.bharosa.core.access.GuideWant(
+        steps = listOf(app.bharosa.core.access.GuideStep(switchLabels(s.appName), GUIDE, wantChecked = true)),
+        mustShow = listOf(s.appName),
+        done = Tri("Done. ${s.appName} notifications are on.", "हो गया। ${s.appName} के नोटिफिकेशन चालू हैं।",
+            "అయిపోయింది. ${s.appName} నోటిఫికేషన్లు ఆన్ అయ్యాయి."), // needs native check (hi, te)
+    )
+
     /** Said while Bharosa presses the switch itself. */
     val PRESSING = Tri("I am pressing the switch now. Please don't touch the screen.",
         "मैं अभी स्विच दबा रहा हूँ। कृपया स्क्रीन को न छुएँ।",      // needs native check

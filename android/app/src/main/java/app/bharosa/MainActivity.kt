@@ -120,6 +120,7 @@ class MainActivity : Activity() {
         model = ModelEngine.create(this)
         flow = Flow(port, Ladder(listOf(ModelPicker { modelAnswers[it.trim()] }, KeywordPicker()))) { hot() }
         voices = Voices.create(this, ::line)
+        app.bharosa.access.BharosaAccess.lang = lang.tag
         voices.input.prepare(lang)
         readEngine()
         home = buildHome()
@@ -475,6 +476,7 @@ class MainActivity : Activity() {
                 text = l.label; textSize = 18f; isAllCaps = false
                 setOnClickListener {
                     lang = l
+                    app.bharosa.access.BharosaAccess.lang = l.tag
                     voices.input.prepare(l)          // load the speech model for this language early, if there is one
                     readEngine()
                     refreshHeader()

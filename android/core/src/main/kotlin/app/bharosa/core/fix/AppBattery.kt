@@ -46,6 +46,32 @@ object AppBattery {
         "'ऐप बैटरी उपयोग' या 'बैटरी' दबाइए, फिर 'अप्रतिबंधित' या 'बैकग्राउंड में चलने दें' चुनिए।",        // needs native check
         "'యాప్ బ్యాటరీ వినియోగం' లేదా 'బ్యాటరీ' నొక్కండి, తర్వాత 'అపరిమితం' లేదా 'బ్యాక్‌గ్రౌండ్‌లో అనుమతించు' ఎంచుకోండి.") // needs native check
 
+    /**
+     * Guided mode for the app's battery page, one step a page: App info >
+     * "App battery usage" (or "Battery") > on Android 15+ "Allow background
+     * usage" > "Unrestricted". On Android 12 to 14 the options show at once,
+     * and the furthest step on screen wins, so the guide points straight at
+     * Unrestricted. Labels for vivo/OriginOS and the Hindi and Telugu wordings
+     * are assumed until read off a phone (needs native check).
+     */
+    fun guideWant(s: AppBatteryState) = app.bharosa.core.access.GuideWant(
+        steps = listOf(
+            app.bharosa.core.access.GuideStep(
+                listOf("App battery usage", "Battery", "ऐप बैटरी उपयोग", "बैटरी", "యాప్ బ్యాటరీ వినియోగం", "బ్యాటరీ"),
+                Tri("Tap 'App battery usage'.", "'ऐप बैटरी उपयोग' दबाइए।", "'యాప్ బ్యాటరీ వినియోగం' నొక్కండి.")), // needs native check
+            app.bharosa.core.access.GuideStep(
+                listOf("Allow background usage", "Allow background activity", "बैकग्राउंड में उपयोग की अनुमति दें", "బ్యాక్‌గ్రౌండ్ వినియోగాన్ని అనుమతించు"),
+                Tri("Tap 'Allow background usage'.", "'बैकग्राउंड में उपयोग की अनुमति दें' दबाइए।", "'బ్యాక్‌గ్రౌండ్ వినియోగాన్ని అనుమతించు' నొక్కండి.")), // needs native check
+            app.bharosa.core.access.GuideStep(
+                listOf("Unrestricted", "अप्रतिबंधित", "అపరిమితం"),
+                Tri("Choose 'Unrestricted'.", "'अप्रतिबंधित' चुनिए।", "'అపరిమితం' ఎంచుకోండి."), // needs native check
+                wantChecked = true),
+        ),
+        mustShow = listOf(s.appName),
+        done = Tri("Done. ${s.appName} can run in the background now.", "हो गया। ${s.appName} अब बैकग्राउंड में चल सकता है।",
+            "అయిపోయింది. ${s.appName} ఇప్పుడు బ్యాక్‌గ్రౌండ్‌లో నడుస్తుంది."), // needs native check
+    )
+
     /** Read back after the page: PASS when Android no longer holds the app, FAIL when it still does. */
     fun verify(after: AppBatteryState): Verdict =
         if (after.ignoringBatteryOptimizations) Verdict(Result.PASS, listOf(Common.verifyLine(Result.PASS, "battery optimisation off for ${after.packageName}")),
