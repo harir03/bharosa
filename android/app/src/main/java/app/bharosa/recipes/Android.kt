@@ -239,6 +239,11 @@ object Intents {
         NetPage.INTERNET -> listOf(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY), Intent(Settings.ACTION_WIRELESS_SETTINGS))
     }
 
+    /** The app's own info page (battery is one tap in), then Android's list of battery-optimised apps. */
+    fun appBattery(pkg: String): List<Intent> = listOf(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")),
+        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+
     fun storagePage(): List<Intent> = listOf(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS),
         Intent("android.os.storage.action.MANAGE_STORAGE"), Intent(Settings.ACTION_SETTINGS))
 

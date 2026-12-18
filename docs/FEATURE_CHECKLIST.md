@@ -11,15 +11,15 @@ Status, exactly one per row:
 
 There is no Android SDK, no emulator and no phone here, and Google's Maven is blocked (403 again on 17 Dec, round 3), so no APK was built and no Robolectric or Maestro test ran. Test counts and the exact command are in `docs/TEST_REPORT.md`.
 
-Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app pattern from `docs/REFERENCES.md` that would close them. A plan note does not change a row's status. On 18 Dec six rows moved from not built to phone-only (marked *(18 Dec)*): the accessibility service that presses the WhatsApp notification switch. Later on 18 Dec five more moved: phone full (two rows), the side key, the Quick Settings tile (phone-only) and asking only what is missing (tested here). Before them: 20 / 41 / 26 / 20. A fallback APK now exists (`tools/apk-nosdk/build.sh`), but nothing has run it on a phone. Commit hashes in this file are from before the 17 Dec history rewrite (all commits now authored as Hari), so they no longer exist on GitHub; the backup bundle keeps them.
+Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app pattern from `docs/REFERENCES.md` that would close them. A plan note does not change a row's status. On 18 Dec six rows moved from not built to phone-only (marked *(18 Dec)*): the accessibility service that presses the WhatsApp notification switch. Later on 18 Dec five more moved: phone full (two rows), the side key, the Quick Settings tile (phone-only) and asking only what is missing (tested here), then the battery step for late messages (phone-only). Before them: 20 / 41 / 26 / 20. A fallback APK now exists (`tools/apk-nosdk/build.sh`), but nothing has run it on a phone. Commit hashes in this file are from before the 17 Dec history rewrite (all commits now authored as Hari), so they no longer exist on GitHub; the backup bundle keeps them.
 
 ## Totals
 
 | Status | Rows |
 |---|---|
 | **built + tested here** | 21 |
-| **built, phone-only (untested)** | 45 |
-| **not built** | 21 |
+| **built, phone-only (untested)** | 46 |
+| **not built** | 20 |
 | **claim/plan only** | 20 |
 | Total | 107 |
 
@@ -58,7 +58,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
 | Messages stopped: app notifications off | S4, S9, site | **built, phone-only (untested)** | See slide 3 row; opens the page, does not flip the switch itself |
-| Messages stopped: battery optimisation fixed | S4, site ('Unrestricted' tapped) | **not built** | Detected (AppNotif.kt:64) and named as a readout hint only ('Next if still missing: battery optimisation page', AppNotif.kt decide); no recipe step opens or changes it |
+| Messages stopped: battery optimisation fixed | S4, site ('Unrestricted' tapped) | **built, phone-only (untested)** | *(18 Dec)* MESSAGES_LATE ('WhatsApp messages come late', in three languages): reads PowerManager.isIgnoringBatteryOptimizations, after the yes opens the app's own page and says to tap Unrestricted; the person taps it (Bharosa does not press it yet). Verify reads it back (AppBatteryTest 6) |
 | Messages stopped / no internet: Data Saver | S4, S9, site | **built, phone-only (untested)** | DATA_SAVER: detected (NetworkTest); no public setter, so Bharosa opens the Data Saver page and says which switch; maestro fix_data_saver.yaml not run |
 | No internet: airplane mode | S4, site (site turns it off itself) | **built, phone-only (untested)** | Detected first (Network.kt causes, NetworkTest); Bharosa opens the airplane page, the person turns it off. On stage the phone is in airplane mode for the whole demo, so 'internet not working' will name airplane mode first |
 | No internet: mobile data off | S4, site | **built, phone-only (untested)** | NO_NETWORK cause opens the internet panel (Network.kt, NetworkTest); no switch flipped by Bharosa |

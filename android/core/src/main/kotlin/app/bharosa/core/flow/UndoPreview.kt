@@ -31,6 +31,11 @@ object UndoPreview {
             "डू नॉट डिस्टर्ब फिर से चालू होगा, ऐप के मैसेज की आवाज़ नहीं आएगी",  // needs native check
             "డూ నాట్ డిస్టర్బ్ మళ్ళీ ఆన్ అవుతుంది, యాప్ మెసేజుల శబ్దం రాదు",      // needs native check
         ),
+        RecipeId.MESSAGES_LATE to Words(
+            "the battery setting stays as it is, because you chose it on the page yourself",
+            "बैटरी की सेटिंग वैसी ही रहेगी, क्योंकि आपने उसे पेज पर खुद चुना है",        // needs native check
+            "బ్యాటరీ సెట్టింగ్ అలాగే ఉంటుంది, ఎందుకంటే మీరే ఆ పేజీలో ఎంచుకున్నారు",      // needs native check
+        ),
         RecipeId.TEXT_TOO_SMALL to Words(
             "the letters will be small again",
             "अक्षर फिर से छोटे हो जाएँगे",                               // needs native check
