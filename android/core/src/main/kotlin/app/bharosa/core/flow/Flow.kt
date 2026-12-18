@@ -120,6 +120,12 @@ interface FlowPort {
     fun undo(id: RecipeId): Did? = null
     /** How long to wait after a fix before verify, for a recipe whose change lands a moment later (the clock app). */
     fun verifyDelayMs(id: RecipeId): Long = 0
+    /**
+     * The one detail this request lacks and Bharosa should ask for alone
+     * (app.bharosa.core.fix.FollowUp.of). Null skips the follow-up; the phone's
+     * port answers with FollowUp.of.
+     */
+    fun missing(id: RecipeId, slots: Map<String, String>): app.bharosa.core.fix.Missing? = null
     /** Calls [then] after [ms] on the flow's thread, without blocking it. */
     fun later(ms: Long, then: () -> Unit) = then()
 
@@ -190,6 +196,8 @@ class Flow internal constructor(
         var said: Words? = null
         var fixRan = false
         val ranFix = mutableListOf<Pick>()
+        /** Recipes already asked for a missing detail in this request ([FollowUp]); asked once each. */
+        val askedMissing = mutableSetOf<RecipeId>()
     }
 
     /** True from heard/tapped until the request's Total step. */
@@ -314,6 +322,10 @@ class Flow internal constructor(
     private fun run(r: Req, p: Pick) {
         r.pick = p
         if (r.first == null) r.first = p
+        if (p.recipe !in r.askedMissing) {
+            val m = try { port.missing(p.recipe, p.slots) } catch (e: Exception) { null }
+            if (m != null) { followUp(r, p, m); return }
+        }
         r.fixRan = false
         r.said = null
         val t = port.monoNanos()
@@ -332,6 +344,68 @@ class Flow internal constructor(
             return
         }
         speak(r, question(p) ?: if (found.say.isBlank()) SHALL_I else found.say) { ask(r, p) }
+    }
+
+    /**
+     * Asks only for the missing detail ([FollowUp]), listens once, and runs the
+     * part again with the detail added. Nothing changes here: the yes question
+     * still comes after, with the full read-back. "No" ends the part; silence
+     * or an answer with no time goes on as before the follow-up existed.
+     */
+    private fun followUp(r: Req, p: Pick, m: app.bharosa.core.fix.Missing) {
+        r.askedMissing += p.recipe
+        record(r, Stage.INFO, m.readout, null)
+        val q = Words(m.question.en, m.question.hi, m.question.te)
+        speak(r, q) {
+            val t = port.monoNanos()
+            val w = port.wallMillis()
+            r.asking = true
+            var closed = false
+            fun close(note: String) {
+                closed = true
+                r.asking = false
+                port.stopAsking()
+                r.waitedNanos += port.monoNanos() - t
+                record(r, Stage.ASK, "Waited for the missing ${m.slot}", ms(t))
+                record(r, Stage.ANSWER, note, null)
+            }
+            port.askYes(once { reply ->
+                if (closed || current !== r || r.pick !== p) return@once
+                if (olderThan(t, w, ASK_LIMIT_MS)) {
+                    close("UNCLEAR (no answer within ${ASK_LIMIT_MS / 1000} s; a late answer was ignored)")
+                    speak(r, ASK_RAN_OUT) { partEnd(r, Ending.UNCLEAR) }
+                    return@once
+                }
+                val text = (reply as? Reply.Spoken)?.text.orEmpty()
+                val filled = if (reply is Reply.Spoken) app.bharosa.core.fix.FollowUp.fill(p.recipe, p.slots, text) else null
+                val said = when (reply) {
+                    is Reply.Spoken -> if (text.isBlank()) "voice, nothing heard" else "voice \"$text\""
+                    is Reply.Tapped -> "tap ${reply.answer}"
+                }
+                when {
+                    filled != null -> {
+                        close("Missing ${m.slot} given ($said): ${filled["hour"]}:${filled["minute"]?.padStart(2, '0')}")
+                        run(r, p.copy(slots = filled))
+                    }
+                    (reply is Reply.Tapped && reply.answer == Confirm.Answer.NO) ||
+                        (reply is Reply.Spoken && Confirm.read(text) == Confirm.Answer.NO) -> {
+                        close("NO ($said)")
+                        speak(r, SAID_NO) { partEnd(r, Ending.DECLINED) }
+                    }
+                    else -> {
+                        close("No ${m.slot} in the answer ($said); going on without it")
+                        val nc = app.bharosa.core.fix.FollowUp.NOT_CAUGHT
+                        speak(r, Words(nc.en, nc.hi, nc.te)) { run(r, p) }
+                    }
+                }
+            })
+            port.later(ASK_LIMIT_MS) {
+                if (!closed && current === r && r.pick === p && olderThan(t, w, ASK_LIMIT_MS)) {
+                    close("UNCLEAR (no answer within ${ASK_LIMIT_MS / 1000} s)")
+                    speak(r, ASK_RAN_OUT) { partEnd(r, Ending.UNCLEAR) }
+                }
+            }
+        }
     }
 
     private fun ask(r: Req, p: Pick) = gate(r, { r.pick === p }) { fix(r, p) }

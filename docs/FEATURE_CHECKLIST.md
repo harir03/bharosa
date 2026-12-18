@@ -11,15 +11,15 @@ Status, exactly one per row:
 
 There is no Android SDK, no emulator and no phone here, and Google's Maven is blocked (403 again on 17 Dec, round 3), so no APK was built and no Robolectric or Maestro test ran. Test counts and the exact command are in `docs/TEST_REPORT.md`.
 
-Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app pattern from `docs/REFERENCES.md` that would close them. A plan note does not change a row's status. On 18 Dec six rows moved from not built to phone-only (marked *(18 Dec)*): the accessibility service that presses the WhatsApp notification switch. A fallback APK now exists (`tools/apk-nosdk/build.sh`), but nothing has run it on a phone. Commit hashes in this file are from before the 17 Dec history rewrite (all commits now authored as Hari), so they no longer exist on GitHub; the backup bundle keeps them.
+Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app pattern from `docs/REFERENCES.md` that would close them. A plan note does not change a row's status. On 18 Dec six rows moved from not built to phone-only (marked *(18 Dec)*): the accessibility service that presses the WhatsApp notification switch. Later on 18 Dec five more moved: phone full (two rows), the side key, the Quick Settings tile (phone-only) and asking only what is missing (tested here). Before them: 20 / 41 / 26 / 20. A fallback APK now exists (`tools/apk-nosdk/build.sh`), but nothing has run it on a phone. Commit hashes in this file are from before the 17 Dec history rewrite (all commits now authored as Hari), so they no longer exist on GitHub; the backup bundle keeps them.
 
 ## Totals
 
 | Status | Rows |
 |---|---|
-| **built + tested here** | 20 |
-| **built, phone-only (untested)** | 41 |
-| **not built** | 26 |
+| **built + tested here** | 21 |
+| **built, phone-only (untested)** | 45 |
+| **not built** | 21 |
 | **claim/plan only** | 20 |
 | Total | 107 |
 
@@ -64,7 +64,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | No internet: mobile data off | S4, site | **built, phone-only (untested)** | NO_NETWORK cause opens the internet panel (Network.kt, NetworkTest); no switch flipped by Bharosa |
 | No internet: wrong network mode | S4 | **not built** | No network-mode check in Network.kt |
 | Can't hear calls: DND, silent, vibrate, ring volume 0 | S4, S9, video | **built + tested here** | Decision and undo: SoundTest.everyCombinationFixesToPass, undoOrderIsVolumeRingerFilter; applying it is phone-only (separate row, slide 1) |
-| Phone full: finds old videos, asks before deleting | S4 (concept screen), site 'storage full' scene, video 'Delete 240 old videos' | **not built** | No storage recipe in RecipeId (core/Matcher.kt:13-27); the site shows it on a mock |
+| Phone full: finds old videos, asks before deleting | S4 (concept screen), site 'storage full' scene, video 'Delete 240 old videos' | **built, phone-only (untested)** | *(18 Dec)* PHONE_FULL: StatFs free space and a MediaStore count of videos older than a year, not favourites (Storage.kt, StorageTest 10). After the yes it moves them to the bin with MediaStore.createTrashRequest, so Android asks again in its own dialog and the bin keeps them about 30 days; it never deletes. Android 10 or no old videos: opens the storage page. Not run on a phone |
 | Doctor's visit in the calendar | S4, S9 | **built, phone-only (untested)** | See slide 3 row |
 | Route to the hospital | S4, site, video | **built, phone-only (untested)** | NAVIGATE: Route.plan → geo: URI, then google.navigation:, then an https maps search (DoPlansTest.routeDefaultsToHospital, hospitalWordsInEveryScriptBecomeHospital); opens a maps app; asks a yes first, like every recipe (Risk, review B8) |
 | Spoken yes before risky steps (risk gate) | S4, S6, S7, S11, S13, site, video | **built + tested here** | Risk.needsYes: every recipe, Fix and Do (review B8; DoPlansTest.whichRecipesNeedAYes, ButtonsAndRiskTest.everyFixNeedsAYes, noUnclearAndSilenceNeverFixAnyRecipeThatNeedsAYes, FlowTest.noNeverFixes). No recipe sends, pays, deletes, calls or shares in version one. *(01b4722)* The round-2 bugs ('do not do it', 'ok, not now', 'haan nahin' read as YES) are fixed and ConfirmEdgeTest passes un-ignored; Round3ConfirmTest adds mixed, deferred, laughing and Telugu joined-don't answers. Round-3 bug 'na karo' read as YES is fixed (Round3ConfirmTest.naBeforeTheVerbIsNo passes). Since round 4 a yes is a whitelist: any unknown word reads UNCLEAR (ConfirmWhitelistTest) |
@@ -81,8 +81,8 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 |---|---|---|---|
 | Every recipe published as an Android AppFunction | S5, S6, S7, S11, site, video | **not built** | No AppFunction code anywhere in android/ (grep 'AppFunction': no hits) |
 | vivo Blue Heart accepts AppFunctions in China | S5, site | **claim/plan only** | External fact from the deck notes; not checked by the tester |
-| Opened from the side key as the default digital assistant | S5, S7, site, video 'She holds the side key' | **not built** | No RoleManager/ROLE_ASSISTANT, VoiceInteractionService or ACTION_ASSIST in the manifest or code (grep: no hits); launcher activity only. Plan: digital-assistant service as in reference app C (REFERENCES.md, Open Bharosa) |
-| Home-screen tile | S5, S7, site | **not built** | No TileService, shortcut or widget (grep: no hits); the launcher icon only. Plan: Quick Settings tile and home widget as in reference app A (REFERENCES.md) |
+| Opened from the side key as the default digital assistant | S5, S7, site, video 'She holds the side key' | **built, phone-only (untested)** | *(18 Dec)* MainActivity answers ACTION_ASSIST and VOICE_COMMAND and starts listening (listenIfAsked). Not checked: whether Android lets it be picked as the Digital assistant app without a VoiceInteractionService, and whether the iQOO side key sends ACTION_ASSIST |
+| Home-screen tile | S5, S7, site | **built, phone-only (untested)** | *(18 Dec)* Quick Settings tile 'Ask Bharosa' (ui/AskTile.kt) opens Bharosa listening; no home-screen widget yet |
 | Floating mic | S7, site | **not built** | Not in the code |
 | Intents and Settings panels for alarms, calendar, maps and fixes | S5, S6, S7, site | **built, phone-only (untested)** | recipes/Android.kt Intents (alarm, event, route, Settings pages); IntentsTest in app/src/test is Robolectric, not run here |
 | Secure-settings permission granted once over adb (WRITE_SECURE_SETTINGS) | S5, S7, site | **not built** | Manifest asks WRITE_SETTINGS and ACCESS_NOTIFICATION_POLICY only; no code writes Settings.Secure/Global |
@@ -141,7 +141,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Compound request parsed: daily 8 PM alarm + Friday eye doctor from one sentence (Telugu, Hindi, English) | S9, site finale text, video | **built + tested here** | CompoundTest (12), CompoundEdgeTest (8), Round3CompoundTest (5 passing) incl. Roman Telugu, mixed script, and *(01b4722)* a Fix beside a Do (both, Do first); LadderTest.pickAllGivesTheCompound. BUG: a negated clause still runs ('set an alarm at 7 and don't turn on the torch' turns the torch on, Round3CompoundTest, @Ignore) |
 | Compound request carried out on the screen (both read back for a yes) | S9, video | **built, phone-only (untested)** | *(01b4722)* The screen runs Flow with the Ladder, every request in the sentence, each with its own yes; the flow side is tested (IntegrationFlowTest, Round3CompoundTest.fixAndDoRunInTheFlowWithTwoYeses); maestro compound_slide9.yaml not run (no device) |
 | Each read-back asks for a yes (alarm, calendar) | S9 | **built + tested here** | Alarm.ask, Event.ask (DoPlansTest.eyeDoctorOnFriday, CalendarDayEdgeTest.readBackNamesTheFullDateSoAWrongWeekIsCaught, AlarmTimeEdgeTest.spokenReadBackAroundMidnightAndNoon) |
-| Video: asks only what is missing ('What time on Friday?') | video v1 and v2 | **not built** | Event.plan defaults to 10:00 when no hour is heard (DoPlans.kt Event); no follow-up question |
+| Video: asks only what is missing ('What time on Friday?') | video v1 and v2 | **built + tested here** | *(18 Dec)* FollowUp.kt: an alarm or calendar entry with no time asks for the time alone ('What time on Friday?'), keeps the day and title, then asks the usual yes with the full read-back; 'no' ends it, silence runs out, asked once (FollowUpTest 6, FollowUpFlowTest 9). On the screen it is phone-only |
 | Big screen: each step readout | S9, site | **built + tested here** | Readout.line (ReadoutMeterTest.readoutLineShowsTimeStageTextAndDuration), every stage recorded (FlowTest) |
 | Big screen: live timer | S9, site | **built, phone-only (untested)** | Flow.elapsedMs tested (FlowTest, lines 316-320); the 100 ms ticker is in MainActivity (phone-only) |
 | Big screen: tokens/s | S9, site | **not built** | Status line prints 'tokens/s —' (MainActivity.refreshHeader); no model |
@@ -209,7 +209,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 |---|---|---|---|
 | 'Then it opens Settings and fixes it itself' (taps the switch) | video v1 and v2 (toggle shot) | **built, phone-only (untested)** | *(18 Dec)* Opens the page, shows a ring round the switch for 0.9 s (Overlay.kt, takes no touches), presses it, returns to Bharosa. Not run on a phone |
 | 'Fixed offline, in seconds. One word undoes it.' | video | **built, phone-only (untested)** | *(01b4722)* Spoken undo is built, but it is the word and then a yes (review B1), not one word; the Undo button is one tap (slide 4 rows). Not run on a phone |
-| Delete 240 old videos after a spoken yes; 'No, not now' → nothing deleted | video v1 | **not built** | No storage recipe. *(01b4722)* Confirm.read now reads 'ok, not now' and 'No, not now.' as NO (ConfirmEdgeTest) |
+| Delete 240 old videos after a spoken yes; 'No, not now' → nothing deleted | video v1 | **built, phone-only (untested)** | *(18 Dec)* PHONE_FULL (slide 4 row) moves them to the bin after the yes and Android's own dialog, rather than deleting; StorageTest checks the spoken line ('240 videos older than a year, 9.0 GB'). 'No, not now' is NO (ConfirmEdgeTest) |
 | Confirms aloud in Telugu what it did | video | **built, phone-only (untested)** | Alarm.done / Event.guide Telugu lines (needs native check); TTS phone-only |
 | 'Speech recognised on the phone. Nothing is uploaded.' | video | **built, phone-only (untested)** | See slide 6 IndicConformer row. *(01b4722)* True only when the sherpa-onnx model for that language is on the phone; otherwise Android's recognizer listens and may upload unless airplane mode is on, and the app's own first-run screen now says so (VoiceClaims.MIC_WHY) |
 

@@ -54,6 +54,10 @@ object Spoken {
     private val MONTH_TE = listOf("జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జూలై",   // needs native check
         "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్", "నవంబర్", "డిసెంబర్")
 
+    /** en "Friday", hi "शुक्रवार", te "శుక్రవారం". */
+    fun weekday(d: DayOfWeek): Tri = Tri(d.name.lowercase().replaceFirstChar { it.uppercase() },
+        WEEKDAY_HI.getValue(d), WEEKDAY_TE.getValue(d))
+
     /** en "Friday, 25 December", hi "शुक्रवार, 25 दिसंबर", te "శుక్రవారం, 25 డిసెంబర్". */
     fun date(d: LocalDate): Tri {
         val en = d.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
