@@ -18,10 +18,10 @@ Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app patt
 | Status | Rows |
 |---|---|
 | **built + tested here** | 23 |
-| **built, phone-only (untested)** | 53 |
+| **built, phone-only (untested)** | 54 |
 | **not built** | 14 |
 | **claim/plan only** | 20 |
-| Total | 110 |
+| Total | 111 |
 
 Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow logic, built + tested here); three rows moved from not built to built, phone-only (undo on the screen, compound request on the screen, the video's "one word undoes it"). Before: 19 / 32 / 35 / 20 = 106.
 
@@ -60,6 +60,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Messages stopped: app notifications off | S4, S9, site | **built, phone-only (untested)** | See slide 3 row; opens the page, does not flip the switch itself |
 | Messages stopped: battery optimisation fixed | S4, site ('Unrestricted' tapped) | **built, phone-only (untested)** | *(18 Dec)* MESSAGES_LATE ('WhatsApp messages come late', in three languages): reads PowerManager.isIgnoringBatteryOptimizations, after the yes opens the app's own page and says to tap Unrestricted; the person taps it (Bharosa does not press it yet). Verify reads it back (AppBatteryTest 6). *(18 Dec, later)* With the accessibility service on, guided mode points at 'App battery usage', then 'Allow background usage', then 'Unrestricted' and speaks each step (rows below) |
 | Guided mode: shows which button to press where Bharosa can't or may not press it | Hari's ask, 18 Dec | **built, phone-only (untested)** | *(18 Dec)* access/BharosaAccess.kt + Overlay.kt: a pulsing yellow ring and an arrow on the control, the step captioned and spoken (TextToSpeech in the service, in the chosen language), 'Done' and back to Bharosa when the screen shows the change; Bharosa's verify then reads the setting. Used by late messages (battery), Data Saver and airplane mode, and by the notification switch when the tap job stops. Needs the accessibility service on; without it the step is only spoken. Not run on a phone; Settings labels on OriginOS assumed |
+| Elder-first home screen on the phone's own theme (light/dark, Material You colours), Yes/No under the question, mic first, details tucked away | Hari's ask, 18 Dec | **built, phone-only (untested)** | *(18 Dec)* ui/Kit.kt (Material 3 colour roles from the phone's dynamic colours on Android 12+, teal fallback below; rounded buttons with ripple, 64 dp minimum), ui/UiWords.kt, MainActivity.buildHome, FirstRun.view, res/values/themes.xml (Theme.DeviceDefault.DayNight). Material Components / Compose not used: Google's Maven is blocked in the cloud build; see docs/UI_REDESIGN.md. Never seen on a screen |
 | Guided mode rules: steps in order, furthest step on screen wins, never points at pay/send/delete or a doubled label, stops on lock, OTP and password screens | Hari's ask, 18 Dec | **built + tested here** | *(18 Dec)* core/access/GuideJob.kt, GuideJobTest (10 tests) on built Settings screens |
 | Messages stopped / no internet: Data Saver | S4, S9, site | **built, phone-only (untested)** | DATA_SAVER: detected (NetworkTest); no public setter, so Bharosa opens the Data Saver page and says which switch; maestro fix_data_saver.yaml not run |
 | No internet: airplane mode | S4, site (site turns it off itself) | **built, phone-only (untested)** | Detected first (Network.kt causes, NetworkTest); Bharosa opens the airplane page, the person turns it off. On stage the phone is in airplane mode for the whole demo, so 'internet not working' will name airplane mode first |
@@ -104,7 +105,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Check: re-read the setting after a fix | S6, S13, site | **built + tested here** | verify() decisions: SoundTest.verifyFailNamesWhatIsLeft, DisplayTest, NetworkTest, AppNotifTest, DoPlansTest.alarmVerify; FlowTest covers VERIFY_FAILED; the real re-read is phone-only |
 | Screen read as text through the accessibility tree | S6, site | **built, phone-only (untested)** | *(18 Dec)* Snapshot.kt copies the active Settings window into core Screen (only the Settings apps send events, res/xml/bharosa_access.xml); Guard and Finder read it, tested on built screens in TapJobTest. Not run on a phone |
 | Re-plan on surprise (find buttons by label) | S6, site v1 | **built, phone-only (untested)** | *(18 Dec)* Finder finds the switch by label, never by position, climbs up to 3 parents to the clickable row, refuses two matching rows and pay/send/delete labels (FinderTest). One switch only, no multi-step re-plan |
-| Speak: Android TTS plus large captions | S6, S7, site, video | **built, phone-only (untested)** | Voice.kt Mouth (TextToSpeech) and the 24 sp caption in MainActivity.kt; Robolectric VoicesTest not run here |
+| Speak: Android TTS plus large captions | S6, S7, site, video | **built, phone-only (untested)** | Voice.kt Mouth (TextToSpeech) and the 26 sp caption card (24 sp before 18 Dec) in MainActivity.kt; Robolectric VoicesTest not run here |
 | Piper or Indic tiny TTS fallback | S7, site | **not built** | grep 'Piper': no hits |
 
 ## Slide 7: tech stack
