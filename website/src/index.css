@@ -146,6 +146,7 @@
 .in .dg .ln.flow { animation: flow 1.2s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   .dg .draw, .dg .pop, .reveal { transition-delay: 0s !important; }
+  .reveal { opacity: 1; transform: none; transition: none; }
   .in .dg .ln.flow { animation: none; }
 }
 /* Arrowheads wait for their lines. */

@@ -71,7 +71,7 @@ export function Hero() {
             <Button asChild variant="outline" size="lg" className="h-12 border-foreground/60 bg-transparent px-5 text-base">
               <a href="#how">See how it works</a>
             </Button>
-            <Button asChild variant="ghost" size="lg" className="h-12 px-4 text-base text-muted-foreground">
+            <Button asChild variant="ghost" size="lg" className="h-12 px-4 text-base text-muted-foreground max-sm:px-0">
               <a href={LINKS.repo} target="_blank" rel="noreferrer">
                 <Code2 className="size-5" /> Code
               </a>

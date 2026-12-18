@@ -77,7 +77,7 @@ export function SheetHead({ no, eyebrow, title, lead }: { no?: string; eyebrow: 
         </p>
         {no && <p className="spec hidden text-muted-foreground sm:block">Sheet {no} of {SHEETS}</p>}
       </div>
-      <div className={cn("bp-dim draw-x mt-3 max-w-3xl", inView && "in")} aria-hidden />
+      <div className={cn("bp-dim draw-x mt-3", inView && "in")} aria-hidden />
       <h2 className="mt-5 max-w-3xl text-3xl font-semibold tracking-tight text-balance sm:text-[2.5rem] sm:leading-[1.12]">{title}</h2>
       {lead && <p className="mt-4 max-w-2xl text-lg text-pretty text-muted-foreground">{lead}</p>}
     </div>
