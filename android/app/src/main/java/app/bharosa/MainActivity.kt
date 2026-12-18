@@ -221,6 +221,7 @@ class MainActivity : Activity() {
         override fun verify(id: RecipeId, slots: Map<String, String>): Found? = bridge.verify(id, slots)
         override fun undo(id: RecipeId): Did? = bridge.undo(id)
         override fun verifyDelayMs(id: RecipeId): Long = bridge.verifyDelayMs(id)
+        override fun missing(id: RecipeId, slots: Map<String, String>) = app.bharosa.core.fix.FollowUp.of(id, slots)
         /** Posted on the main looper, so the flow never blocks the main thread while it waits. */
         override fun later(ms: Long, then: () -> Unit) { main.postDelayed({ if (!destroyed) then() }, ms) }
 
