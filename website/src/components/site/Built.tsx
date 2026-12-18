@@ -1,22 +1,20 @@
-import { ExternalLink, FlaskConical } from "lucide-react"
+import { ExternalLink } from "lucide-react"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
-import { Card } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { NumberTicker } from "@/components/magicui/number-ticker"
-import { Section, StatusBadge } from "./common"
+import { Section, StatusTag, Swatch, useInView } from "./common"
 import { CHECKLIST, LINKS, STATUS_LABEL, type Status } from "@/content"
+import { cn } from "@/lib/utils"
 
 type Row = [string, Status, string]
 
-// Rows summarised from docs/FEATURE_CHECKLIST.md on build/prototype-1.
+// Rows summarised from docs/FEATURE_CHECKLIST.md on build/prototype-1 (90f6e8a).
 const GROUPS: { title: string; rows: Row[] }[] = [
   {
     title: "Fix the phone",
     rows: [
       ["Calls not ringing: Do Not Disturb, silent, vibrate, ring volume 0", "tested", "Decision and undo order tested; applying it needs a phone"],
-      ["WhatsApp messages stopped: presses the notification switch after the yes", "phone", "Accessibility service built; switch found by label, never by position"],
-      ["Messages come late: battery optimisation", "phone", "Opens the app's battery page; the person taps Unrestricted"],
-      ["No internet: airplane mode, mobile data, Data Saver", "phone", "Detected first, then the right page is opened"],
+      ["WhatsApp messages stopped: presses the notification switch after the yes", "phone", "Accessibility service; the switch is found by its label, never by position"],
+      ["Messages come late: battery optimisation", "phone", "Opens the app's battery page; guided mode shows where to tap Unrestricted"],
+      ["No internet: airplane mode, mobile data, Data Saver", "phone", "Detected first; guided mode points at the right switch"],
       ["No internet: wrong network mode", "notbuilt", ""],
       ["Phone full: old videos to the bin", "phone", "Android asks again in its own dialog; the bin keeps them about 30 days"],
       ["Text too small, screen too dim, torch", "phone", "Settings writes with undo"],
@@ -45,24 +43,38 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     ],
   },
   {
-    title: "Ways in and the meter",
+    title: "Screens, guidance and ways in",
     rows: [
+      ["Guided mode: ring, arrow and a spoken step on the right button", "phone", "Battery, Data Saver, airplane mode, and the notification switch if the tap stops"],
+      ["Guided mode rules: steps in order, never pay, send or delete, stops on OTP and password screens", "tested", "10 tests on built Settings screens"],
+      ["Elder-first home screen on the phone's own theme", "phone", "Mic and Yes/No first, dark mode, Material You colours; not seen on a screen yet"],
       ["Side key / default assistant", "phone", "Answers the assist intent; OriginOS behaviour not checked"],
       ["Quick Settings tile and floating mic", "phone", ""],
-      ["On-screen meter: time per stage", "tested", ""],
-      ["Meter: battery, temperature, RAM", "phone", ""],
+      ["Meter: time per stage", "tested", "Battery, temperature and RAM on the meter need a phone"],
       ["Tokens per second, HackTracker side by side", "notbuilt", "Needs the model and the iQOO 16"],
       ["Recipes as AppFunctions for vivo's agent", "notbuilt", ""],
     ],
   },
 ]
 
+const TOOLS = [
+  ["Kotlin", "Android 10 to 16"],
+  ["sherpa-onnx", "Apache-2.0"],
+  ["Silero VAD", "MIT"],
+  ["IndicConformer (AI4Bharat)", "speech to text"],
+  ["Gemma 4 E2B on LiteRT-LM", "Apache-2.0"],
+  ["Android TextToSpeech", "spoken replies"],
+  ["Maestro", "test flows"],
+  ["droidpilot, one file", "MIT"],
+]
+
 export function Built() {
-  const parts: { s: Status; n: number; color: string }[] = [
-    { s: "tested", n: CHECKLIST.tested, color: "bg-primary" },
-    { s: "phone", n: CHECKLIST.phoneOnly, color: "bg-sky-500" },
-    { s: "notbuilt", n: CHECKLIST.notBuilt, color: "bg-stone-300" },
-    { s: "plan", n: CHECKLIST.claim, color: "bg-saffron" },
+  const [ref, inView] = useInView<HTMLDivElement>()
+  const parts: { s: Status; n: number; c: string }[] = [
+    { s: "tested", n: CHECKLIST.tested, c: "bg-primary" },
+    { s: "phone", n: CHECKLIST.phoneOnly, c: "bg-[repeating-linear-gradient(135deg,#1d5bd8_0_3px,#b9cdf5_3px_7px)]" },
+    { s: "notbuilt", n: CHECKLIST.notBuilt, c: "bg-[#c9d2e1]" },
+    { s: "plan", n: CHECKLIST.claim, c: "bg-[#eef2f8]" },
   ]
   return (
     <Section
@@ -71,75 +83,85 @@ export function Built() {
       title="What works today, and what doesn't yet"
       lead={`Every claim in the deck and on this site has a row in the feature checklist, with the test or file behind it. As of ${CHECKLIST.date}, nothing has run on a phone yet: the cloud build has no Android emulator, so phone tests come next.`}
     >
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
-        <Card className="p-6">
-          <div className="flex items-center gap-3">
-            <FlaskConical className="size-6 text-primary" aria-hidden />
-            <p className="text-sm font-medium text-muted-foreground">Core logic tests passing</p>
-          </div>
-          <p className="mt-2 text-5xl font-extrabold tracking-tight tabular-nums">
-            <NumberTicker value={CHECKLIST.tests} />
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">0 failures, 0 skipped · Kotlin, JVM · commit {CHECKLIST.commit}</p>
-
-          <div className="mt-8">
-            <p className="text-sm font-medium">{CHECKLIST.total} features and claims</p>
-            <div className="mt-3 flex h-4 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={parts.map((p) => `${STATUS_LABEL[p.s]} ${p.n}`).join(", ")}>
-              {parts.map((p) => (
-                <div key={p.s} className={p.color} style={{ width: `${(p.n / CHECKLIST.total) * 100}%` }} />
-              ))}
+      <div className="grid gap-14 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+        <div ref={ref}>
+          <div className="grid grid-cols-2 gap-8">
+            <div>
+              <p className="text-5xl font-semibold tracking-tight text-primary tabular-nums">{CHECKLIST.tests}</p>
+              <p className="mt-2 text-sm text-muted-foreground">tests on the app's core logic, 0 failing, 0 skipped</p>
             </div>
-            <ul className="mt-4 grid grid-cols-2 gap-3 text-sm">
-              {parts.map((p) => (
-                <li key={p.s} className="flex items-center gap-2">
-                  <span className={`size-3 rounded-full ${p.color}`} />
-                  <span className="font-semibold tabular-nums">{p.n}</span>
-                  <span className="text-muted-foreground">{STATUS_LABEL[p.s]}</span>
-                </li>
-              ))}
-            </ul>
+            <div>
+              <p className="text-5xl font-semibold tracking-tight text-primary tabular-nums">
+                {CHECKLIST.requests.passed}<span className="text-2xl text-muted-foreground">/{CHECKLIST.requests.total}</span>
+              </p>
+              <p className="mt-2 text-sm text-muted-foreground">test requests in three languages picked right by the keywords</p>
+            </div>
           </div>
-          <div className="mt-8 flex flex-col gap-2 text-sm">
+
+          <p className="mt-12 text-sm font-medium">{CHECKLIST.total} features and claims</p>
+          <div
+            className="mt-3 flex h-3 w-full overflow-hidden rounded-full bg-muted"
+            role="img"
+            aria-label={parts.map((p) => `${STATUS_LABEL[p.s]} ${p.n}`).join(", ")}
+          >
+            {parts.map((p, k) => (
+              <div
+                key={p.s}
+                className={cn(p.c, "h-full transition-[width] duration-1000 ease-out")}
+                style={{ width: inView ? `${(p.n / CHECKLIST.total) * 100}%` : "0%", transitionDelay: `${k * 120}ms` }}
+              />
+            ))}
+          </div>
+          <ul className="mt-5 grid gap-2.5 text-sm">
+            {parts.map((p) => (
+              <li key={p.s} className="flex items-center gap-3">
+                <Swatch s={p.s} />
+                <span className="w-7 font-semibold tabular-nums">{p.n}</span>
+                <span className="text-muted-foreground">{STATUS_LABEL[p.s]}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-5 text-xs text-muted-foreground">Build branch commit {CHECKLIST.commit}. Tests and the requests file were run again on it for this page.</p>
+          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <a className="inline-flex items-center gap-1 font-medium text-primary hover:underline" href={LINKS.checklist} target="_blank" rel="noreferrer">
-              Read the full checklist <ExternalLink className="size-3.5" />
+              Full checklist <ExternalLink className="size-3.5" />
             </a>
             <a className="inline-flex items-center gap-1 font-medium text-primary hover:underline" href={LINKS.testReport} target="_blank" rel="noreferrer">
               Test report <ExternalLink className="size-3.5" />
             </a>
           </div>
-        </Card>
-        <Card className="p-2 sm:p-4">
-          <Accordion type="single" collapsible defaultValue="Fix the phone" className="w-full">
-            {GROUPS.map((g) => (
-              <AccordionItem key={g.title} value={g.title} className="px-3">
-                <AccordionTrigger className="text-base">{g.title}</AccordionTrigger>
-                <AccordionContent>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Feature</TableHead>
-                        <TableHead className="w-44">Status</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {g.rows.map(([f, s, note]) => (
-                        <TableRow key={f}>
-                          <TableCell className="whitespace-normal">
-                            <p className="font-medium">{f}</p>
-                            {note && <p className="text-xs text-muted-foreground">{note}</p>}
-                          </TableCell>
-                          <TableCell className="align-top">
-                            <StatusBadge s={s} />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </AccordionContent>
-              </AccordionItem>
+
+          <p className="mt-12 text-sm font-medium">Open-source parts, each checked for licence and network use</p>
+          <ul className="mt-3 grid grid-cols-1 gap-x-6 text-sm sm:grid-cols-2">
+            {TOOLS.map(([t, l]) => (
+              <li key={t} className="flex justify-between gap-3 border-b py-2">
+                <span>{t}</span>
+                <span className="text-muted-foreground">{l}</span>
+              </li>
             ))}
-          </Accordion>
-        </Card>
+          </ul>
+        </div>
+
+        <Accordion type="single" collapsible defaultValue="Fix the phone" className="w-full border-t">
+          {GROUPS.map((g) => (
+            <AccordionItem key={g.title} value={g.title}>
+              <AccordionTrigger className="py-5 text-base font-semibold hover:no-underline">{g.title}</AccordionTrigger>
+              <AccordionContent>
+                <ul className="grid">
+                  {g.rows.map(([f, s, note]) => (
+                    <li key={f} className="grid gap-1 border-t py-3 first:border-t-0 sm:grid-cols-[1fr_auto] sm:gap-6">
+                      <div>
+                        <p className="font-medium">{f}</p>
+                        {note && <p className="text-sm text-muted-foreground">{note}</p>}
+                      </div>
+                      <StatusTag s={s} className="sm:pt-0.5" />
+                    </li>
+                  ))}
+                </ul>
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
       </div>
     </Section>
   )

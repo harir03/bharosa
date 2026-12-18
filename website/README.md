@@ -4,6 +4,12 @@ The judge-facing website for Bharosa (iQOO Builders Cup 2026, Round 2). Vite + R
 [shadcn/ui](https://github.com/shadcn-ui/ui) (MIT) in `src/components/ui/` and [Magic UI](https://github.com/magicuidesign/magicui)
 (MIT) in `src/components/magicui/`, copied from their registries and otherwise unchanged.
 
+Design: white and blue, one figure per claim. The diagrams in `src/components/site/Diagrams.tsx` are hand-drawn inline SVG
+(labelled arrows, a shared grid, `role="img"` with a text label) and draw in as they scroll into view. Solid blue means built
+and tested, dashed blue means built but needs a phone, grey means not built, dotted grey means a plan. The loading screen is
+inline in `index.html`, so it shows before the app's script loads; `src/main.tsx` removes it once the fonts are ready.
+The download section comes straight after the opening screen.
+
 ```
 cd website
 npm install

@@ -1,8 +1,8 @@
-import { Nav, Hero, Stats } from "@/components/site/Hero"
+import { Nav, Hero } from "@/components/site/Hero"
 import { Problem, HowItWorks } from "@/components/site/Story"
 import { Demo } from "@/components/site/Demo"
 import { Built } from "@/components/site/Built"
-import { Safety, Business, Stack, DownloadSection, Team, Footer } from "@/components/site/Rest"
+import { DownloadSection, Safety, Business, Team, Footer } from "@/components/site/Rest"
 
 export default function App() {
   return (
@@ -10,15 +10,13 @@ export default function App() {
       <Nav />
       <main>
         <Hero />
-        <Stats />
+        <DownloadSection />
         <Problem />
         <HowItWorks />
         <Demo />
         <Built />
         <Safety />
-        <Stack />
         <Business />
-        <DownloadSection />
         <Team />
       </main>
       <Footer />

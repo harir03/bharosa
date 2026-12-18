@@ -1,18 +1,8 @@
-import { forwardRef, useRef, type ReactNode } from "react"
-import { Layers, ListChecks, MessageCircleQuestion, Mic, Ear, Route, ShieldCheck, Hand, ScanSearch, Volume2 } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { AnimatedBeam } from "@/components/magicui/animated-beam"
-import { BlurFade } from "@/components/magicui/blur-fade"
-import { Section, StatusBadge } from "./common"
-import type { Status } from "@/content"
-import { cn } from "@/lib/utils"
+import type { ReactNode } from "react"
+import { ActDiagram, LadderDiagram, PipelineDiagram, ProblemDiagram } from "./Diagrams"
+import { Figure, Legend, Reveal, Section } from "./common"
 
 export function Problem() {
-  const cards = [
-    { icon: Layers, t: "The fix is buried", d: "When messages stop or calls go quiet, the fix is a switch several screens deep, in English menus." },
-    { icon: ListChecks, t: "Daily tasks take many apps", d: "A repeating medicine alarm or a doctor's visit in the calendar means several apps and steps." },
-    { icon: MessageCircleQuestion, t: "Help pages only explain", d: "Help pages and chatbots say where to tap, mostly in English, and need the internet, which is often what's broken." },
-  ]
   return (
     <Section
       id="problem"
@@ -20,165 +10,91 @@ export function Problem() {
       title="A small phone problem shouldn't mean waiting for family"
       lead="Lakshmi, 67, a retired teacher in Vijayawada, speaks Telugu and reads little English. Her son in Bengaluru fixes her phone on video calls. (An illustrative persona, not a real user.)"
     >
-      <div className="grid gap-8 lg:grid-cols-[1fr_1.1fr] lg:items-center">
-        <div className="grid gap-4">
-          {cards.map((c, i) => (
-            <BlurFade key={c.t} inView delay={i * 0.06}>
-              <Card className="flex-row items-start gap-4 p-5">
-                <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
-                  <c.icon className="size-5" aria-hidden />
-                </div>
-                <div>
-                  <h3 className="font-semibold">{c.t}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{c.d}</p>
-                </div>
-              </Card>
-            </BlurFade>
-          ))}
-          <div className="grid grid-cols-3 gap-3 pt-2">
-            {[
-              ["Monday", "“My WhatsApp messages stopped coming.”"],
-              ["Every night", "“Did I take my BP tablet?”"],
-              ["Friday", "“When is my eye doctor?”"],
-            ].map(([d, q]) => (
-              <div key={d} className="rounded-xl border border-dashed bg-card/60 p-3">
-                <p className="text-xs font-semibold tracking-wide text-primary uppercase">{d}</p>
-                <p className="mt-1 text-sm leading-snug">{q}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-        <BlurFade inView delay={0.1}>
-          <figure>
-            <img src="/img/maze.png" alt="Four stacked settings screens: Settings, Apps, WhatsApp, Notifications" className="w-full" width={1867} height={1627} />
-            <figcaption className="mt-2 text-center text-sm text-muted-foreground">One fix, four screens deep: Settings › Apps › WhatsApp › Notifications</figcaption>
-          </figure>
-        </BlurFade>
+      <div className="grid gap-12 lg:grid-cols-[1fr_440px] lg:items-start">
+        <Reveal className="grid max-w-xl gap-8">
+          <Point t="The fix is buried">When messages stop or calls go quiet, the fix is a switch several screens deep, in English menus.</Point>
+          <Point t="Daily tasks take many apps">A repeating medicine alarm or a doctor's visit in the calendar means several apps and steps.</Point>
+          <Point t="Help pages only explain">Help pages and chatbots say where to tap, mostly in English, and need the internet, which is often what's broken.</Point>
+          <ul className="grid gap-2 border-l-2 border-primary/30 pl-5 text-[15px]">
+            <li><span className="text-muted-foreground">Monday:</span> “My WhatsApp messages stopped coming.”</li>
+            <li><span className="text-muted-foreground">Every night:</span> “Did I take my BP tablet?”</li>
+            <li><span className="text-muted-foreground">Friday:</span> “When is my eye doctor?”</li>
+          </ul>
+        </Reveal>
+        <Figure caption="One fix, two ways. On the right, the elder says “my WhatsApp messages aren't coming” in Telugu.">
+          <ProblemDiagram />
+        </Figure>
       </div>
     </Section>
   )
 }
 
-const Node = forwardRef<HTMLDivElement, { icon: typeof Mic; label: string; sub: string; s: Status; className?: string }>(
-  ({ icon: Icon, label, sub, s, className }, ref) => (
-    <div className={cn("relative z-10 flex w-full flex-col items-center text-center", className)}>
-      <div ref={ref} className="grid size-14 place-items-center rounded-2xl border-2 bg-card shadow-sm sm:size-16">
-        <Icon className="size-6 text-primary" aria-hidden />
-      </div>
-      <p className="mt-3 text-sm font-semibold">{label}</p>
-      <p className="mt-0.5 min-h-10 text-xs leading-snug text-muted-foreground">{sub}</p>
-      <StatusBadge s={s} className="mt-2 scale-90" />
+function Point({ t, children }: { t: string; children: ReactNode }) {
+  return (
+    <div>
+      <h3 className="text-lg font-semibold">{t}</h3>
+      <p className="mt-1 text-muted-foreground">{children}</p>
     </div>
-  ),
-)
-Node.displayName = "Node"
+  )
+}
 
 export function HowItWorks() {
-  const box = useRef<HTMLDivElement>(null)
-  const r = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)]
-  const steps: { icon: typeof Mic; label: string; sub: string; s: Status }[] = [
-    { icon: Mic, label: "Listen", sub: "Side key, tile or floating mic", s: "phone" },
-    { icon: Ear, label: "Hear", sub: "Silero VAD + IndicConformer, offline", s: "phone" },
-    { icon: Route, label: "Pick a recipe", sub: "Keywords tested; Gemma built, not run yet", s: "tested" },
-    { icon: ShieldCheck, label: "Ask a yes", sub: "Reads the plan back first", s: "tested" },
-    { icon: Hand, label: "Act", sub: "Intents, settings, then one tap", s: "phone" },
-    { icon: ScanSearch, label: "Check", sub: "Reads the setting again", s: "tested" },
-    { icon: Volume2, label: "Speak", sub: "Android voice + big captions", s: "phone" },
-  ]
-  const ladder: { t: string; d: string; s: Status }[] = [
-    { t: "1. A small Gemma model on the phone", d: "Gemma 4 E2B (Apache-2.0) on LiteRT-LM picks one tested recipe and fills its details. Its answer is checked before use, and keywords win on a clash (tested). The engine has not run on a phone yet.", s: "phone" },
-    { t: "2. Meaning match", d: "A small embedding model finds the closest recipe without a language model.", s: "notbuilt" },
-    { t: "3. Keyword matcher in three scripts", d: `Telugu, Hindi and English, written in their own script or in Roman letters. 91 of 92 test requests pick the right recipe.`, s: "tested" },
-    { t: "4. Big buttons", d: "If nothing matches, the elder taps the problem from a short list. The logic is tested; the screen needs a phone.", s: "tested" },
-  ]
   return (
     <Section
       id="how"
       eyebrow="How it works"
       title="Listen, pick, ask, act, check, speak. All on the phone."
-      lead="Bharosa never invents steps. It only picks one recipe from a fixed list of tested fixes, asks a spoken yes, carries it out, then reads the phone again to make sure it worked."
+      lead="Bharosa never invents steps. It picks one recipe from a fixed list of tested fixes, asks a spoken yes, carries it out, then reads the phone again to make sure it worked."
     >
-      <div ref={box} className="relative rounded-3xl border bg-card/60 p-6 sm:p-10">
-        <div className="grid grid-cols-2 gap-y-10 sm:grid-cols-4 lg:grid-cols-7 lg:gap-x-2">
-          {steps.map((st, i) => (
-            <Node key={st.label} ref={r[i]} {...st} />
-          ))}
+      <Legend className="mb-10" />
+      <div className="grid gap-x-16 gap-y-20 lg:grid-cols-2">
+        <Block
+          n="1"
+          t="One request, seven steps"
+          d="The app asks for no INTERNET permission, so nothing the elder says leaves the phone through Bharosa. Speech falls back to Android's own recognizer only when Bharosa's speech model isn't on the phone, and the screen says so."
+        >
+          <PipelineDiagram />
+        </Block>
+        <div className="grid content-start gap-20">
+          <Block
+            n="2"
+            t="Recipes first, model second"
+            d="Four ways to understand the request, tried in order. The small Gemma model only picks a known recipe and fills its details; its answer is checked before use and the keywords win on a clash. The Gemma engine is built but has not run on a phone yet: the 2.58 GB model goes on by cable, and the APK on this site leaves it out."
+          >
+            <LadderDiagram />
+          </Block>
         </div>
-        <div className="hidden lg:block">
-          {r.slice(0, -1).map((from, i) => (
-            <AnimatedBeam
-              key={i}
-              containerRef={box}
-              fromRef={from}
-              toRef={r[i + 1]}
-              pathColor="#0e7c6b"
-              pathOpacity={0.15}
-              gradientStartColor="#0e7c6b"
-              gradientStopColor="#f2a516"
-              duration={4}
-              delay={i * 0.35}
-              curvature={0}
-            />
-          ))}
-        </div>
-        <p className="mt-8 text-center text-sm text-muted-foreground">
-          The app asks for no INTERNET permission, so nothing the elder says leaves the phone through Bharosa.
-          The badges show what is true today, from the build branch's feature checklist.
-        </p>
-      </div>
-
-      <div className="mt-12 grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Recipes first, model second</CardTitle>
-            <CardDescription>Four ways to understand the request, tried in order. A hot phone skips the model.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            {ladder.map((l) => (
-              <div key={l.t} className="rounded-xl border p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-medium">{l.t}</p>
-                  <StatusBadge s={l.s} />
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">{l.d}</p>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>How it acts on the phone</CardTitle>
-            <CardDescription>The gentlest way that works, and a screen tap only where Android has no other way.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            {(
-              [
-                ["Android intents and Settings pages", "Alarm, calendar, maps, the right Settings page", "phone"],
-                ["Settings writes", "Do Not Disturb, ringer, volume, text size, brightness", "phone"],
-                ["Accessibility tap, one switch", "Presses WhatsApp's notification switch after the yes, found by its label, never by position", "phone"],
-                ["Guided mode", "Where it can't act, a pointer and a spoken step show which button to press", "notbuilt"],
-                ["AppFunctions for vivo's agent", "Every recipe callable by the phone's own assistant", "notbuilt"],
-              ] as [string, string, Status][]
-            ).map(([t, d, s]) => (
-              <Row key={t} t={t} d={d}>
-                <StatusBadge s={s} />
-              </Row>
-            ))}
-          </CardContent>
-        </Card>
+        <Block
+          n="3"
+          t="The gentlest way that works"
+          d="Bharosa opens a page or changes a setting where Android allows it, and presses a screen switch only where Android has no other way. Where it can't or mustn't press, guided mode puts a pulsing ring and an arrow on the right button and says the step aloud. Guided mode never points at pay, send or delete, and stops on lock, OTP and password screens (those rules are tested)."
+        >
+          <ActDiagram />
+        </Block>
+        <Reveal className="self-center">
+          <p className="text-sm font-semibold text-primary">New on 18 Dec</p>
+          <h3 className="mt-2 text-2xl font-semibold tracking-tight">An elder-first home screen</h3>
+          <p className="mt-3 text-muted-foreground">
+            The mic and the Yes and No buttons come first, with the question right above them. The app follows the phone's own light or dark theme and its
+            Material You colours on Android 12 and later. Buttons are at least 64 dp, the chosen language is shown large with English under it, and the test
+            numbers sit in a Details card at the end.
+          </p>
+          <p className="mt-3 text-sm text-muted-foreground">Built with Android's own widgets; not seen on a real screen yet.</p>
+        </Reveal>
       </div>
     </Section>
   )
 }
 
-function Row({ t, d, children }: { t: string; d: string; children: ReactNode }) {
+function Block({ n, t, d, children }: { n: string; t: string; d: string; children: ReactNode }) {
   return (
-    <div className="rounded-xl border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-medium">{t}</p>
-        {children}
-      </div>
-      <p className="mt-1 text-sm text-muted-foreground">{d}</p>
+    <div>
+      <Reveal>
+        <p className="text-sm font-semibold text-primary tabular-nums">{n}</p>
+        <h3 className="mt-1 text-2xl font-semibold tracking-tight">{t}</h3>
+        <p className="mt-3 max-w-xl text-muted-foreground">{d}</p>
+      </Reveal>
+      <Figure className="mt-8 max-w-[440px]">{children}</Figure>
     </div>
   )
 }

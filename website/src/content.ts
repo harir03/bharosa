@@ -25,17 +25,20 @@ export const TEAM = {
   ],
 }
 
-// From docs/FEATURE_CHECKLIST.md on build/prototype-1 (18 Dec 2026, 108 rows).
+// From docs/FEATURE_CHECKLIST.md and docs/TEST_REPORT.md on build/prototype-1
+// at 90f6e8a (18 Dec 2026, 111 rows). Tests and the requests file were run
+// again on that commit for this site: 466 tests, 0 failures, 0 skipped;
+// tests/requests.csv 103 of 104 (the miss is en-20).
 export const CHECKLIST = {
   date: "18 Dec 2026",
-  commit: "ab7acd9",
-  total: 108,
-  tested: 22,
-  phoneOnly: 52,
+  commit: "90f6e8a",
+  total: 111,
+  tested: 23,
+  phoneOnly: 54,
   notBuilt: 14,
   claim: 20,
-  tests: 456,
-  requests: { passed: 91, total: 92 },
+  tests: 466,
+  requests: { passed: 103, total: 104 },
 }
 
 export type Status = "tested" | "phone" | "notbuilt" | "plan"

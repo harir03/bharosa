@@ -1,56 +1,45 @@
 import { useEffect, useState } from "react"
-import { Code2, Download, PlayCircle, WifiOff, ShieldCheck, Languages } from "lucide-react"
+import { ArrowDown, Check, Code2, Download, Mic, Plane, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { DotPattern } from "@/components/magicui/dot-pattern"
-import { WordRotate } from "@/components/magicui/word-rotate"
-import { ShimmerButton } from "@/components/magicui/shimmer-button"
-import { AnimatedShinyText } from "@/components/magicui/animated-shiny-text"
-import { BlurFade } from "@/components/magicui/blur-fade"
-import { NumberTicker } from "@/components/magicui/number-ticker"
-import { CHECKLIST, LINKS } from "@/content"
+import { LINKS } from "@/content"
 import { cn } from "@/lib/utils"
 
 const NAV = [
+  ["Download", "#download"],
   ["Problem", "#problem"],
   ["How it works", "#how"],
   ["Try it", "#demo"],
   ["What's built", "#built"],
   ["Safety", "#safety"],
   ["Business", "#business"],
-  ["Download", "#download"],
 ] as const
 
 export function Nav() {
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 12)
+    const on = () => setScrolled(window.scrollY > 8)
     on()
     window.addEventListener("scroll", on, { passive: true })
     return () => window.removeEventListener("scroll", on)
   }, [])
   return (
-    <header
-      className={cn(
-        "fixed inset-x-0 top-0 z-50 transition-all",
-        scrolled ? "border-b bg-background/85 backdrop-blur-md" : "bg-transparent",
-      )}
-    >
+    <header className={cn("fixed inset-x-0 top-0 z-50 bg-white/90 backdrop-blur transition-[border-color]", scrolled ? "border-b" : "border-b border-transparent")}>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-        <a href="#top" className="flex items-center gap-2 font-bold tracking-tight">
-          <img src="/favicon.svg" alt="" className="size-8" />
-          <span className="text-lg">Bharosa</span>
-          <span className="hidden font-indic text-sm font-normal text-muted-foreground sm:inline">భరోసా · भरोसा</span>
+        <a href="#top" className="flex items-center gap-2.5 font-semibold tracking-tight">
+          <img src="/favicon.svg" alt="" className="size-7" />
+          <span className="text-[17px]">Bharosa</span>
         </a>
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Sections">
+        <nav className="hidden items-center gap-6 lg:flex" aria-label="Sections">
           {NAV.map(([label, href]) => (
-            <a key={href} href={href} className="rounded-full px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground">
+            <a key={href} href={href} className="text-sm text-muted-foreground transition-colors hover:text-primary">
               {label}
             </a>
           ))}
         </nav>
-        <Button asChild size="sm" className="rounded-full">
-          <a href="#download"><Download className="size-4" /> Get the app</a>
+        <Button asChild size="sm" className="rounded-full px-4">
+          <a href="#download">
+            <Download className="size-4" /> Get the app
+          </a>
         </Button>
       </div>
     </header>
@@ -59,106 +48,127 @@ export function Nav() {
 
 export function Hero() {
   return (
-    <section id="top" className="relative overflow-hidden pt-28 pb-16 sm:pt-36 sm:pb-24">
-      <DotPattern className="text-primary/15 [mask-image:radial-gradient(640px_circle_at_30%_30%,white,transparent)]" />
-      <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-[1.15fr_0.85fr]">
-        <div>
-          <BlurFade>
-            <Badge variant="outline" className="rounded-full border-primary/25 bg-card px-3 py-1">
-              <AnimatedShinyText className="mx-0 text-xs font-medium text-ink-2">
-                iQOO Builders Cup 2026 · Smart Living track · Round 2 prototype
-              </AnimatedShinyText>
-            </Badge>
-          </BlurFade>
-          <BlurFade delay={0.08}>
-            <h1 className="mt-6 text-4xl leading-[1.05] font-extrabold tracking-tight text-balance sm:text-6xl">
-              The phone that fixes itself when an elder asks.
-            </h1>
-          </BlurFade>
-          <BlurFade delay={0.16}>
-            <div className="mt-5 flex flex-wrap items-baseline gap-x-2 text-xl text-ink-2 sm:text-2xl">
-              <span>Say what's wrong</span>
-              <WordRotate
-                className="font-indic font-semibold text-primary"
-                words={["in Telugu.", "हिंदी में।", "in English.", "తెలుగులో.", "in Hindi."]}
-                duration={2200}
-              />
-            </div>
-            <p className="mt-4 max-w-xl text-lg text-pretty text-muted-foreground">
-              Bharosa finds why the phone broke and fixes it, offline, after a spoken yes. Silent calls, missing WhatsApp
-              messages, a full phone, a nightly BP tablet alarm, the eye doctor on Friday.
-            </p>
-          </BlurFade>
-          <BlurFade delay={0.24}>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+    <section id="top" className="relative">
+      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-28 pb-16 sm:px-8 lg:min-h-[100svh] lg:grid-cols-[1.1fr_0.9fr] lg:pt-20 lg:pb-14">
+        <div className="hero-in">
+          <p className="text-sm font-medium text-primary">iQOO Builders Cup 2026 · Smart Living · Round 2 prototype</p>
+          <h1 className="mt-5 text-[2.6rem] leading-[1.05] font-semibold tracking-tight text-balance sm:text-6xl">
+            The phone that fixes itself when an elder asks.
+          </h1>
+          <p className="mt-6 max-w-xl text-lg text-pretty text-muted-foreground sm:text-xl">
+            Say what's wrong in <span className="font-indic text-foreground">తెలుగు</span>, <span className="font-indic text-foreground">हिंदी</span> or
+            English. Bharosa finds the cause on the phone, asks a spoken yes, fixes it and checks that it held. No internet needed.
+          </p>
+          <div className="mt-9 flex flex-wrap items-center gap-3">
+            <Button asChild size="lg" className="h-12 rounded-full px-6 text-base">
               <a href="#download">
-                <ShimmerButton background="#0e7c6b" shimmerColor="#ffe4a8" className="h-12 px-6 text-base font-semibold">
-                  <Download className="mr-2 size-5" /> Download the APK
-                </ShimmerButton>
+                <Download className="size-5" /> Download the APK
               </a>
-              <Button asChild variant="outline" size="lg" className="h-12 rounded-full bg-card px-5 text-base">
-                <a href="#demo"><PlayCircle className="size-5" /> Try the walkthrough</a>
-              </Button>
-              <Button asChild variant="ghost" size="lg" className="h-12 rounded-full px-4 text-base">
-                <a href={LINKS.repo} target="_blank" rel="noreferrer"><Code2 className="size-5" /> Code</a>
-              </Button>
-            </div>
-          </BlurFade>
-          <BlurFade delay={0.32}>
-            <ul className="mt-10 grid max-w-xl grid-cols-3 gap-3 text-sm">
-              {[
-                [WifiOff, "No internet permission"],
-                [ShieldCheck, "A spoken yes before every change"],
-                [Languages, "Telugu, Hindi, English"],
-              ].map(([Icon, t]) => {
-                const I = Icon as typeof WifiOff
-                return (
-                  <li key={t as string} className="flex flex-col gap-2 rounded-xl border bg-card/70 p-3">
-                    <I className="size-5 text-primary" aria-hidden />
-                    <span className="leading-snug font-medium">{t as string}</span>
-                  </li>
-                )
-              })}
-            </ul>
-          </BlurFade>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="h-12 rounded-full px-5 text-base">
+              <a href="#how">See how it works</a>
+            </Button>
+            <Button asChild variant="ghost" size="lg" className="h-12 rounded-full px-4 text-base text-muted-foreground">
+              <a href={LINKS.repo} target="_blank" rel="noreferrer">
+                <Code2 className="size-5" /> Code
+              </a>
+            </Button>
+          </div>
+          <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t pt-6 text-sm">
+            {[
+              ["0", "network permissions"],
+              ["1", "spoken yes before each change"],
+              ["3", "languages, in script or Roman"],
+            ].map(([n, t]) => (
+              <div key={t}>
+                <dt className="text-2xl font-semibold text-primary tabular-nums">{n}</dt>
+                <dd className="mt-1 leading-snug text-muted-foreground">{t}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        <BlurFade delay={0.2} className="relative mx-auto w-full max-w-sm">
-          <div className="absolute -inset-6 -z-10 rounded-[3rem] bg-gradient-to-br from-secondary via-transparent to-accent blur-2xl" />
-          <img
-            src="/img/phone_fix.png"
-            alt="Concept screen: Bharosa finds that WhatsApp notifications are off and offers to turn them on"
-            className="w-full drop-shadow-2xl"
-            width={1307}
-            height={2560}
-          />
-          <p className="mt-2 text-center text-xs text-muted-foreground">Concept screen from the deck, not a photo of the app</p>
-        </BlurFade>
+        <PhoneMock />
       </div>
+      <a href="#download" className="absolute bottom-5 left-1/2 hidden -translate-x-1/2 text-muted-foreground transition-colors hover:text-primary lg:block" aria-label="Scroll to download">
+        <ArrowDown className="size-5 animate-bounce" />
+      </a>
     </section>
   )
 }
 
-export function Stats() {
-  const items = [
-    { n: 149, suf: " million", label: "Indians aged 60 and over in 2022", src: "UNFPA India Ageing Report 2023" },
-    { n: 347, suf: " million", label: "projected by 2050, about 1 in 5 Indians", src: "UNFPA India Ageing Report 2023" },
-    { n: CHECKLIST.tests, suf: "", label: "automated tests passing on the app's core logic", src: `build/prototype-1, ${CHECKLIST.date}` },
-    { n: 0, suf: "", label: "network permissions in the app", src: "checked in the app manifest" },
+/** An illustration of one fix, built in HTML so it matches the site's colours. */
+function PhoneMock() {
+  const [step, setStep] = useState(0)
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setStep(5)
+      return
+    }
+    // Starts as the loading screen fades, then one beat per row.
+    const ts = [1500, 2100, 2700, 3400, 4300].map((t, k) => window.setTimeout(() => setStep(k + 1), t))
+    return () => ts.forEach(clearTimeout)
+  }, [])
+  const checks: [string, boolean][] = [
+    ["Airplane mode: off", true],
+    ["Do Not Disturb: off", true],
+    ["WhatsApp notifications: off", false],
   ]
   return (
-    <div className="border-y bg-card/60">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-px px-5 sm:px-8 lg:grid-cols-4">
-        {items.map((it) => (
-          <div key={it.label} className="py-8 pr-4">
-            <div className="text-3xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
-              {it.n === 0 ? "0" : <NumberTicker value={it.n} className="text-foreground" />}
-              <span className="text-xl font-bold sm:text-2xl">{it.suf}</span>
-            </div>
-            <p className="mt-1 text-sm font-medium">{it.label}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{it.src}</p>
+    <figure className="hero-in mx-auto w-full max-w-[21rem] [animation-delay:120ms]">
+      <div className="relative rounded-[2.6rem] border border-[#dfe6f2] bg-white p-2.5 shadow-[0_30px_80px_-30px_rgba(29,91,216,0.35)]">
+        <div className="overflow-hidden rounded-[2.1rem] border border-[#eef2f8] bg-white">
+          <div className="flex items-center justify-between px-6 pt-4 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">8:02</span>
+            <span className="h-5 w-20 rounded-full bg-[#0b1b33]" />
+            <span className="inline-flex items-center gap-1">
+              <Plane className="size-3.5" /> Offline
+            </span>
           </div>
-        ))}
+          <div className="px-5 pt-5 pb-5">
+            <div className="flex items-center gap-2.5">
+              <img src="/favicon.svg" alt="" className="size-8" />
+              <div>
+                <p className="text-sm leading-tight font-semibold">Bharosa</p>
+                <p className="text-xs text-muted-foreground">Fix my phone</p>
+              </div>
+            </div>
+            <div className={cn("mt-5 ml-8 rounded-2xl rounded-tr-md bg-primary px-4 py-3 text-white transition-all duration-500", step >= 1 ? "opacity-100" : "translate-y-2 opacity-0")}>
+              <p className="text-[11px] font-medium tracking-wide text-white/75 uppercase">You said · Telugu</p>
+              <p className="mt-1 font-indic text-[17px] leading-snug font-semibold">నా వాట్సాప్ మెసేజులు రావట్లేదు</p>
+              <p className="mt-1 text-xs text-white/80">My WhatsApp messages stopped coming</p>
+            </div>
+            <p className={cn("mt-5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase transition-opacity duration-500", step >= 2 ? "opacity-100" : "opacity-0")}>
+              Reading the phone
+            </p>
+            <ul className="mt-2 grid gap-2">
+              {checks.map(([t, ok], k) => (
+                <li key={t} className={cn("flex items-center gap-2.5 text-sm transition-all duration-500", step >= (k < 2 ? 2 : 3) ? "opacity-100" : "translate-x-2 opacity-0")}>
+                  <span className={cn("grid size-5 place-items-center rounded-full", ok ? "bg-secondary text-primary" : "bg-primary text-white")}>
+                    {ok ? <Check className="size-3.5" strokeWidth={3} /> : <X className="size-3.5" strokeWidth={3} />}
+                  </span>
+                  <span className={ok ? "text-muted-foreground" : "font-medium"}>{t}</span>
+                </li>
+              ))}
+            </ul>
+            <div className={cn("mt-5 rounded-2xl border border-primary/20 bg-secondary p-4 transition-all duration-500", step >= 4 ? "opacity-100" : "translate-y-2 opacity-0")}>
+              <p className="text-[15px] leading-snug font-semibold">WhatsApp notifications are off. Shall I turn them on?</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <span className={cn("rounded-xl py-2.5 text-center text-sm font-semibold transition-colors duration-300", step >= 5 ? "bg-primary text-white" : "border border-primary bg-white text-primary")}>
+                  Yes
+                </span>
+                <span className="rounded-xl border border-[#dfe6f2] bg-white py-2.5 text-center text-sm font-semibold text-muted-foreground">No</span>
+              </div>
+            </div>
+            <div className="mt-5 flex justify-center">
+              <span className="grid size-14 place-items-center rounded-full bg-primary text-white shadow-[0_10px_24px_-10px_rgba(29,91,216,0.8)]">
+                <Mic className="size-6" />
+              </span>
+            </div>
+            <p className="mt-4 text-center text-[11px] text-muted-foreground">Bharosa network calls: 0</p>
+          </div>
+        </div>
       </div>
-    </div>
+      <figcaption className="mt-3 text-center text-xs text-muted-foreground">An illustration of the steps, not a screenshot of the app</figcaption>
+    </figure>
   )
 }

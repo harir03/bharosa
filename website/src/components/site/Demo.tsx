@@ -2,9 +2,7 @@ import { useState } from "react"
 import { RotateCcw, Mic, Route, ScanSearch, ShieldQuestion, Check, Hand, ScanEye, Volume2, Video, ExternalLink } from "lucide-react"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { AnimatedList } from "@/components/magicui/animated-list"
-import { BorderBeam } from "@/components/magicui/border-beam"
 import { Section } from "./common"
 import { LINKS, TEST_VIDEO_URL } from "@/content"
 import { cn } from "@/lib/utils"
@@ -104,8 +102,8 @@ function line(t: Tri | string, lang: Lang) {
 
 function PhoneLog({ steps, lang, run }: { steps: Step[]; lang: Lang; run: number }) {
   return (
-    <div className="relative mx-auto w-full max-w-[22rem] overflow-hidden rounded-[2.6rem] border-[10px] border-[#15102a] bg-[#fbf7f0] shadow-2xl">
-      <div className="mx-auto mt-2 h-5 w-24 rounded-full bg-[#15102a]" />
+    <div className="relative mx-auto w-full max-w-[22rem] overflow-hidden rounded-[2.6rem] border-[10px] border-[#0b1b33] bg-[#f5f8fd] shadow-[0_30px_60px_-35px_rgba(11,27,51,0.55)]">
+      <div className="mx-auto mt-2 h-5 w-24 rounded-full bg-[#0b1b33]" />
       <div className="flex items-center justify-between px-5 pt-3 pb-2 text-[11px] text-muted-foreground">
         <span className="font-semibold text-foreground">Bharosa</span>
         <span>✈ airplane mode · network calls 0</span>
@@ -119,9 +117,9 @@ function PhoneLog({ steps, lang, run }: { steps: Step[]; lang: Lang; run: number
               <div
                 key={i}
                 className={cn(
-                  "rounded-2xl border bg-card p-3 shadow-sm",
-                  st.kind === "ask" && "border-saffron/50 bg-accent",
-                  st.kind === "say" && "border-primary/40 bg-secondary",
+                  "rounded-2xl border bg-white p-3",
+                  st.kind === "ask" && "border-primary bg-white",
+                  st.kind === "say" && "border-primary/30 bg-secondary",
                 )}
               >
                 <div className="flex items-center gap-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
@@ -182,7 +180,7 @@ export function Demo() {
           <TabsContent key={s.id} value={s.id}>
             <div className="grid items-start gap-10 lg:grid-cols-[1fr_22rem]">
               <div className="grid gap-4">
-                <Card className="p-6">
+                <div className="rounded-2xl border p-6">
                   <h3 className="text-lg font-semibold">What you are seeing</h3>
                   <ol className="mt-3 grid gap-2 text-sm text-muted-foreground">
                     <li><b className="text-foreground">Heard:</b> the request, as speech-to-text gives it.</li>
@@ -194,7 +192,7 @@ export function Demo() {
                   <p className="mt-4 text-xs text-muted-foreground">
                     The Hindi and Telugu lines are the app's own, and still need a check by native speakers. The requests are examples.
                   </p>
-                </Card>
+                </div>
                 <TestVideo />
               </div>
               <PhoneLog steps={s.steps} lang={lang} run={run} />
@@ -210,7 +208,7 @@ function TestVideo() {
   const url = TEST_VIDEO_URL
   const yt = url.match(/(?:youtu\.be\/|v=)([\w-]{11})/)?.[1]
   return (
-    <Card id="video" className="relative overflow-hidden p-0">
+    <div id="video" className="relative overflow-hidden rounded-2xl border">
       {url ? (
         yt ? (
           <iframe
@@ -224,13 +222,12 @@ function TestVideo() {
           <video className="aspect-video w-full bg-black" src={url} controls preload="metadata" />
         )
       ) : (
-        <div className="grid aspect-video place-items-center bg-[repeating-linear-gradient(135deg,#f3eee4_0_12px,#fbf7f0_12px_24px)] p-6 text-center">
+        <div className="grid aspect-video place-items-center bg-[repeating-linear-gradient(135deg,#eef4ff_0_12px,#f8fbff_12px_24px)] p-6 text-center">
           <div>
             <Video className="mx-auto size-10 text-primary" aria-hidden />
             <p className="mt-3 font-semibold">Test run on an Android emulator</p>
             <p className="mt-1 text-sm text-muted-foreground">The recording goes here once it's made.</p>
           </div>
-          <BorderBeam size={120} duration={8} colorFrom="#0e7c6b" colorTo="#f2a516" />
         </div>
       )}
       <div className="flex items-center justify-between gap-3 border-t px-5 py-3 text-sm">
@@ -239,6 +236,6 @@ function TestVideo() {
           Open <ExternalLink className="size-3.5" />
         </a>
       </div>
-    </Card>
+    </div>
   )
 }

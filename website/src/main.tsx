@@ -13,3 +13,19 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 )
+
+// Fade the loading screen out once the fonts are in, but show the mark for at
+// least 1.2 s after the page started loading so the draw-in finishes, and never wait more than 3 s.
+const boot = document.getElementById("boot")
+if (boot) {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  const min = reduced ? 0 : 1200
+  const hide = () => {
+    const wait = Math.max(0, min - performance.now())
+    window.setTimeout(() => {
+      boot.classList.add("done")
+      window.setTimeout(() => boot.remove(), 500)
+    }, wait)
+  }
+  Promise.race([document.fonts.ready, new Promise((r) => window.setTimeout(r, 3000))]).then(hide)
+}
