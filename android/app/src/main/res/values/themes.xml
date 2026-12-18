@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The phone's own theme, light or dark as the phone is set (Android 10+), with no action bar:
+         the home screen draws its own Toolbar. Colours inside come from ui/Kit.kt (the phone's
+         Material You colours on Android 12+). -->
+    <style name="Bharosa" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

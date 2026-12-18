@@ -43,6 +43,8 @@ import app.bharosa.core.model.GemmaPrompt
 import app.bharosa.core.model.ModelPicker
 import app.bharosa.core.voice.Engine
 import app.bharosa.ui.FirstRun
+import app.bharosa.ui.Kit
+import app.bharosa.ui.UiWords
 import app.bharosa.ui.PhoneMeter
 import app.bharosa.ui.RecipeBridge
 import app.bharosa.ui.StepLog
@@ -172,14 +174,7 @@ class MainActivity : Activity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (destroyed) return
-        val captionText = caption.text
-        val typedText = typed.text.toString()
-        val yesNoShown = yesNo.visibility
-        home = buildHome()
-        caption.text = captionText
-        typed.setText(typedText)
-        yesNo.visibility = yesNoShown
-        if (firstRun != null) showFirstRun() else showHome()
+        redrawHome()
         flow.note("Screen settings changed (text size, display size, dark mode or rotation): screen redrawn, request kept")
     }
 
@@ -218,6 +213,18 @@ class MainActivity : Activity() {
         val f = FirstRun(this) { firstRun = null; showHome() }
         firstRun = f
         setContentView(app.bharosa.ui.EdgeToEdge.wrap(f.view()))
+    }
+
+    /** Builds the home screen again (new language, text size or dark mode), keeping what it showed. */
+    private fun redrawHome() {
+        val captionText = caption.text
+        val typedText = typed.text.toString()
+        val yesNoShown = yesNo.visibility
+        home = buildHome()
+        caption.text = captionText
+        typed.setText(typedText)
+        yesNo.visibility = yesNoShown
+        if (firstRun != null) showFirstRun() else showHome()
     }
 
     private fun showHome() {
@@ -433,69 +440,81 @@ class MainActivity : Activity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun bigButton(text: String, color: Int, onClick: () -> Unit) = Button(this).apply {
-        this.text = text
-        textSize = 22f
-        isAllCaps = false
-        setBackgroundColor(color)
-        setTextColor(Color.WHITE)
-        setPadding(dp(12), dp(16), dp(12), dp(16))
-        setOnClickListener { onClick() }
-    }
+    private fun say(w: Say) = w.get(lang)
+    /** The chosen language large; English under it, smaller, for a helper or a judge, unless English is chosen. */
+    private fun twoLine(w: Say) = if (lang == Lang.EN) w.en else "${w.get(lang)}\n${w.en}"
 
-    private fun title(text: String) = TextView(this).apply {
-        this.text = text; textSize = 16f; setTypeface(typeface, Typeface.BOLD); setPadding(0, dp(16), 0, dp(4))
-    }
-
+    /**
+     * The home screen, top to bottom in the order an elder needs it: the
+     * language, what Bharosa is saying (big caption), Yes and No right under
+     * it while Bharosa asks, the mic, typing, the problem tiles, undo. The
+     * live numbers and the step readout (for judges and testing) sit in a
+     * "Details" card at the end, open or closed as last left.
+     * Built from Android's own widgets with the phone's theme (ui/Kit.kt).
+     */
     private fun buildHome(): View {
+        val k = Kit(this)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(k.surface) }
+
+        val bar = android.widget.Toolbar(this).apply {
+            title = "Bharosa"
+            subtitle = say(UiWords.SUBTITLE)
+            setTitleTextColor(k.onSurface); setSubtitleTextColor(k.muted)
+            menu.add(0, MENU_DETAILS, 0, say(UiWords.DETAILS)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
+            menu.add(0, MENU_PERMISSIONS, 1, say(UiWords.PERMISSIONS)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    MENU_DETAILS -> { toggleDetails(); true }
+                    MENU_PERMISSIONS -> { showFirstRun(); true }
+                    else -> false
+                }
+            }
+        }
+        root.addView(bar)
+
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(24), dp(16), dp(24))
+            setPadding(k.dp(16), k.dp(4), k.dp(16), k.dp(32))
         }
-        col.addView(TextView(this).apply { text = "Bharosa"; textSize = 32f; setTypeface(typeface, Typeface.BOLD) })
-        header = TextView(this).apply {
-            textSize = 15f; setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
-            setBackgroundColor(Color.rgb(20, 20, 20)); setTextColor(Color.WHITE)
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+
+        // Language: three choices, the chosen one filled and ticked.
+        val langs = k.row()
+        Lang.entries.forEachIndexed { i, l ->
+            langs.addView(k.segment(l.label, l == lang) { chooseLang(l) }, k.weight(if (i < Lang.entries.size - 1) 8 else 0))
         }
-        col.addView(header)
-        status = TextView(this).apply { textSize = 13f; setPadding(0, dp(4), 0, 0) }
-        col.addView(status)
-        val meterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        meterLine = TextView(this).apply { textSize = 13f }
-        meterRow.addView(meterLine, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        meterRow.addView(Button(this).apply {
-            text = "Reset meter"; textSize = 12f; isAllCaps = false
-            setOnClickListener { meter.reset(); meterLine.text = meter.summary(); flow.note("Meter reset") }
-        })
-        col.addView(meterRow)
+        col.addView(langs, k.matchWrap())
 
-        val langs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for (l in Lang.entries) {
-            langs.addView(Button(this).apply {
-                text = l.label; textSize = 18f; isAllCaps = false
-                setOnClickListener {
-                    lang = l
-                    app.bharosa.access.BharosaAccess.lang = l.tag
-                    voices.input.prepare(l)          // load the speech model for this language early, if there is one
-                    readEngine()
-                    refreshHeader()
-                    flow.note("Language: ${l.tag}. Voice in: ${VoiceClaims.voiceIn(engineKind)}. $engine")
-                }
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        // What Bharosa is saying, large, for people who can't hear it well.
+        val talk = k.card(k.container, 20)
+        caption = k.text(say(UiWords.PROMPT), 26f, bold = true, color = k.onContainer).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        col.addView(langs)
+        talk.addView(caption)
+        col.addView(talk, k.matchWrap(16))
 
-        col.addView(bigButton("🎤  మాట్లాడండి · बोलिए · Speak", Color.rgb(0, 105, 92)) { mic() },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(110)).apply { topMargin = dp(12) })
+        // Yes and No, right under the question while Bharosa asks.
+        yesNo = k.row().apply { visibility = View.GONE }
+        yesNo.addView(k.button(twoLine(UiWords.YES), Kit.Style.FILLED, 26f, fill = k.yes) { deliver(Reply.Tapped(Confirm.Answer.YES)) }, k.weight(12, 104))
+        yesNo.addView(k.button(twoLine(UiWords.NO), Kit.Style.FILLED, 26f, fill = k.no) { deliver(Reply.Tapped(Confirm.Answer.NO)) }, k.weight(0, 104))
+        col.addView(yesNo, k.matchWrap(12))
 
-        // Large caption of what Bharosa is saying, for people who can't hear it well.
-        caption = TextView(this).apply { textSize = 24f; setPadding(0, dp(12), 0, dp(4)) }
-        col.addView(caption)
+        // The mic: the one big action.
+        val mic = k.button(twoLine(UiWords.SPEAK), Kit.Style.FILLED, 28f) { mic() }.apply {
+            setCompoundDrawablesRelativeWithIntrinsicBounds(android.R.drawable.ic_btn_speak_now, 0, 0, 0)
+            compoundDrawablePadding = k.dp(12)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(k.onPrimary)
+            contentDescription = say(UiWords.SPEAK)
+        }
+        col.addView(mic, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, k.dp(128)).apply { topMargin = k.dp(16) })
 
-        val typeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        // Or type it.
+        val typeRow = k.row()
         typed = EditText(this).apply {
-            hint = "Or type what's wrong"; textSize = 18f; imeOptions = EditorInfo.IME_ACTION_GO; isSingleLine = true
+            hint = say(UiWords.TYPE_HINT); textSize = 20f; imeOptions = EditorInfo.IME_ACTION_GO; isSingleLine = true
+            setTextColor(k.onSurface); setHintTextColor(k.muted)
+            minHeight = k.dp(64)
+            setPadding(k.dp(16), k.dp(12), k.dp(16), k.dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(k.card); cornerRadius = k.dp(20).toFloat(); setStroke(k.dp(1), k.outline) }
             // Should-fix 8: a hardware Enter (scrcpy) arrives as key down and key up; send once, on down.
             setOnEditorActionListener { _, actionId, event ->
                 val key = when {
@@ -507,48 +526,81 @@ class MainActivity : Activity() {
                 true
             }
         }
-        typeRow.addView(typed, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        typeRow.addView(Button(this).apply { text = "Go"; setOnClickListener { go() } })
-        col.addView(typeRow)
+        typeRow.addView(typed, k.weight(8))
+        typeRow.addView(k.button(say(UiWords.GO), Kit.Style.TONAL, 20f) { go() })
+        col.addView(typeRow, k.matchWrap(16))
 
-        yesNo = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; visibility = View.GONE }
-        yesNo.addView(bigButton("అవును · हाँ · Yes", Color.rgb(46, 125, 50)) { deliver(Reply.Tapped(Confirm.Answer.YES)) },
-            LinearLayout.LayoutParams(0, dp(90), 1f).apply { rightMargin = dp(8) })
-        yesNo.addView(bigButton("వద్దు · नहीं · No", Color.rgb(198, 40, 40)) { deliver(Reply.Tapped(Confirm.Answer.NO)) },
-            LinearLayout.LayoutParams(0, dp(90), 1f))
-        col.addView(yesNo, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        // Or tap the problem: two tiles a row.
+        buttonsTitle = k.heading(say(UiWords.TAP_PROBLEM))
+        col.addView(buttonsTitle)
+        val grid = android.widget.GridLayout(this).apply { columnCount = 2 }
+        var n = 0
+        for ((id, label) in Recipes.labels) {
+            val tile = k.button(twoLine(label), Kit.Style.TONAL, 19f) { flow.tapped(id, BigButtons.slots(id)) }.apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                minHeight = k.dp(96); minimumHeight = k.dp(96)
+            }
+            val lp = android.widget.GridLayout.LayoutParams(
+                android.widget.GridLayout.spec(n / 2), android.widget.GridLayout.spec(n % 2, 1f)).apply {
+                width = 0
+                setMargins(if (n % 2 == 0) 0 else k.dp(6), k.dp(6), if (n % 2 == 0) k.dp(6) else 0, k.dp(6))
+            }
+            grid.addView(tile, lp)
+            n++
+        }
+        col.addView(grid, k.matchWrap())
 
-        val readoutRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        readoutRow.addView(title("Step readout"), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         // Puts back what the last request changed (same as saying "undo", "वापस करो", "వెనక్కి").
-        readoutRow.addView(Button(this).apply {
-            text = "↩ వెనక్కి · वापस · Undo"; textSize = 16f; isAllCaps = false   // needs native check
-            setOnClickListener { flow.undo("tap") }
-        })
-        col.addView(readoutRow)
+        col.addView(k.button("↩  " + twoLine(UiWords.UNDO), Kit.Style.OUTLINED, 20f) { flow.undo("tap") }, k.matchWrap(16))
+
+        // Details for judges and testing: live numbers and every step.
+        val details = k.card(k.card, 12)
+        header = TextView(this).apply {
+            textSize = 15f; setTypeface(Typeface.MONOSPACE, Typeface.BOLD); setTextColor(k.onSurface)
+        }
+        details.addView(header)
+        status = k.text("", 14f, color = k.muted).apply { setPadding(0, k.dp(6), 0, 0) }
+        details.addView(status)
+        val meterRow = k.row()
+        meterLine = k.text("", 14f, color = k.muted)
+        meterRow.addView(meterLine, k.weight(8))
+        meterRow.addView(k.button("Reset meter", Kit.Style.OUTLINED, 15f) { meter.reset(); meterLine.text = meter.summary(); flow.note("Meter reset") })
+        details.addView(meterRow, k.matchWrap(8))
+        details.addView(k.text("Step readout", 16f, bold = true).apply { setPadding(0, k.dp(12), 0, k.dp(4)) })
         readout = TextView(this).apply {
             typeface = Typeface.MONOSPACE; textSize = 12f
             setBackgroundColor(Color.rgb(20, 20, 20)); setTextColor(Color.rgb(170, 255, 170))
-            setPadding(dp(8), dp(8), dp(8), dp(8)); setTextIsSelectable(true)
+            setPadding(k.dp(8), k.dp(8), k.dp(8), k.dp(8)); setTextIsSelectable(true)
         }
-        col.addView(readout)
-
-        buttonsTitle = title("Or tap your problem")
-        col.addView(buttonsTitle)
-        for ((id, label) in Recipes.labels) {
-            col.addView(Button(this).apply {
-                textSize = 18f; isAllCaps = false; gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                text = "${label.te}  ·  ${label.hi}  ·  ${label.en}"
-                setOnClickListener { flow.tapped(id, BigButtons.slots(id)) }
-            })
-        }
-        col.addView(Button(this).apply {
-            text = "అనుమతులు · अनुमतियाँ · Permissions"; textSize = 14f; isAllCaps = false   // needs native check
-            setOnClickListener { showFirstRun() }
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
+        details.addView(readout)
+        detailsCard = details
+        details.visibility = if (detailsOpen()) View.VISIBLE else View.GONE
+        col.addView(k.button(say(UiWords.DETAILS) + "  ▾", Kit.Style.OUTLINED, 18f) { toggleDetails() }, k.matchWrap(24))
+        col.addView(details, k.matchWrap(8))
 
         scroll = ScrollView(this).apply { addView(col) }
-        return scroll
+        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        return root
+    }
+
+    private var detailsCard: View? = null
+    /** Open by default, so the step readout shows in the demo; closing it is remembered. */
+    private fun detailsOpen() = getSharedPreferences("ui", MODE_PRIVATE).getBoolean("details_open", true)
+
+    private fun toggleDetails() {
+        val open = !detailsOpen()
+        getSharedPreferences("ui", MODE_PRIVATE).edit().putBoolean("details_open", open).apply()
+        detailsCard?.visibility = if (open) View.VISIBLE else View.GONE
+        if (open) scroll.post { detailsCard?.let { scroll.smoothScrollTo(0, it.top) } }
+    }
+
+    private fun chooseLang(l: Lang) {
+        lang = l
+        app.bharosa.access.BharosaAccess.lang = l.tag
+        voices.input.prepare(l)          // load the speech model for this language early, if there is one
+        readEngine()
+        redrawHome()
+        flow.note("Language: ${l.tag}. Voice in: ${VoiceClaims.voiceIn(engineKind)}. $engine")
     }
 
     companion object {
@@ -560,5 +612,7 @@ class MainActivity : Activity() {
         /** Intent extra: open already listening (the Ask Bharosa tile). */
         const val EXTRA_LISTEN = "app.bharosa.LISTEN"
         private const val MAX_LINES = 300
+        private const val MENU_DETAILS = 1
+        private const val MENU_PERMISSIONS = 2
     }
 }

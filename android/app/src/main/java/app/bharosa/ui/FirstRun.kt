@@ -7,8 +7,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
-import android.graphics.Typeface
 import android.net.Uri
 import android.provider.Settings
 import android.view.View
@@ -151,69 +149,60 @@ class FirstRun(private val activity: Activity, private val onDone: () -> Unit) {
 
     /** Call from onResume and after a permission result: the person may have just come back from Settings. */
     fun refresh() {
+        val k = Kit(activity)
         for ((i, item) in items.withIndex()) {
             val ok = item.granted()
             states.getOrNull(i)?.apply {
-                text = if (ok) "✓ అనుమతి ఉంది · अनुमति है · Allowed" else "✗ ఇంకా లేదు · अभी नहीं · Not yet"  // needs native check
-                setTextColor(if (ok) Color.rgb(46, 125, 50) else Color.rgb(198, 40, 40))
+                text = if (ok) "✓ అనుమతి ఉంది · अनुमति है · Allowed" else "○ ఇంకా లేదు · अभी नहीं · Not yet"  // needs native check
+                setTextColor(if (ok) k.yes else k.muted)
             }
-            buttons.getOrNull(i)?.isEnabled = !ok
+            buttons.getOrNull(i)?.apply { isEnabled = !ok; alpha = if (ok) 0.45f else 1f }
         }
     }
 
+    /**
+     * Shown before a language is chosen, so every line is in all three.
+     * One card per permission: the name, why in plain words, whether it is
+     * allowed, and one button. Built with ui/Kit.kt on the phone's own theme.
+     */
     fun view(): View {
         states.clear(); buttons.clear()
+        val k = Kit(activity)
         val col = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(24), dp(16), dp(24))
+            setPadding(dp(16), dp(24), dp(16), dp(32))
+            setBackgroundColor(k.surface)
         }
-        col.addView(TextView(activity).apply { text = "Bharosa"; textSize = 32f; setTypeface(typeface, Typeface.BOLD) })
-        col.addView(TextView(activity).apply {
-            textSize = 18f
-            text = "భరోసా పని చేయడానికి ఈ అనుమతులు కావాలి.\n" +   // needs native check
+        col.addView(k.text("Bharosa", 34f, bold = true).apply { isAccessibilityHeading = true })
+        col.addView(k.text(
+            "భరోసా పని చేయడానికి ఈ అనుమతులు కావాలి.\n" +   // needs native check
                 "भरोसा को काम करने के लिए ये अनुमतियाँ चाहिए।\n" +    // needs native check
-                "Bharosa needs these permissions to work."
-            setPadding(0, dp(8), 0, dp(8))
-        })
+                "Bharosa needs these permissions to work.",
+            18f, color = k.muted,
+        ).apply { setPadding(0, dp(8), 0, dp(8)) })
         for (item in items) {
-            val card = LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(12), dp(12), dp(12))
-                setBackgroundColor(Color.rgb(240, 244, 243))
-            }
-            card.addView(TextView(activity).apply {
-                text = "${item.title.te}  ·  ${item.title.hi}  ·  ${item.title.en}"
-                textSize = 20f; setTypeface(typeface, Typeface.BOLD)
-            })
+            val card = k.card(k.card, 16)
+            card.addView(k.heading("${item.title.te}  ·  ${item.title.hi}  ·  ${item.title.en}"))
             for (line in listOf(item.why.te, item.why.hi, item.why.en)) {
-                card.addView(TextView(activity).apply { text = line; textSize = 17f; setPadding(0, dp(4), 0, 0) })
+                card.addView(k.text(line, 17f, color = k.muted).apply { setPadding(0, dp(4), 0, 0) })
             }
-            val state = TextView(activity).apply { textSize = 16f; setPadding(0, dp(8), 0, dp(4)) }
+            val state = k.text("", 16f, bold = true).apply { setPadding(0, dp(10), 0, dp(6)) }
             states += state
             card.addView(state)
-            val b = Button(activity).apply {
-                text = "అనుమతించు · अनुमति दें · Allow"   // needs native check
-                textSize = 20f; isAllCaps = false
-                setOnClickListener { item.open() }
-            }
+            val b = k.button("అనుమతించు · अनुमति दें · Allow", Kit.Style.TONAL, 20f) { item.open() }   // needs native check
             buttons += b
             card.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(72)))
-            col.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+            col.addView(card, k.matchWrap(12))
         }
-        col.addView(TextView(activity).apply {
-            textSize = 15f
-            text = "ఏదైనా వదిలేయవచ్చు; అవసరమైనప్పుడు భరోసా ఆ పేజీ తెరుస్తుంది.\n" +   // needs native check
+        col.addView(k.text(
+            "ఏదైనా వదిలేయవచ్చు; అవసరమైనప్పుడు భరోసా ఆ పేజీ తెరుస్తుంది.\n" +   // needs native check
                 "आप कोई भी छोड़ सकते हैं; ज़रूरत पड़ने पर भरोसा वह पेज खोलेगा।\n" +   // needs native check
-                "You can skip any of these; Bharosa then opens the page when it needs it."
-            setPadding(0, dp(12), 0, 0)
-        })
-        col.addView(Button(activity).apply {
-            text = "ప్రారంభించు · शुरू करें · Start"   // needs native check
-            textSize = 22f; isAllCaps = false
-            setBackgroundColor(Color.rgb(0, 105, 92)); setTextColor(Color.WHITE)
-            setOnClickListener { markDone(activity); onDone() }
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(90)).apply { topMargin = dp(16) })
+                "You can skip any of these; Bharosa then opens the page when it needs it.",
+            15f, color = k.muted,
+        ).apply { setPadding(0, dp(16), 0, 0) })
+        col.addView(k.button("ప్రారంభించు · शुरू करें · Start", Kit.Style.FILLED, 22f) { markDone(activity); onDone() },   // needs native check
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(90)).apply { topMargin = dp(16) })
         refresh()
-        return ScrollView(activity).apply { addView(col) }
+        return ScrollView(activity).apply { setBackgroundColor(k.surface); addView(col) }
     }
 }
