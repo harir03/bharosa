@@ -24,11 +24,11 @@ import sys; s=open(sys.argv[1]).read()
 tag='xmlns:tools="http://schemas.android.com/tools">'
 assert tag in s
 s=s.replace(tag, tag[:-1]+'\n    package="app.bharosa" android:versionCode="1" android:versionName="0.1-round2">\n'
-  '    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />',1)
+  '    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36" />',1)
 open(sys.argv[2],'w').write(s)
 PY
 aapt2 compile --dir "$app/res" -o "$out/res.zip"
-aapt2 link -I "$here/build/aa31.jar" --manifest "$out/AndroidManifest.xml" -o "$out/unsigned.apk" "$out/res.zip" --min-sdk-version 29 --target-sdk-version 35
+aapt2 link -I "$here/build/aa31.jar" --manifest "$out/AndroidManifest.xml" -o "$out/unsigned.apk" "$out/res.zip" --min-sdk-version 29 --target-sdk-version 36
 (cd "$out" && zip -q -0 unsigned.apk classes.dex)
 if [ ! -f "$ks" ]; then mkdir -p "$(dirname "$ks")"; keytool -genkeypair -keystore "$ks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"; fi
 zipalign -f -p 4 "$out/unsigned.apk" "$out/aligned.apk"

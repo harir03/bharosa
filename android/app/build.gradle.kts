@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "app.bharosa"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.bharosa"
         minSdk = 29          // Android 10: thermal status API, Settings panels
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1-round2"
         // Phones (arm64) and the x86_64 emulator only, to keep the APK small.
