@@ -15,6 +15,8 @@ data class Tri(val en: String, val hi: String, val te: String) {
 enum class Permission(val readout: String) {
     NOTIFICATION_POLICY("Do Not Disturb access (notification policy)"),
     WRITE_SETTINGS("Modify system settings (WRITE_SETTINGS)"),
+    /** Runtime permission READ_MEDIA_VIDEO (Android 13+) or READ_EXTERNAL_STORAGE, to count old videos. */
+    VIDEOS("Videos (READ_MEDIA_VIDEO)"),
 }
 
 /** Result of re-reading the phone after a fix. */
@@ -50,6 +52,11 @@ object Common {
         "इस पेज पर भरोसा के लिए 'सिस्टम सेटिंग बदलें' चालू कीजिए, फिर दोबारा पूछिए।",
         "ఈ పేజీలో భరోసాకు 'సిస్టమ్ సెట్టింగ్‌లు మార్చు' ఆన్ చేయండి, తర్వాత మళ్ళీ అడగండి.",
     )
+    val ASK_VIDEOS = Tri(
+        "Please allow Bharosa to see your videos on this page, under Permissions, then ask me again. I only count them.",
+        "इस पेज पर अनुमतियों में भरोसा को वीडियो देखने की अनुमति दीजिए, फिर दोबारा पूछिए। मैं सिर्फ़ गिनता हूँ।",   // needs native check
+        "ఈ పేజీలో అనుమతులలో భరోసాకు వీడియోలు చూసే అనుమతి ఇవ్వండి, తర్వాత మళ్ళీ అడగండి. నేను లెక్క మాత్రమే పెడతాను.", // needs native check
+    )
     val NOT_FULLY = Tri(
         "I could not fix it fully.",
         "मैं इसे पूरी तरह ठीक नहीं कर पाया।",
@@ -72,6 +79,7 @@ object Common {
     fun ask(p: Permission): Tri = when (p) {
         Permission.NOTIFICATION_POLICY -> ASK_POLICY
         Permission.WRITE_SETTINGS -> ASK_WRITE
+        Permission.VIDEOS -> ASK_VIDEOS
     }
 
     fun verifyLine(r: Result, detail: String) = "Verify: " + when (r) {

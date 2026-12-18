@@ -9,7 +9,11 @@ import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.os.PowerManager
+import android.os.StatFs
+import android.provider.MediaStore
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.Settings
@@ -28,6 +32,8 @@ import app.bharosa.core.fix.RoutePlan
 import app.bharosa.core.fix.ScreenState
 import app.bharosa.core.fix.SoundChange
 import app.bharosa.core.fix.SoundState
+import app.bharosa.core.fix.Storage
+import app.bharosa.core.fix.StorageState
 import app.bharosa.service
 import java.time.Instant
 import java.time.LocalDateTime
@@ -127,6 +133,46 @@ object Read {
     }
 
     /** The soonest alarm of any app, from AlarmManager.getNextAlarmClock(), in the phone's time zone. */
+    /** The permission that lets Bharosa list videos on this Android version. */
+    fun videoPermission(): String =
+        if (Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_VIDEO
+        else android.Manifest.permission.READ_EXTERNAL_STORAGE
+
+    /**
+     * Free space on the data partition, and videos older than a year that are
+     * not favourites (at most [MAX_VIDEOS], oldest first). `uris` is what the
+     * trash request would move; nothing here changes the phone.
+     */
+    fun storage(ctx: Context, uris: MutableList<Uri>? = null): StorageState {
+        val fs = StatFs(Environment.getDataDirectory().path)
+        val readable = ctx.checkSelfPermission(videoPermission()) == PackageManager.PERMISSION_GRANTED
+        var count = 0
+        var bytes = 0L
+        if (readable) {
+            val cutoff = Instant.now().epochSecond - Storage.OLD_DAYS * 86_400L
+            val where = StringBuilder("${MediaStore.Video.Media.DATE_ADDED} < ?")
+            if (Build.VERSION.SDK_INT >= 30) where.append(" AND ${MediaStore.MediaColumns.IS_FAVORITE} = 0" +
+                " AND ${MediaStore.MediaColumns.IS_TRASHED} = 0")
+            try {
+                ctx.contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.SIZE),
+                    where.toString(), arrayOf(cutoff.toString()),
+                    "${MediaStore.Video.Media.DATE_ADDED} ASC")?.use { c ->
+                    while (c.moveToNext() && count < MAX_VIDEOS) {
+                        count++
+                        bytes += c.getLong(1)
+                        uris?.add(android.content.ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, c.getLong(0)))
+                    }
+                }
+            } catch (_: SecurityException) {
+                return StorageState(fs.availableBytes, fs.totalBytes, false, 0, 0, Build.VERSION.SDK_INT >= 30)
+            }
+        }
+        return StorageState(fs.availableBytes, fs.totalBytes, readable, count, bytes, Build.VERSION.SDK_INT >= 30)
+    }
+
+    const val MAX_VIDEOS = 1000
+
     fun nextAlarm(ctx: Context, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime? =
         ctx.service<AlarmManager>().nextAlarmClock?.triggerTime?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), zone) }
 }
@@ -181,6 +227,8 @@ object Intents {
     fun permissionPage(ctx: Context, p: Permission): Intent = when (p) {
         Permission.NOTIFICATION_POLICY -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
         Permission.WRITE_SETTINGS -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + ctx.packageName))
+        // A runtime permission: the app's own page, where Permissions > Photos and videos is.
+        Permission.VIDEOS -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))
     }
 
     fun netPage(p: NetPage): List<Intent> = when (p) {
@@ -190,6 +238,9 @@ object Intents {
             Intent(Settings.ACTION_DATA_USAGE_SETTINGS), Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
         NetPage.INTERNET -> listOf(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY), Intent(Settings.ACTION_WIRELESS_SETTINGS))
     }
+
+    fun storagePage(): List<Intent> = listOf(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS),
+        Intent("android.os.storage.action.MANAGE_STORAGE"), Intent(Settings.ACTION_SETTINGS))
 
     fun appNotifications(pkg: String): List<Intent> = listOf(
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg),

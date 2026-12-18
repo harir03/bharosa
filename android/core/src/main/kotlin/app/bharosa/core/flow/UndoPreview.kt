@@ -61,6 +61,11 @@ object UndoPreview {
             "इंटरनेट की सेटिंग वैसी ही रहेगी, उसे मैं खुद वापस नहीं कर सकता",       // needs native check
             "ఇంటర్నెట్ సెట్టింగ్ అలాగే ఉంటుంది, దాన్ని నేను వెనక్కి పెట్టలేను",       // needs native check
         ),
+        RecipeId.PHONE_FULL to Words(
+            "the videos stay in the bin; you can get them back from the Photos or Files app for 30 days",
+            "वीडियो बिन में रहेंगे; 30 दिन तक फ़ोटो या फ़ाइल ऐप से वापस ला सकते हैं",       // needs native check
+            "వీడియోలు బిన్‌లోనే ఉంటాయి; 30 రోజుల వరకు ఫోటోలు లేదా ఫైల్స్ యాప్ నుండి వెనక్కి తెచ్చుకోవచ్చు", // needs native check
+        ),
         RecipeId.CALENDAR_ADD to Words(
             "the calendar entry stays, because I can't remove it myself",
             "कैलेंडर की एंट्री रहेगी, उसे मैं खुद नहीं हटा सकता",                // needs native check

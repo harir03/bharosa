@@ -17,6 +17,7 @@ enum class RecipeId(val kind: Kind) {
     DATA_SAVER(Kind.FIX),
     TEXT_TOO_SMALL(Kind.FIX),
     SCREEN_DIM(Kind.FIX),
+    PHONE_FULL(Kind.FIX),          // "phone is full": old videos to the bin, after two yeses
 
     // Do: an everyday task
     TORCH_ON(Kind.DO),
@@ -86,6 +87,12 @@ object Matcher {
             "dim", "dark", "brightness", "screen off", "screen goes off", "screen dark",
             "अंधेरा", "धुंधला", "रोशनी", "स्क्रीन बंद", "roshni", "andhera", "screen band",
             "చీకటి", "వెలుతురు", "బ్రైట్‌నెస", "స్క్రీన్ ఆఫ", "డిమ్", "cheekati", "veluthuru",
+        ),
+        RecipeId.PHONE_FULL to listOf(
+            "storage", "phone full", "phone is full", "memory full", "no space", "space full", "not enough space", "out of space",
+            "storage full", "old videos", "delete videos",
+            "स्टोरेज", "मेमोरी", "जगह नहीं", "फ़ोन भर", "फोन भर", "भर गया", "storage full", "memory full", "jagah nahi", "bhar gaya",
+            "స్టోరేజ", "మెమరీ", "స్పేస్", "నిండిపోయ", "ఖాళీ లేదు", "nindipoyindi", "space ledu", "memory nindi",
         ),
         RecipeId.TORCH_ON to listOf(
             "torch", "flashlight", "flash light", "light on",
