@@ -7,6 +7,7 @@ package app.bharosa.ui
 
 import android.content.Context
 import android.os.Looper
+import android.speech.tts.TextToSpeech
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -27,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowTextToSpeech
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
@@ -73,17 +75,32 @@ class UiTest {
     @Test fun typedRequestRunsTheFlowAndWritesTheLog() {
         FirstRun.markDone(app)
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        // A phone always calls TextToSpeech's init callback (ERROR when it has no engine), but
+        // Robolectric's shadow never does, so Mouth would hold every line in `early` and the
+        // request would never finish. Answer it as a phone with no TTS engine: captions only.
+        val tts = ShadowTextToSpeech.getLastTextToSpeechInstance()
+        assertNotNull(tts)
+        shadowOf(tts).onInitListener.onInit(TextToSpeech.ERROR)
+        shadowOf(Looper.getMainLooper()).idle()
         val root = a.window.decorView
         all(root).filterIsInstance<EditText>().single().setText("torch")
         button(root, "Go").performClick()
         shadowOf(Looper.getMainLooper()).idle()
+        // Since cfa75dc every recipe waits for a yes; the torch asks "shall I turn on the torch?".
+        val yes = button(root, "Yes")
+        assertEquals(View.VISIBLE, (yes.parent as View).visibility)
+        yes.performClick()
 
         val log = File(a.filesDir, "steps.jsonl")
         val deadline = System.currentTimeMillis() + 3000
-        while (System.currentTimeMillis() < deadline && !(log.exists() && log.readText().contains("\"meter\":true"))) Thread.sleep(20)
+        while (System.currentTimeMillis() < deadline && !(log.exists() && log.readText().contains("\"meter\":true"))) {
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100))
+            Thread.sleep(20)
+        }
         val text = log.readText()
         assertTrue(text, text.contains("\"stage\":\"HEARD\""))
         assertTrue(text, text.contains("\"stage\":\"PICKED\""))
+        assertTrue(text, text.contains("\"stage\":\"ANSWER\""))
         assertTrue(text, text.contains("Total: "))
         assertTrue(text, text.contains("\"meter\":true"))
         assertTrue(text.lines().filter { it.isNotBlank() }.all { it.contains("\"cloudCalls\":0") })
