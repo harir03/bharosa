@@ -11,15 +11,15 @@ Status, exactly one per row:
 
 There is no Android SDK, no emulator and no phone here, and Google's Maven is blocked (403 again on 17 Dec, round 3), so no APK was built and no Robolectric or Maestro test ran. Test counts and the exact command are in `docs/TEST_REPORT.md`.
 
-Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app pattern from `docs/REFERENCES.md` that would close them. A plan note does not change a row's status. On 18 Dec six rows moved from not built to phone-only (marked *(18 Dec)*): the accessibility service that presses the WhatsApp notification switch. Later on 18 Dec five more moved: phone full (two rows), the side key, the Quick Settings tile (phone-only) and asking only what is missing (tested here), then the battery step for late messages (phone-only). Before them: 20 / 41 / 26 / 20. A fallback APK now exists (`tools/apk-nosdk/build.sh`), but nothing has run it on a phone. Commit hashes in this file are from before the 17 Dec history rewrite (all commits now authored as Hari), so they no longer exist on GitHub; the backup bundle keeps them.
+Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app pattern from `docs/REFERENCES.md` that would close them. A plan note does not change a row's status. On 18 Dec six rows moved from not built to phone-only (marked *(18 Dec)*): the accessibility service that presses the WhatsApp notification switch. Later on 18 Dec five more moved: phone full (two rows), the side key, the Quick Settings tile (phone-only) and asking only what is missing (tested here), then the battery step for late messages, the floating mic and RAM on the meter (phone-only). Before them: 20 / 41 / 26 / 20. A fallback APK now exists (`tools/apk-nosdk/build.sh`), but nothing has run it on a phone. Commit hashes in this file are from before the 17 Dec history rewrite (all commits now authored as Hari), so they no longer exist on GitHub; the backup bundle keeps them.
 
 ## Totals
 
 | Status | Rows |
 |---|---|
 | **built + tested here** | 21 |
-| **built, phone-only (untested)** | 46 |
-| **not built** | 20 |
+| **built, phone-only (untested)** | 48 |
+| **not built** | 18 |
 | **claim/plan only** | 20 |
 | Total | 107 |
 
@@ -83,7 +83,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | vivo Blue Heart accepts AppFunctions in China | S5, site | **claim/plan only** | External fact from the deck notes; not checked by the tester |
 | Opened from the side key as the default digital assistant | S5, S7, site, video 'She holds the side key' | **built, phone-only (untested)** | *(18 Dec)* MainActivity answers ACTION_ASSIST and VOICE_COMMAND and starts listening (listenIfAsked). Not checked: whether Android lets it be picked as the Digital assistant app without a VoiceInteractionService, and whether the iQOO side key sends ACTION_ASSIST |
 | Home-screen tile | S5, S7, site | **built, phone-only (untested)** | *(18 Dec)* Quick Settings tile 'Ask Bharosa' (ui/AskTile.kt) opens Bharosa listening; no home-screen widget yet |
-| Floating mic | S7, site | **not built** | Not in the code |
+| Floating mic | S7, site | **built, phone-only (untested)** | *(18 Dec)* access/MicBubble.kt: a round mic over other apps, shown by the accessibility service (no draw-over-apps permission). Tap opens Bharosa listening, drag moves it to the nearer side, hold hides it; hidden while Bharosa presses a switch (rules in core/access/Bubble.kt, BubbleTest 3). Needs the optional accessibility service on |
 | Intents and Settings panels for alarms, calendar, maps and fixes | S5, S6, S7, site | **built, phone-only (untested)** | recipes/Android.kt Intents (alarm, event, route, Settings pages); IntentsTest in app/src/test is Robolectric, not run here |
 | Secure-settings permission granted once over adb (WRITE_SECURE_SETTINGS) | S5, S7, site | **not built** | Manifest asks WRITE_SETTINGS and ACCESS_NOTIFICATION_POLICY only; no code writes Settings.Secure/Global |
 | Accessibility taps where no API exists | S5, S6, S7, S13, site (every scene taps through a11y), video | **built, phone-only (untested)** | *(18 Dec)* BharosaAccess (app/access) presses one Settings switch after the yes, for APP_NOTIFICATIONS only; Data Saver and battery still need the person. Rules JVM-tested in core/access (GuardTest, FinderTest, TapJobTest, AppNotifTapTest). Not run on a phone |
@@ -115,7 +115,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Executor order: intents, settings writes, AppFunctions, accessibility | S6, S7, site | **built, phone-only (untested)** | Only steps 1 (intents/Settings pages) and 2 (WRITE_SETTINGS, notification policy, AudioManager) exist; 3 and 4 not built |
 | On-screen meter: time per stage | S7, S8, S9, site | **built + tested here** | Step.ms on every stage and the Total line (FlowTest), Readout.line/millis/header (ReadoutMeterTest) |
 | On-screen meter: battery and °C per request, 20-task run summary | S7, S8, site | **built, phone-only (untested)** | ui/PhoneMeter.kt reads BatteryManager and THERMAL status (phone-only); Meter totals tested (ReadoutMeterTest.meterTotalsATwentyTaskRun, thermalNamesFollowPowerManager) |
-| On-screen meter: RAM | S7 | **not built** | No memory reading in PhoneMeter.kt or Meter.kt |
+| On-screen meter: RAM | S7 | **built, phone-only (untested)** | *(18 Dec)* Header adds 'RAM: Bharosa N MB, phone X of Y GB free' (Debug.getMemoryInfo PSS, ActivityManager.MemoryInfo), read every 2 s; the line is tested (RamReadoutTest 2), the reading is phone-only |
 | HackTracker side by side | S7, S8, S9, site | **not built** | iQOO's own tool; nothing in the app or tools/ reads or aligns it |
 | About 2 to 3 GB memory, only while listening | S7, site | **claim/plan only** | Estimate; not measured |
 | iQOO 16 / Snapdragon 8 Elite Extreme Gen 6 facts | S7, S8 | **claim/plan only** | Hardware facts from the deck; not checked |

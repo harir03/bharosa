@@ -63,6 +63,7 @@ class BharosaAccess : AccessibilityService() {
     internal val main = Handler(Looper.getMainLooper())
     private var job: TapJob? = null
     private var overlay: Overlay? = null
+    private var bubble: MicBubble? = null
     private var pill = ""
     private var fallback = ""
     private var snapQueued = false
@@ -74,7 +75,7 @@ class BharosaAccess : AccessibilityService() {
         }
     }
 
-    override fun onServiceConnected() { running = this; overlay = Overlay(this) }
+    override fun onServiceConnected() { running = this; overlay = Overlay(this); bubble = MicBubble(this).also { it.show() } }
 
     override fun onUnbind(intent: Intent?): Boolean { stopAll(); return super.onUnbind(intent) }
 
@@ -84,13 +85,14 @@ class BharosaAccess : AccessibilityService() {
 
     private fun stopAll() {
         main.removeCallbacksAndMessages(null)
-        job = null; overlay?.hide(); overlay = null
+        job = null; overlay?.hide(); overlay = null; bubble?.hide(); bubble = null
         if (running === this) running = null
     }
 
     private fun start(want: TapWant, pill: String, fallback: String) {
         this.pill = pill; this.fallback = fallback
         job = TapJob(want, SystemClock.elapsedRealtime())
+        bubble?.hide()   // never on the page while Bharosa presses
         overlay?.show(pill)
         main.postDelayed(ticker, 500)
         queueSnap()
@@ -98,7 +100,7 @@ class BharosaAccess : AccessibilityService() {
 
     private fun cancel() {
         if (job == null) return
-        job = null; main.removeCallbacksAndMessages(null); overlay?.hide()
+        job = null; main.removeCallbacksAndMessages(null); overlay?.hide(); bubble?.show()
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
@@ -167,11 +169,13 @@ class BharosaAccess : AccessibilityService() {
                     startActivity(Intent(this, MainActivity::class.java).addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 } catch (_: RuntimeException) { performGlobalAction(GLOBAL_ACTION_BACK) }
+                bubble?.show()
             }, 400)
         } else {
             // Not pressed: leave the page open and show which switch to press.
             overlay?.show(fallback)
-            main.postDelayed({ overlay?.hide() }, 15_000)
+            // The mic comes back only after the guide, so it never covers the switch the elder must press.
+            main.postDelayed({ overlay?.hide(); bubble?.show() }, 15_000)
         }
     }
 }

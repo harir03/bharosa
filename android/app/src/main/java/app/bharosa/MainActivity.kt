@@ -90,6 +90,7 @@ class MainActivity : Activity() {
     private val lines = ArrayDeque<String>()
     private var awaiting: ((Reply) -> Unit)? = null
     private var reading = PhoneMeter.Reading(null, null, null)
+    private var ram: Readout.Ram? = null
     private var readAt = 0L
     private var atStart = PhoneMeter.Reading(null, null, null)
     private var lastTotalMs: Double? = null
@@ -311,14 +312,14 @@ class MainActivity : Activity() {
     private val ticker = object : Runnable {
         override fun run() {
             val now = System.currentTimeMillis()
-            if (now - readAt > 2000) { reading = phone.read(); readAt = now }
+            if (now - readAt > 2000) { reading = phone.read(); ram = phone.ram(); readAt = now }
             refreshHeader()
             main.postDelayed(this, if (flow.busy) 100L else 2000L)
         }
     }
 
     private fun refreshHeader() {
-        header.text = Readout.header(reading.thermal, reading.batteryPct, reading.tempC, lastTotalMs, flow.elapsedMs())
+        header.text = Readout.header(reading.thermal, reading.batteryPct, reading.tempC, lastTotalMs, flow.elapsedMs(), ram)
         status.text = VoiceClaims.status(lang.label, engineKind)
     }
 
