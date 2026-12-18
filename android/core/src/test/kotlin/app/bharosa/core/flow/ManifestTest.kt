@@ -28,8 +28,13 @@ class ManifestTest {
     private val manifest by lazy { parse("app/src/main/AndroidManifest.xml") }
 
     @Test fun noInternetAndNoBackup() {
-        val perms = manifest.all("uses-permission").map { it.getAttributeNS(android, "name") }
+        val tools = "http://schemas.android.com/tools"
+        val all = manifest.all("uses-permission")
+        // INTERNET may appear only as tools:node="remove" (it strips the one the LiteRT-LM library asks for).
+        val perms = all.filter { it.getAttributeNS(tools, "node") != "remove" }.map { it.getAttributeNS(android, "name") }
         assertTrue(perms.none { it.endsWith(".INTERNET") }, "$perms")
+        val removed = all.filter { it.getAttributeNS(tools, "node") == "remove" }.map { it.getAttributeNS(android, "name") }
+        assertEquals(listOf("android.permission.INTERNET"), removed)
         val app = manifest.all("application").single()
         assertEquals("false", app.getAttributeNS(android, "allowBackup"))
         assertEquals("@xml/data_extraction_rules", app.getAttributeNS(android, "dataExtractionRules"))

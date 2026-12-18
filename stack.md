@@ -55,7 +55,7 @@ The model never drives the phone freely. It reads the transcript and returns a r
 | Gemma 4 E2B, CPU (Vakyam) | not stated | 1.36 s per full sentence | iQOO 15 (github.com/harshadd-ops/vakyam) | Shows CPU-only is usable for short outputs |
 | Any GGUF (Gemma 4, Qwen3.5) through Qualcomm GenieX | same GGUF | not published | Qualcomm developer blog, Jul 2026: Android Maven package, NPU by default (formerly NexaSDK) | MeshAI's docs call it the supported NPU path now that NNAPI is deprecated from Android 15 |
 
-- **Pick:** Qwen3 1.7B on the NPU through llama.cpp for the planner, because it is the smallest file with a proven NPU path and a no-rebuild CPU fallback. Keep Gemma 4 E2B on the GPU as plan B if Qwen3's Telugu understanding is poor (Gemma 4 lists 140+ languages; Qwen3's Telugu quality is **not verified**). Test both on 30 real Telugu and Hindi requests and keep the one that picks the right recipe more often.
+- **Pick (changed 18 Dec, Hari's choice):** Gemma 4 E2B through LiteRT-LM, GPU first and CPU if the GPU fails, as the planner. It is the smallest Gemma 4 model (2.3B effective parameters, `gemma-4-E2B-it.litertlm`, 2.58 GB), Apache-2.0, lists 140+ languages, and LiteRT-LM can force its answer into our JSON schema. Google's model card gives 52 decode tok/s and 676 MB peak CPU memory on a Galaxy S26 Ultra GPU (not reproduced by us). FunctionGemma 270M is smaller but English-only and under the Gemma Terms, so it is not used. Qwen3 is no longer planned. Telugu quality is **not verified**: test on 30 real Telugu and Hindi requests.
 - **The iQOO 16 chip is new.** It uses Snapdragon 8 Elite Extreme Gen 6. No public LLM numbers exist for it yet, so last year's 8 Elite Gen 5 numbers are our floor (**assumed**). Vendor NPU bundles (LiteRT-LM, GENIE-X QAIRT) are compiled for one chip and failed on a near neighbour in a public bug report (github.com/qualcomm/ai-hub-models/issues/221), so a bundle for the new chip may not exist at the finale. The llama.cpp GGUF path avoids per-chip files, though its Hexagon backend still has to support the new NPU version (**assumed**). Always ship the CPU fallback.
 - **Heat:** an 8B model on the iQOO 15 dropped from 11.8 to 5.3 tok/s as it went from 34.6 to 47.5 °C (MeshAI, earlier research). Short JSON answers from a 1.7B model avoid that.
 - **Second NPU route:** Qualcomm GenieX takes the same Qwen3 GGUF file and runs it on the NPU from a Maven package, so if llama.cpp's Hexagon backend doesn't support the iQOO 16's NPU, switching costs a dependency, not a new model file. Whether GenieX supports the 8 Elite Extreme Gen 6 on day one is **assumed**. Don't use NNAPI; it is deprecated from Android 15.
@@ -65,7 +65,7 @@ The model never drives the phone freely. It reads the transcript and returns a r
 
 Winners kept a path that could not fail (Vakyam's fixed sentence at 0 ms when the phone was hot; SecondSense's model ladder). Bharosa's ladder, tried in order:
 
-1. Qwen3 1.7B on the NPU (llama.cpp Hexagon or GenieX).
+1. Gemma 4 E2B on LiteRT-LM (GPU, then CPU; the NPU backend for the Final).
 2. The same GGUF on the CPU (35.6 tok/s on last year's chip; no new file).
 3. **No model:** a keyword and synonym matcher over the transcript for the 20 recipes ("notification / नोटिफिकेशन / నోటిఫికేషన్", "alarm / अलार्म", "data", "storage"). Runs in about 0 ms, and the recipe still asks its spoken yes.
 4. A big-button list of the 20 recipes the user can tap, read aloud.
@@ -145,7 +145,7 @@ Each Fix recipe reads the fault through a public API where one exists, so Bharos
 
 ## What to test first on a Snapdragon phone (before the finale)
 
-1. Qwen3 1.7B and Gemma 4 E2B on 30 real Telugu/Hindi requests: right recipe picked?
+1. Gemma 4 E2B on 30 real Telugu/Hindi requests: right recipe picked?
 2. 600M Telugu ASR with two elderly speakers: word error and load time.
 3. 20 tasks back to back: battery and temperature.
 4. Whether OriginOS lets Bharosa be the default assistant on the side key.

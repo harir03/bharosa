@@ -693,6 +693,9 @@ object Matcher {
     private fun findApp(norm: String): String? =
         appNames.entries.firstOrNull { contains(norm, it.key) }?.value
 
+    /** The package for an app name a person or the model gave ("WhatsApp" -> com.whatsapp), or null when unknown. */
+    fun appPackage(name: String): String? = findApp(normalize(name))
+
     /** Longer phrases count more than single words. */
     private fun weight(word: String): Int = if (word.contains(' ')) 2 else 1
 

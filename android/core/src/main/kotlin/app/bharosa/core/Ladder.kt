@@ -5,10 +5,9 @@ package app.bharosa.core
  * first that answers wins, and a null answer means the app shows the
  * big-button list (Rung.BUTTONS). Pure Kotlin, so it is tested on the JVM.
  *
- * Rungs built today: KEYWORDS (KeywordPicker below). MODEL (Qwen3 on the
- * NPU, then CPU) and EMBEDDING (multilingual-e5-small, issue #8 default)
- * plug in later as more Picker objects; they need model files that are not
- * on the build machine, so they are not written here.
+ * Rungs built today: MODEL (Gemma 4 E2B, core/model/Gemma.kt ModelPicker;
+ * the app runs the model) and KEYWORDS (KeywordPicker below). EMBEDDING
+ * (multilingual-e5-small, issue #8 default) is not built.
  */
 
 /** A picker that can also return several requests heard in one sentence. */

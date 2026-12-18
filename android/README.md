@@ -40,7 +40,14 @@ First run on a phone: allow the microphone, then the app opens Do Not Disturb ac
 ## Not yet true (say so on stage until tested)
 
 - Speech in: the sherpa-onnx (IndicConformer) code is in, but it only runs once the model files are pushed to the phone; English has no sherpa model. Otherwise the phone's speech service listens, and it may use the internet unless airplane mode is on. The screen and the step log say which engine heard each request.
-- No language model yet. Day 3 adds Qwen3 1.7B through llama.cpp as ladder steps 1 and 2.
+- The model rung is Gemma 4 E2B on LiteRT-LM (`app/model/GemmaEngine.kt`, ladder step 1). Only the Gradle build has it; the cloud fallback APK (`tools/apk-nosdk`) leaves it out and picks with keywords. The model file is not in the APK. Get `gemma-4-E2B-it.litertlm` (2.58 GB) from the Hugging Face repo litert-community/gemma-4-E2B-it-litert-lm on the laptop, then:
+
+  ```
+  adb shell mkdir -p /sdcard/Android/data/app.bharosa/files/models
+  adb push gemma-4-E2B-it.litertlm /sdcard/Android/data/app.bharosa/files/models/
+  ```
+
+  Restart Bharosa. The log says "Model: Gemma 4 E2B ready (GPU)" or why it didn't load. The LiteRT-LM library asks for INTERNET; the manifest removes it (`tools:node="remove"`), so the app still has no internet permission.
 - The accessibility service (`access/BharosaAccess.kt`) is built but untested on a phone. It only presses the WhatsApp notification switch, after the yes; its rules (no pay, send or delete labels, stop on lock, password, OTP and permission screens, stop on a touch, press only if the screen is unchanged) are JVM-tested in `core/access`. Data Saver is still pressed by the person. On Android 13+ a sideloaded APK needs App info, the three dots, "Allow restricted settings" before the service can be turned on.
 - `FONT_SCALE` writes and brightness range vary by phone. Untested on OriginOS.
 - The Telugu and Hindi lines were written by Claude and need a native speaker's read before the video.

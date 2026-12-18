@@ -39,6 +39,13 @@ These seven files are byte-for-byte copies (not modified), the same set that ups
 | `silero_vad.onnx` | sherpa-onnx GitHub release `asr-models` (a copy of snakers4/silero-vad) | MIT (snakers4/silero-vad) | not re-checked here (GitHub release and repo pages not reachable from the cloud computer) |
 | IndicConformer Hindi int8, Telugu 600M int8 | Hugging Face repos named in stack.md section 1 | each card's own licence; base model MIT per stack.md | the fetch script prints each card's licence line; Hugging Face is not reachable from the cloud computer, so not checked here |
 
+## Used by the Gradle build (18 Dec 2026)
+
+| What | From | Licence | Checked |
+|---|---|---|---|
+| LiteRT-LM Android library, `com.google.ai.edge.litertlm:litertlm-android` | Google's Maven (the build pins `latest.release`; newest GitHub tag read here: v0.21.0) | Apache-2.0, Google LLC | LICENSE in google-ai-edge/LiteRT-LM at da131a9, read 18 Dec 2026. Reproduce it in the about screen when the Gradle APK ships |
+| Gemma 4 E2B instruction-tuned, `gemma-4-E2B-it.litertlm` (2.58 GB, not in the APK; copied to the phone with adb) | Hugging Face litert-community/gemma-4-E2B-it-litert-lm (weights from google/gemma-4-E2B) | Apache-2.0 | model card google/gemma-4-E2B, read 18 Dec 2026. Apache-2.0 asks us to keep the licence text and any NOTICE with the weights and to mark changes; we ship the file unchanged |
+
 Model weights have their own licences and are not in this repository; see docs/OSS_PICKS.md. FunctionGemma is under the Gemma Terms of Use, not an open-source licence. If its weights ship in the app, the app's notices must include: "Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms", users must get a copy of those terms, and our terms must pass on Google's Prohibited Use Policy.
 
 If llama-bro's `llamabro-hexagon` module ships, its NPU libraries (libggml-htp-v*.so) contain code from Qualcomm's Hexagon SDK, Copyright Qualcomm Technologies, Inc.; reproduce llama-bro's NOTICE in the about screen.

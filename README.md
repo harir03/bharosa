@@ -26,7 +26,7 @@ Everything in the picture runs on the phone. The app asks for no INTERNET permis
 2. **Hear:** Silero VAD (run by sherpa-onnx) notices when speech starts and stops, so the elder doesn't have to press anything again. Each request is capped at about 10 seconds.
 3. **Speech to text:** IndicConformer (run by sherpa-onnx) turns Hindi, Telugu or English speech into text, offline.
 4. **Recipe picker:** Bharosa never invents steps. It only picks one recipe from a fixed list of tested fixes, plus its details (for example which app). It tries four ways in order, and the readout shows which one answered:
-   - a) Qwen3 1.7B through llama.cpp, allowed to answer only in a fixed JSON shape;
+   - a) Gemma 4 E2B through LiteRT-LM, allowed to answer only in a fixed JSON shape (the keywords still decide when the two disagree);
    - b) a small embedding model that finds the closest recipe by meaning;
    - c) a keyword matcher that knows the trigger words in all three scripts;
    - d) a list of big buttons the elder can tap.
@@ -44,7 +44,7 @@ Each tool below was checked for licence, network use and size in [`docs/OSS_REVI
 | Step | Tool | What it does for Bharosa | Decision |
 | --- | --- | --- | --- |
 | 2, 3, 9 | sherpa-onnx (Apache-2.0) | Runs the speech detector, the speech-to-text model and the backup voice, all offline | [#2](https://github.com/harir03/bharosa/issues/2) |
-| 4a | llama.cpp (MIT) | Runs Qwen3 on the phone's CPU, and limits its answer to our recipe JSON | [#3](https://github.com/harir03/bharosa/issues/3) |
+| 4a | LiteRT-LM (Apache-2.0) | Runs Gemma 4 E2B on the phone's GPU (CPU if not), and limits its answer to our recipe JSON | [#6](https://github.com/harir03/bharosa/issues/6) |
 | 4a | llama-bro, core modules only (Apache-2.0) | Kotlin wrapper so the app can call llama.cpp; also opens the NPU path for the Final | [#4](https://github.com/harir03/bharosa/issues/4) |
 | 4a | SmolChat's `smollm` module (Apache-2.0) | Backup Kotlin wrapper if llama-bro gives trouble | [#5](https://github.com/harir03/bharosa/issues/5) |
 | 4a, plan B | LiteRT-LM with Gemma 4 (Apache-2.0 code; Gemma 4 licence still to re-check) | Second way to run a model if llama.cpp is too slow | [#6](https://github.com/harir03/bharosa/issues/6) |
@@ -92,7 +92,7 @@ The full day-by-day plan with checkpoints is in [`docs/PLAN.md`](docs/PLAN.md). 
 - Check: a spoken Hindi request is fixed and answered aloud in airplane mode.
 
 **Step 3, the model and the ladder (19 Dec, until 6 PM)**
-- Qwen3 1.7B on the CPU through llama.cpp and llama-bro, answering only in recipe JSON ([#3](https://github.com/harir03/bharosa/issues/3), [#4](https://github.com/harir03/bharosa/issues/4)). SmolChat or LiteRT-LM only if that fails ([#5](https://github.com/harir03/bharosa/issues/5), [#6](https://github.com/harir03/bharosa/issues/6)).
+- Gemma 4 E2B on the GPU (CPU if not) through LiteRT-LM, answering only in recipe JSON ([#6](https://github.com/harir03/bharosa/issues/6)). Changed from Qwen3 on 18 Dec, Hari's choice; built on build/prototype-1, not yet run on a phone.
 - Wire the ladder: model, then embeddings ([#8](https://github.com/harir03/bharosa/issues/8), optional), then keywords, then big buttons.
 - Heat check that skips the model when the phone is hot.
 - Run the 30 test requests through each picker and write the pass rates here.
