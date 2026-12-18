@@ -22,4 +22,4 @@ npm run build   # dist/
 
 The QR code is drawn in the browser from the page's own address (`<origin>/#download`), so it works on any domain.
 
-Vercel project `bharosa-site` builds only branches named `site/*` (ignored build step), from this folder.
+Vercel project `bharosa-site` builds from the repo root with `cd website && npm run build` and output `website/dist`, so branches without this folder are skipped cleanly. Its ignored build step builds only branches named `site/*`. Project settings, not `vercel.json`, are what Vercel reads, because `vercel.json` here is not at the repo root.

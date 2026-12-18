@@ -79,14 +79,14 @@ export function HowItWorks() {
   const steps: { icon: typeof Mic; label: string; sub: string; s: Status }[] = [
     { icon: Mic, label: "Listen", sub: "Side key, tile or floating mic", s: "phone" },
     { icon: Ear, label: "Hear", sub: "Silero VAD + IndicConformer, offline", s: "phone" },
-    { icon: Route, label: "Pick a recipe", sub: "Keyword matcher today; Gemma next", s: "tested" },
+    { icon: Route, label: "Pick a recipe", sub: "Keywords tested; Gemma built, not run yet", s: "tested" },
     { icon: ShieldCheck, label: "Ask a yes", sub: "Reads the plan back first", s: "tested" },
     { icon: Hand, label: "Act", sub: "Intents, settings, then one tap", s: "phone" },
     { icon: ScanSearch, label: "Check", sub: "Reads the setting again", s: "tested" },
     { icon: Volume2, label: "Speak", sub: "Android voice + big captions", s: "phone" },
   ]
   const ladder: { t: string; d: string; s: Status }[] = [
-    { t: "1. A small Gemma model on the phone", d: "Picks one tested recipe and fills its details, about 20 to 40 tokens. Gemma licence check and the build are next.", s: "notbuilt" },
+    { t: "1. A small Gemma model on the phone", d: "Gemma 4 E2B (Apache-2.0) on LiteRT-LM picks one tested recipe and fills its details. Its answer is checked before use, and keywords win on a clash (tested). The engine has not run on a phone yet.", s: "phone" },
     { t: "2. Meaning match", d: "A small embedding model finds the closest recipe without a language model.", s: "notbuilt" },
     { t: "3. Keyword matcher in three scripts", d: `Telugu, Hindi and English, written in their own script or in Roman letters. 91 of 92 test requests pick the right recipe.`, s: "tested" },
     { t: "4. Big buttons", d: "If nothing matches, the elder taps the problem from a short list. The logic is tested; the screen needs a phone.", s: "tested" },

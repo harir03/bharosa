@@ -25,16 +25,16 @@ export const TEAM = {
   ],
 }
 
-// From docs/FEATURE_CHECKLIST.md on build/prototype-1 (18 Dec 2026, 107 rows).
+// From docs/FEATURE_CHECKLIST.md on build/prototype-1 (18 Dec 2026, 108 rows).
 export const CHECKLIST = {
   date: "18 Dec 2026",
-  commit: "3556de7",
-  total: 107,
-  tested: 21,
-  phoneOnly: 50,
-  notBuilt: 16,
+  commit: "ab7acd9",
+  total: 108,
+  tested: 22,
+  phoneOnly: 52,
+  notBuilt: 14,
   claim: 20,
-  tests: 448,
+  tests: 456,
   requests: { passed: 91, total: 92 },
 }
 

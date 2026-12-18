@@ -126,7 +126,7 @@ const TOOLS = [
   ["sherpa-onnx", "Apache-2.0"],
   ["Silero VAD", "MIT"],
   ["IndicConformer (AI4Bharat)", "speech to text"],
-  ["Gemma, via LiteRT-LM", "planned"],
+  ["Gemma 4 E2B, via LiteRT-LM", "Apache-2.0"],
   ["Android TextToSpeech", "spoken replies"],
   ["Accessibility service", "one switch, by label"],
   ["Maestro", "test flows"],
@@ -216,7 +216,7 @@ export function DownloadSection() {
           <div className="flex gap-3 rounded-2xl border border-saffron/40 bg-accent p-4 text-sm text-accent-foreground">
             <AlertTriangle className="size-5 shrink-0" aria-hidden />
             <p>
-              This is a debug build for the prototype round, signed with a test key and not from the Play Store. It needs Android 10 or later and asks for no internet permission.
+              This is a debug build for the prototype round, signed with a test key and not from the Play Store. It needs Android 10 or later and asks for no internet permission. It understands requests with the keyword matcher; the Gemma model is not in this build.
             </p>
           </div>
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
