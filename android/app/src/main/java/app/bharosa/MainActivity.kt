@@ -173,11 +173,13 @@ class MainActivity : Activity() {
     private fun showFirstRun() {
         val f = FirstRun(this) { firstRun = null; showHome() }
         firstRun = f
-        setContentView(f.view())
+        setContentView(app.bharosa.ui.EdgeToEdge.wrap(f.view()))
     }
 
     private fun showHome() {
-        setContentView(home)
+        val h = home ?: return
+        (h.parent as? android.view.ViewGroup)?.removeView(h)
+        setContentView(app.bharosa.ui.EdgeToEdge.wrap(h))
         readout.text = lines.joinToString("\n")
         meterLine.text = meter.summary()
         refreshHeader()

@@ -25,5 +25,5 @@ sourceSets {
 
 dependencies {
     implementation(project(":core"))
-    compileOnly("org.robolectric:android-all:15-robolectric-14663667-2") // API 35, matches compileSdk
+    compileOnly("org.robolectric:android-all:16-robolectric-13921718-2") // API 36 (Android 16), matches compileSdk
 }

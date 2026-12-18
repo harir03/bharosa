@@ -63,14 +63,14 @@ First run on a phone: allow the microphone, then the app opens Do Not Disturb ac
 ## Building on a Windows laptop (GitHub's build is blocked by a billing lock)
 
 1. Install Android Studio (it brings the Android SDK and a JDK; the build only needs JDK 17 or newer).
-2. In Android Studio's SDK Manager, install Android SDK Platform 35 and Build-Tools 35.
+2. In Android Studio's SDK Manager, install Android SDK Platform 36 (Android 16) and Build-Tools 36. Bharosa targets API 36 with AGP 8.10.1; Android 17 (API 37) needs AGP 9.5, which changes how Kotlin is set up, so that move waits until a laptop build passes.
 3. `git fetch origin` and check out the branch the overseer names (`build/prototype-1` once a candidate passes review), then open the `android` folder in Android Studio and let Gradle sync (it downloads the Android Gradle plugin and Gradle 8.14.3 the first time).
 4. In a terminal in `android`: `.\gradlew.bat :core:test :app:assembleDebug` (needs `JAVA_HOME` pointing at Android Studio's `jbr` folder if no other JDK is installed).
 5. Check there is no INTERNET permission: `aapt dump permissions app\build\outputs\apk\debug\app-debug.apk` (aapt is under the SDK's `build-tools\35.0.0`).
 6. Phone: turn on USB debugging, plug in, `adb install -r app\build\outputs\apk\debug\app-debug.apk`.
 7. Try each recipe once with `tools/test/faults.ps1` from `review/oss-scout-1` to switch faults on, and write the phone's model, chip and Android version in this README.
 
-On the cloud computer `:core:test` (409 JVM tests, 0 skipped, 0 failures on 18 Dec, JDK 21, built for Java 17) and `:appcheck:compileKotlin` (a type check of the app's Kotlin against android-all API 35, not an APK) have run. The Robolectric tests in `app/src/test` have never run, and the Gradle APK has never been built; only the fallback APK from `tools/apk-nosdk/build.sh` exists.
+On the cloud computer `:core:test` (409 JVM tests, 0 skipped, 0 failures on 18 Dec, JDK 21, built for Java 17) and `:appcheck:compileKotlin` (a type check of the app's Kotlin against android-all API 36, not an APK) have run. The Robolectric tests in `app/src/test` have never run, and the Gradle APK has never been built; only the fallback APK from `tools/apk-nosdk/build.sh` exists.
 
 ## The five Round 2 links (due Sun 20 Dec, 23:59 IST)
 

@@ -11,5 +11,5 @@ kotlin {
     }
 }
 sourceSets { main { kotlin.srcDirs("../../android/core/src/main/kotlin", "../../android/app/src/main/java") } }
-dependencies { compileOnly("org.robolectric:android-all:15-robolectric-14663667-2") } // API 35 classes, Maven Central
+dependencies { compileOnly("org.robolectric:android-all:16-robolectric-13921718-2") } // API 36 classes, Maven Central
 val runtimeJars by tasks.registering(Copy::class) { from(configurations.runtimeClasspath); into(layout.buildDirectory.dir("rt")) }
