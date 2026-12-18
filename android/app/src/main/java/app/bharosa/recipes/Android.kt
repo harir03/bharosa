@@ -19,6 +19,8 @@ import android.provider.CalendarContract
 import android.provider.Settings
 import app.bharosa.core.fix.AlarmPlan
 import app.bharosa.core.fix.AppNotifState
+import app.bharosa.core.fix.CalEvent
+import app.bharosa.core.fix.Event
 import app.bharosa.core.fix.DataSaverStatus
 import app.bharosa.core.fix.DisplayChange
 import app.bharosa.core.fix.EventPlan
@@ -132,7 +134,30 @@ object Read {
         )
     }
 
-    /** The soonest alarm of any app, from AlarmManager.getNextAlarmClock(), in the phone's time zone. */
+    /** READ_CALENDAR is optional: asked on the first-run screen, only to check that an event was saved. */
+    fun canReadCalendar(ctx: Context) =
+        ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Events of any calendar that start within [Event.MATCH_MS] of `p`'s start,
+     * from CalendarContract.Instances (recurring events included). Null when
+     * Bharosa may not read the calendar or the query fails. Reads titles and
+     * start times only.
+     */
+    fun calendar(ctx: Context, p: EventPlan, zone: ZoneId = ZoneId.systemDefault()): List<CalEvent>? {
+        if (!canReadCalendar(ctx)) return null
+        val at = p.beginMillis(zone)
+        return try {
+            CalendarContract.Instances.query(ctx.contentResolver,
+                arrayOf(CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN),
+                at - Event.MATCH_MS, at + Event.MATCH_MS)?.use { c ->
+                val out = ArrayList<CalEvent>()
+                while (c.moveToNext() && out.size < 50) out += CalEvent(c.getString(0) ?: "", c.getLong(1))
+                out
+            }
+        } catch (_: SecurityException) { null } catch (_: RuntimeException) { null }
+    }
+
     /** The permission that lets Bharosa list videos on this Android version. */
     fun videoPermission(): String =
         if (Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_VIDEO
@@ -173,6 +198,7 @@ object Read {
 
     const val MAX_VIDEOS = 1000
 
+    /** The soonest alarm of any app, from AlarmManager.getNextAlarmClock(), in the phone's time zone. */
     fun nextAlarm(ctx: Context, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime? =
         ctx.service<AlarmManager>().nextAlarmClock?.triggerTime?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), zone) }
 }

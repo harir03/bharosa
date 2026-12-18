@@ -182,6 +182,40 @@ class DoPlansTest {
         Alarm.UNDO_BY_HAND.all().forEach { assertTrue(it.isNotBlank()) }
     }
 
+    @Test fun eventVerifyFindsSavedEventInCalendar() {
+        val z = java.time.ZoneId.of("Asia/Kolkata")
+        val p = Event.plan(mapOf("title" to "Eye doctor", "day" to "FRIDAY", "hour" to "17"), thu).plan
+        val at = p.beginMillis(z)
+        val v = Event.verify(p, z, listOf(CalEvent("Lunch", at), CalEvent("Eye doctor visit", at + 30_000)))
+        assertEquals(Result.PASS, v.result)
+        assertTrue(v.readout.single().startsWith("Verify: PASS"))
+        assertTrue(v.readout.single().contains("found in CalendarContract"))
+        assertEquals(Event.SAVED(p), v.say)
+    }
+
+    @Test fun eventVerifyFailsWhenNotSavedOrAtAnotherTime() {
+        val z = java.time.ZoneId.of("Asia/Kolkata")
+        val p = Event.plan(mapOf("title" to "Eye doctor"), thu).plan
+        val at = p.beginMillis(z)
+        val none = Event.verify(p, z, emptyList())
+        assertEquals(Result.FAIL, none.result)
+        assertEquals(Event.NOT_SAVED(p), none.say)
+        val wrongHour = Event.verify(p, z, listOf(CalEvent("Eye doctor", at + 3_600_000)))
+        assertEquals(Result.FAIL, wrongHour.result)
+        val otherTitle = Event.verify(p, z, listOf(CalEvent("Team call", at)))
+        assertEquals(Result.FAIL, otherTitle.result)
+        assertTrue(otherTitle.readout.single().contains("1 other event"))
+        val blank = Event.verify(p, z, listOf(CalEvent("", at)))
+        assertEquals(Result.FAIL, blank.result)
+    }
+
+    @Test fun eventVerifyAcceptsShortenedTitle() {
+        val z = java.time.ZoneId.of("Asia/Kolkata")
+        val p = Event.plan(mapOf("title" to "Eye doctor"), thu).plan
+        assertEquals(Result.PASS, Event.verify(p, z, listOf(CalEvent("eye doctor", p.beginMillis(z)))).result)
+        assertEquals(Result.CANNOT_READ, Event.verify(p, z, null).result)
+    }
+
     // ---------------------------------------------------------- route
 
     @Test fun routeDefaultsToHospital() {

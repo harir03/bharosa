@@ -143,8 +143,8 @@ object UndoWords {
  * Which recipes have a read-back after their fix (RecipeBridge.verify), and
  * how long to wait before it. Every Fix recipe reads its setting again. Of the
  * Do recipes, only those whose object in app/.../Recipes.kt overrides verify:
- * SET_ALARM (AlarmManager.getNextAlarmClock) and CALENDAR_ADD (always CANNOT
- * READ: no READ_CALENDAR permission). TORCH_ON, VOLUME_UP and NAVIGATE keep the
+ * SET_ALARM (AlarmManager.getNextAlarmClock) and CALENDAR_ADD (CalendarContract
+ * Instances when the optional READ_CALENDAR is granted, else CANNOT READ). TORCH_ON, VOLUME_UP and NAVIGATE keep the
  * default verify (= detect, which always says "still to do"), so they get no
  * read-back. VerifyPolicyTest reads Recipes.kt and fails if this list drifts.
  */

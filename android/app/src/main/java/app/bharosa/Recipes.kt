@@ -582,8 +582,12 @@ object CalendarAdd : Recipe {
             (if (ok) Event.guide(p) else Common.NOT_FULLY).say(), opened = ok)
     }
 
-    override fun verify(ctx: Context, slots: Map<String, String>) = Event.verify(plan(slots)).check()
-    // undo: null. The event exists only once the person taps Save, and Bharosa cannot read or delete calendar events.
+    /** On return from the calendar app: PASS when the event is in CalendarContract (needs the optional READ_CALENDAR). */
+    override fun verify(ctx: Context, slots: Map<String, String>): Check {
+        val p = plan(slots)
+        return Event.verify(p, java.time.ZoneId.systemDefault(), Read.calendar(ctx, p)).check()
+    }
+    // undo: null. The event exists only once the person taps Save, and Bharosa only reads the calendar; it never deletes events.
 }
 
 /** "Route to the hospital": opens a maps app. Like every recipe it waits for a yes first (Risk). */

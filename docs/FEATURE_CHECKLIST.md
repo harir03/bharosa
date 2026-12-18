@@ -11,15 +11,15 @@ Status, exactly one per row:
 
 There is no Android SDK, no emulator and no phone here, and Google's Maven is blocked (403 again on 17 Dec, round 3), so no APK was built and no Robolectric or Maestro test ran. Test counts and the exact command are in `docs/TEST_REPORT.md`.
 
-Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app pattern from `docs/REFERENCES.md` that would close them. A plan note does not change a row's status. On 18 Dec six rows moved from not built to phone-only (marked *(18 Dec)*): the accessibility service that presses the WhatsApp notification switch. Later on 18 Dec five more moved: phone full (two rows), the side key, the Quick Settings tile (phone-only) and asking only what is missing (tested here), then the battery step for late messages, the floating mic and RAM on the meter (phone-only). Before them: 20 / 41 / 26 / 20. A fallback APK now exists (`tools/apk-nosdk/build.sh`), but nothing has run it on a phone. Commit hashes in this file are from before the 17 Dec history rewrite (all commits now authored as Hari), so they no longer exist on GitHub; the backup bundle keeps them.
+Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app pattern from `docs/REFERENCES.md` that would close them. A plan note does not change a row's status. On 18 Dec six rows moved from not built to phone-only (marked *(18 Dec)*): the accessibility service that presses the WhatsApp notification switch. Later on 18 Dec five more moved: phone full (two rows), the side key, the Quick Settings tile (phone-only) and asking only what is missing (tested here), then the battery step for late messages, the floating mic, RAM on the meter, the calendar read-back and the assistant-role row (phone-only). Before them: 20 / 41 / 26 / 20. A fallback APK now exists (`tools/apk-nosdk/build.sh`), but nothing has run it on a phone. Commit hashes in this file are from before the 17 Dec history rewrite (all commits now authored as Hari), so they no longer exist on GitHub; the backup bundle keeps them.
 
 ## Totals
 
 | Status | Rows |
 |---|---|
 | **built + tested here** | 21 |
-| **built, phone-only (untested)** | 48 |
-| **not built** | 18 |
+| **built, phone-only (untested)** | 50 |
+| **not built** | 16 |
 | **claim/plan only** | 20 |
 | Total | 107 |
 
@@ -51,7 +51,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 |---|---|---|---|
 | 'My WhatsApp messages stopped coming' handled | S3, S9, site, video | **built, phone-only (untested)** | APP_NOTIFICATIONS: matcher picks it (MatcherTest.appSlot, package com.whatsapp); Android cannot read another app's notification switch, so Bharosa opens WhatsApp's notification page and the person flips it (AppNotif.kt decide, AppNotifTest); maestro fix_whatsapp_notifications.yaml not run |
 | 'Did I take my BP tablet?' → repeating alarm every night | S3, S4, S9, site, video | **built, phone-only (untested)** | SET_ALARM daily: Alarm.plan gives 7 days + label (DoPlansTest.dailyAlarmHasAllSevenDaysAndLabel, SlotsTest.alarmLabelAndRepeat); time slots tested (Round3TimeTest: counts, raat/subah/సాయంత్రం, 12 at night, relative times). *(01b4722)* BUGS (Round3TimeTest, @Ignore): 'alarm at 7 p.m.' gives 07:00; 'दोपहर 2 बजे' gives 02:00; 'raat 4 baje' gives 16:00. AlarmClock intent phone-only; maestro do_daily_alarm.yaml not run |
-| 'When is my eye doctor?' Friday → calendar | S3, S4, S9, site, video | **built, phone-only (untested)** | CALENDAR_ADD: Event.plan date rule tested (DoPlansTest, CalendarDayEdgeTest: Friday on a Friday = next week); *(01b4722)* today/tomorrow/kal/రేపు now read (Round3DayTest); BUG: a corrected day is booked ('आज नहीं कल डॉक्टर' → TODAY, Round3DayTest.aNegatedDayIsNotTheDay, @Ignore). Opens the calendar's new-event page, the person taps Save; Bharosa cannot verify (no READ_CALENDAR) |
+| 'When is my eye doctor?' Friday → calendar | S3, S4, S9, site, video | **built, phone-only (untested)** | CALENDAR_ADD: Event.plan date rule tested (DoPlansTest, CalendarDayEdgeTest: Friday on a Friday = next week); *(01b4722)* today/tomorrow/kal/రేపు now read (Round3DayTest); BUG: a corrected day is booked ('आज नहीं कल डॉक्टर' → TODAY, Round3DayTest.aNegatedDayIsNotTheDay, @Ignore). Opens the calendar's new-event page, the person taps Save; *(18 Dec)* on return Bharosa reads CalendarContract.Instances (optional READ_CALENDAR) and logs Verify PASS or FAIL |
 
 ## Slide 4: Fix first, then Do
 
@@ -154,7 +154,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 |---|---|---|---|
 | Speech, planning and voice all run offline | S10, site, video | **built, phone-only (untested)** | Speech: phone-only (see S6); planning today is the keyword matcher (tested); voice out is Android TTS (phone-only); no model |
 | Reads screens with contacts and messages, none uploaded; never acts inside banking apps | S10, S13 | **claim/plan only** | Bharosa reads no screens in version one; no banking check exists |
-| Works through the phone's assistant role | S10 | **not built** | No assistant role (see slide 5). Plan: see slide 5 row (REFERENCES.md) |
+| Works through the phone's assistant role | S10 | **built, phone-only (untested)** | *(18 Dec)* Same as the side-key row: MainActivity answers ACTION_ASSIST and VOICE_COMMAND. Whether OriginOS lists Bharosa as a digital assistant without a VoiceInteractionService is not checked |
 
 ## Slide 11: comparison
 
@@ -195,7 +195,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Site 'messages' scene flips WhatsApp notifications and battery 'Unrestricted' itself through accessibility | site | **built, phone-only (untested)** | *(18 Dec)* The notification switch is pressed by the accessibility service after the yes (rows above); the battery Unrestricted step is still not built |
 | Site 'internet' scene turns airplane mode and Data Saver off itself | site | **not built** | The app cannot switch either (no public setter); it opens the page |
 | Alarm and calendar wait for a spoken yes (the site runs both with no yes) | site alarm and calendar scenes | **built + tested here** | The app is stricter than the site: both wait for a yes (Risk, DoPlansTest.whichRecipesNeedAYes); the site differs from the app here |
-| Site calendar: 'event found in CalendarContract', reminder 1 hour before | site | **not built** | No READ_CALENDAR, verify is CANNOT READ (DoPlansTest.eventVerifyCannotReadAndAlarmUndoIsByHand); no reminder extra in Intents.event |
+| Site calendar: 'event found in CalendarContract', reminder 1 hour before | site | **built, phone-only (untested)** | *(18 Dec)* Event.verify reads CalendarContract.Instances within a minute of the start when the optional READ_CALENDAR is granted (first-run screen; read-only): PASS 'event found in CalendarContract', FAIL 'not saved yet' (DoPlansTest 3 new). No reminder: the new-event page takes none, and adding one would need WRITE_CALENDAR, which Bharosa does not ask for |
 | Site route: nearest hospital named, directions started | site | **not built** | The app hands a geo: query to a maps app; it does not read the result |
 | Big-button list read aloud when nothing is understood | site 'big-button list of the 20 recipes read aloud' | **built, phone-only (untested)** | 10 buttons drawn from Recipes.labels (ButtonsAndRiskTest.everyRecipeHasABigButtonLabelAndARecipe, everyTappedRecipeRunsAndFixesOnlyAfterAYesWhereNeeded); the list is not read aloud, only 'please tap your problem below' is spoken |
 | Each fix reads the fault through a public Android API first | site | **built, phone-only (untested)** | detect() per recipe (Recipes.kt, recipes/Android.kt Read); decisions tested; reads phone-only |

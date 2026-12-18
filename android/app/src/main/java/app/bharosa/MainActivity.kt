@@ -348,7 +348,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         when (requestCode) {
-            FirstRun.REQ_MIC -> firstRun?.refresh()
+            FirstRun.REQ_MIC, FirstRun.REQ_CALENDAR -> firstRun?.refresh()
             REQ_MIC -> if (hasMic()) mic() else flow.note("Microphone permission refused; type or tap instead")
         }
     }
