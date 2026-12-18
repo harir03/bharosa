@@ -2,6 +2,7 @@ package app.bharosa
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
@@ -109,6 +110,28 @@ class MainActivity : Activity() {
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
         flow.note("Bharosa $version. No internet permission. Log: ${log.file.path}")
         flow.note("Voice in (${lang.tag}): ${VoiceClaims.voiceIn(engineKind)}. $engine")
+        listenIfAsked(intent)
+    }
+
+    /** Opened again from the side key (assistant), the Quick Settings tile or the launcher. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        listenIfAsked(intent)
+    }
+
+    /**
+     * The side key (ACTION_ASSIST, once Bharosa is the digital assistant app)
+     * and the "Ask Bharosa" tile open Bharosa already listening, so the elder
+     * only speaks. Nothing changes without the usual yes. Not while a request
+     * is running, and not before the first-run screen is done.
+     */
+    private fun listenIfAsked(i: Intent?) {
+        val asked = i?.action == Intent.ACTION_ASSIST || i?.action == Intent.ACTION_VOICE_COMMAND || i?.getBooleanExtra(EXTRA_LISTEN, false) == true
+        if (!asked || firstRun != null || flow.busy) return
+        i?.removeExtra(EXTRA_LISTEN)
+        flow.note(if (i?.action == Intent.ACTION_ASSIST || i?.action == Intent.ACTION_VOICE_COMMAND) "Opened from the assistant key: listening" else "Opened from the Ask Bharosa tile: listening")
+        main.postDelayed({ if (!destroyed && !flow.busy) mic() }, 300)
     }
 
     /** A line from the voice engines; they may call from a background thread. */
@@ -458,6 +481,8 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQ_MIC = 1
+        /** Intent extra: open already listening (the Ask Bharosa tile). */
+        const val EXTRA_LISTEN = "app.bharosa.LISTEN"
         private const val MAX_LINES = 300
     }
 }
