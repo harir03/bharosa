@@ -44,6 +44,10 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    // Gemma 4 E2B on the phone (app/model/GemmaEngine.kt). Apache-2.0, Google's Maven.
+    // latest.release as in Google's LiteRT-LM Android guide; newest GitHub tag on 18 Dec 2026 was v0.21.0.
+    // Pin the version the laptop build resolves before the Final.
+    implementation("com.google.ai.edge.litertlm:litertlm-android:latest.release")
     // Robolectric tests in app/src/test, run on a machine with the SDK: ./gradlew :app:testDebugUnitTest
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")

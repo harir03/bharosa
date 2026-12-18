@@ -25,6 +25,7 @@ tag='xmlns:tools="http://schemas.android.com/tools">'
 assert tag in s
 s=s.replace(tag, tag[:-1]+'\n    package="app.bharosa" android:versionCode="1" android:versionName="0.1-round2">\n'
   '    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36" />',1)
+import re; s=re.sub(r'\n[^\n]*tools:node="remove"[^\n]*', '', s)  # aapt2 has no manifest merger: drop removal markers
 open(sys.argv[2],'w').write(s)
 PY
 aapt2 compile --dir "$app/res" -o "$out/res.zip"

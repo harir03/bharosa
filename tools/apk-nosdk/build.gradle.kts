@@ -10,6 +10,7 @@ kotlin {
         freeCompilerArgs.addAll("-Xlambdas=class", "-Xsam-conversions=class", "-Xstring-concat=inline")
     }
 }
-sourceSets { main { kotlin.srcDirs("../../android/core/src/main/kotlin", "../../android/app/src/main/java") } }
+// GemmaEngine needs LiteRT-LM from Google's Maven, which this machine can't reach: this APK runs keywords only.
+sourceSets { main { kotlin.srcDirs("../../android/core/src/main/kotlin", "../../android/app/src/main/java"); kotlin.exclude("**/model/GemmaEngine.kt") } }
 dependencies { compileOnly("org.robolectric:android-all:16-robolectric-13921718-2") } // API 36 classes, Maven Central
 val runtimeJars by tasks.registering(Copy::class) { from(configurations.runtimeClasspath); into(layout.buildDirectory.dir("rt")) }

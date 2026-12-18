@@ -20,7 +20,8 @@ java {
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 sourceSets {
-    main { kotlin.srcDir("../app/src/main/java") }
+    // src/stubs: compile-only LiteRT-LM shapes for model/GemmaEngine.kt (Google's Maven is blocked here).
+    main { kotlin.srcDir("../app/src/main/java"); kotlin.srcDir("src/stubs/kotlin") }
 }
 
 dependencies {

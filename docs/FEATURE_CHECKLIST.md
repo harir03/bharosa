@@ -11,17 +11,17 @@ Status, exactly one per row:
 
 There is no Android SDK, no emulator and no phone here, and Google's Maven is blocked (403 again on 17 Dec, round 3), so no APK was built and no Robolectric or Maestro test ran. Test counts and the exact command are in `docs/TEST_REPORT.md`.
 
-Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app pattern from `docs/REFERENCES.md` that would close them. A plan note does not change a row's status. On 18 Dec six rows moved from not built to phone-only (marked *(18 Dec)*): the accessibility service that presses the WhatsApp notification switch. Later on 18 Dec five more moved: phone full (two rows), the side key, the Quick Settings tile (phone-only) and asking only what is missing (tested here), then the battery step for late messages, the floating mic, RAM on the meter, the calendar read-back and the assistant-role row (phone-only). Before them: 20 / 41 / 26 / 20. A fallback APK now exists (`tools/apk-nosdk/build.sh`), but nothing has run it on a phone. Commit hashes in this file are from before the 17 Dec history rewrite (all commits now authored as Hari), so they no longer exist on GitHub; the backup bundle keeps them.
+Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app pattern from `docs/REFERENCES.md` that would close them. A plan note does not change a row's status. On 18 Dec six rows moved from not built to phone-only (marked *(18 Dec)*): the accessibility service that presses the WhatsApp notification switch. Later on 18 Dec five more moved: phone full (two rows), the side key, the Quick Settings tile (phone-only) and asking only what is missing (tested here), then the battery step for late messages, the floating mic, RAM on the meter, the calendar read-back and the assistant-role row (phone-only). Then the Gemma 4 E2B rung: two rows to phone-only, one new row tested here (21 / 50 / 16 / 20 = 107 before). Before them: 20 / 41 / 26 / 20. A fallback APK now exists (`tools/apk-nosdk/build.sh`), but nothing has run it on a phone. Commit hashes in this file are from before the 17 Dec history rewrite (all commits now authored as Hari), so they no longer exist on GitHub; the backup bundle keeps them.
 
 ## Totals
 
 | Status | Rows |
 |---|---|
-| **built + tested here** | 21 |
-| **built, phone-only (untested)** | 50 |
-| **not built** | 16 |
+| **built + tested here** | 22 |
+| **built, phone-only (untested)** | 52 |
+| **not built** | 14 |
 | **claim/plan only** | 20 |
-| Total | 107 |
+| Total | 108 |
 
 Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow logic, built + tested here); three rows moved from not built to built, phone-only (undo on the screen, compound request on the screen, the video's "one word undoes it"). Before: 19 / 32 / 35 / 20 = 106.
 
@@ -94,9 +94,10 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
 | IndicConformer speech recognition via sherpa-onnx on the CPU, Silero VAD | S6, S7, S8, site | **built, phone-only (untested)** | voice/SherpaSpeechIn.kt + 7 copied sherpa-onnx Kotlin files; models and .so fetched on the laptop (tools/models); pure parts tested (ListeningTest 8, ModelLayoutTest 13). *(01b4722)* MainActivity picks the engine per language with `voices.input.choice(lang)`: sherpa-onnx when its model is on the phone, else Android's recognizer; not run on a phone |
-| Small model on the NPU turns the request into a recipe and slots | S6, S7, S8, S13, site, video | **not built** | Ladder.kt has a MODEL rung slot but no model picker; no llama.cpp/LiteRT code in android/ (grep) |
+| Small model on the NPU turns the request into a recipe and slots | S6, S7, S8, S13, site, video | **built, phone-only (untested)** | *(18 Dec)* Gemma 4 E2B on LiteRT-LM, GPU then CPU (app/model/GemmaEngine.kt), ladder rung 1 (core/model/Gemma.kt ModelPicker). Never run: the 2.58 GB model file is pushed by adb, and the cloud APK leaves the engine out (LiteRT-LM is on Google's Maven, blocked here). NPU path not built (Final) |
+| Model answer is checked before use: known recipe only, allowed slots only, keywords decide on a clash | S7, S13 | **built + tested here** | *(18 Dec)* GemmaTest (8 tests): bad JSON, NONE, low confidence, a 'don't', two requests, disagreement with keywords, links or long text in a slot |
 | Recipes first, model second: fallback ladder (model → embedding → keywords → big buttons) | S6, S13, site | **built + tested here** | Ladder + KeywordPicker: LadderTest (9) incl. crashingRungFallsThrough, firstRungThatAnswersWinsInLadderOrder; only the keyword rung exists. *(01b4722)* MainActivity builds `Flow(port, Ladder.keywordsOnly()) { hot() }` (MainActivity.kt:103) |
-| Hot phone skips the model rung | site 'When the phone reports severe heat' | **built + tested here** | LadderTest.hotPhoneSkipsTheModel; *(01b4722)* the screen passes hot() = THERMAL_STATUS_SEVERE or above (MainActivity.kt:145); there is no model rung to skip yet |
+| Hot phone skips the model rung | site 'When the phone reports severe heat' | **built + tested here** | LadderTest.hotPhoneSkipsTheModel; *(01b4722)* the screen passes hot() = THERMAL_STATUS_SEVERE or above (MainActivity.kt:145); *(18 Dec)* it now skips the Gemma rung |
 | Model picks one of 20 tested recipes | S6, S13, site, video '10 phone fixes and 10 everyday tasks' | **claim/plan only** | 10 recipes exist (5 Fix, 5 Do: RecipeId); 20 is the finale plan |
 | Check: re-read the setting after a fix | S6, S13, site | **built + tested here** | verify() decisions: SoundTest.verifyFailNamesWhatIsLeft, DisplayTest, NetworkTest, AppNotifTest, DoPlansTest.alarmVerify; FlowTest covers VERIFY_FAILED; the real re-read is phone-only |
 | Screen read as text through the accessibility tree | S6, site | **built, phone-only (untested)** | *(18 Dec)* Snapshot.kt copies the active Settings window into core Screen (only the Settings apps send events, res/xml/bharosa_access.xml); Guard and Finder read it, tested on built screens in TapJobTest. Not run on a phone |
@@ -109,8 +110,8 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
 | Telugu 600M IndicConformer model | S7, S13, site | **built, phone-only (untested)** | tools/models fetch scripts download it on the laptop; quality with elders untested (deck says so) |
-| Qwen3 1.7B Q4_0 via llama.cpp on the Hexagon NPU | S7, S8, site, video | **not built** | Not in android/; third_party/understand/llama.cpp is a submodule, not checked out or built |
-| Plan B: Gemma 4 E2B on LiteRT-LM (GPU) | S7, S8, site | **not built** | Not in android/ |
+| Qwen3 1.7B Q4_0 via llama.cpp on the Hexagon NPU | S7, S8, site, video | **not built** | *(18 Dec)* Dropped: Hari chose Gemma models instead of Qwen. The slides, site and video still say Qwen3 and need the same change |
+| Plan B: Gemma 4 E2B on LiteRT-LM (GPU) | S7, S8, site | **built, phone-only (untested)** | *(18 Dec)* Now plan A (see the row above); GPU first, CPU if the GPU fails |
 | Planner output: recipe name and slots as JSON, 20 to 40 tokens | S6, S7, site | **not built** | No model; the keyword matcher returns a Kotlin Match, not JSON |
 | Executor order: intents, settings writes, AppFunctions, accessibility | S6, S7, site | **built, phone-only (untested)** | Only steps 1 (intents/Settings pages) and 2 (WRITE_SETTINGS, notification policy, AudioManager) exist; 3 and 4 not built |
 | On-screen meter: time per stage | S7, S8, S9, site | **built + tested here** | Step.ms on every stage and the Total line (FlowTest), Readout.line/millis/header (ReadoutMeterTest) |
@@ -144,7 +145,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Video: asks only what is missing ('What time on Friday?') | video v1 and v2 | **built + tested here** | *(18 Dec)* FollowUp.kt: an alarm or calendar entry with no time asks for the time alone ('What time on Friday?'), keeps the day and title, then asks the usual yes with the full read-back; 'no' ends it, silence runs out, asked once (FollowUpTest 6, FollowUpFlowTest 9). On the screen it is phone-only |
 | Big screen: each step readout | S9, site | **built + tested here** | Readout.line (ReadoutMeterTest.readoutLineShowsTimeStageTextAndDuration), every stage recorded (FlowTest) |
 | Big screen: live timer | S9, site | **built, phone-only (untested)** | Flow.elapsedMs tested (FlowTest, lines 316-320); the 100 ms ticker is in MainActivity (phone-only) |
-| Big screen: tokens/s | S9, site | **not built** | Status line prints 'tokens/s —' (MainActivity.refreshHeader); no model |
+| Big screen: tokens/s | S9, site | **not built** | *(18 Dec)* Status line now names the model when it is loaded and the HEARD step gives the model's reply time in ms; tokens/s itself is not read from LiteRT-LM yet |
 | Big screen: phone temperature | S9, site | **built, phone-only (untested)** | PhoneMeter battery temperature and thermal status (phone-only); header text tested |
 | Mirror to a laptop / big screen | S9, site | **claim/plan only** | External tool; permission at the finale not confirmed (site says so) |
 
@@ -176,7 +177,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
 | Round 2: 5 fixes and 5 tasks end to end | S13 | **built, phone-only (untested)** | 10 recipes exist and compile; none has run on a phone |
-| Test Qwen3 and Gemma on 30 Telugu and Hindi requests | S13, site | **not built** | No model; tests/requests.csv (81 rows) runs the keyword rung only |
+| Test Qwen3 and Gemma on 30 Telugu and Hindi requests | S13, site | **not built** | *(18 Dec)* Gemma only now; needs the phone with the model file. tests/requests.csv (81 rows) runs the keyword rung only |
 | Telugu speech tested with elderly speakers | S7, S13, site | **not built** | Not done (no recordings or results in the repo) |
 | Finale: 10 fixes, 10 tasks, tuned to iQOO 16 Settings screens | S13 | **claim/plan only** | Plan |
 | After the cup: Tamil, Kannada, Marathi; pilots | S13 | **claim/plan only** | Plan |

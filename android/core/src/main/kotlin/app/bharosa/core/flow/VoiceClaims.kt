@@ -24,9 +24,9 @@ object VoiceClaims {
     }
 
     /** The status line under the header. */
-    fun status(langLabel: String, engine: Engine): String =
+    fun status(langLabel: String, engine: Engine, model: String? = null): String =
         "Language: $langLabel  ·  Voice in: ${voiceIn(engine)}  ·  " +
-            "Picker: ladder, keyword matcher (no model in this build, tokens/s —)  ·  No INTERNET permission"
+            "Picker: ladder, ${model?.let { "$it, then keyword matcher" } ?: "keyword matcher (no model loaded)"}  ·  No INTERNET permission"
 
     /** Added to the HEARD step of a spoken request, and noted before the mic opens for a yes. */
     fun heardDetail(engine: Engine, timing: String?): String =

@@ -21,7 +21,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import app.bharosa.core.Confirm
+import app.bharosa.core.KeywordPicker
 import app.bharosa.core.Ladder
+import app.bharosa.core.Matcher
 import app.bharosa.core.RecipeId
 import app.bharosa.core.Stage
 import app.bharosa.core.Step
@@ -37,14 +39,20 @@ import app.bharosa.core.flow.Reply
 import app.bharosa.core.flow.Summary
 import app.bharosa.core.flow.TypedInput
 import app.bharosa.core.flow.VoiceClaims
+import app.bharosa.core.model.GemmaPrompt
+import app.bharosa.core.model.ModelPicker
 import app.bharosa.core.voice.Engine
 import app.bharosa.ui.FirstRun
 import app.bharosa.ui.PhoneMeter
 import app.bharosa.ui.RecipeBridge
 import app.bharosa.ui.StepLog
+import app.bharosa.model.ModelEngine
 import app.bharosa.voice.VoiceSet
 import app.bharosa.voice.Voices
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * One screen: pick a language, tap the mic (or type, or tap a problem), and
@@ -72,6 +80,13 @@ class MainActivity : Activity() {
     private lateinit var phone: PhoneMeter
     private lateinit var log: StepLog
     private lateinit var flow: Flow
+    /** Gemma 4 E2B (ladder rung 1), or null in the cloud APK, which has no LiteRT-LM. */
+    private var model: ModelEngine? = null
+    /** The model's raw reply for the sentence being picked, keyed by the trimmed sentence. */
+    private val modelAnswers = ConcurrentHashMap<String, String>()
+    /** One background thread: loads the model, then answers one sentence at a time. */
+    private val modelThread = Executors.newSingleThreadExecutor()
+    private var modelLoadNoted = false
     private val meter = Meter()
     private val main = Handler(Looper.getMainLooper())
 
@@ -102,7 +117,8 @@ class MainActivity : Activity() {
         log = StepLog(File(filesDir, "steps.jsonl"))
         bridge = RecipeBridge(this)
         phone = PhoneMeter(this)
-        flow = Flow(port, Ladder.keywordsOnly()) { hot() }
+        model = ModelEngine.create(this)
+        flow = Flow(port, Ladder(listOf(ModelPicker { modelAnswers[it.trim()] }, KeywordPicker()))) { hot() }
         voices = Voices.create(this, ::line)
         voices.input.prepare(lang)
         readEngine()
@@ -111,6 +127,7 @@ class MainActivity : Activity() {
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
         flow.note("Bharosa $version. No internet permission. Log: ${log.file.path}")
         flow.note("Voice in (${lang.tag}): ${VoiceClaims.voiceIn(engineKind)}. $engine")
+        loadModel()
         listenIfAsked(intent)
     }
 
@@ -190,6 +207,8 @@ class MainActivity : Activity() {
         // so nothing runs against this Activity or writes to the closed log after this.
         main.removeCallbacksAndMessages(null)
         awaiting = null
+        modelThread.execute { model?.close() }
+        modelThread.shutdown()
         voices.release(); log.close()
         super.onDestroy()
     }
@@ -320,7 +339,7 @@ class MainActivity : Activity() {
 
     private fun refreshHeader() {
         header.text = Readout.header(reading.thermal, reading.batteryPct, reading.tempC, lastTotalMs, flow.elapsedMs(), ram)
-        status.text = VoiceClaims.status(lang.label, engineKind)
+        status.text = VoiceClaims.status(lang.label, engineKind, model?.takeIf { it.ready }?.let { "${GemmaPrompt.MODEL} on this phone (${it.status})" })
     }
 
     // ---- input ------------------------------------------------------------
@@ -342,7 +361,7 @@ class MainActivity : Activity() {
             engine = ear.engineFor(lang)
             // Review B4: the engine that actually produced this text, so the readout says where the audio went.
             engineKind = t?.engine ?: chosen
-            flow.heard(text, "voice", ms, VoiceClaims.heardDetail(engineKind, t?.line()))
+            hear(text, "voice", ms, VoiceClaims.heardDetail(engineKind, t?.line()))
         }
     }
 
@@ -357,7 +376,56 @@ class MainActivity : Activity() {
     private fun go() {
         val t = TypedInput.text(typed.text.toString()) ?: return
         typed.setText("")
-        flow.heard(t, "typed")
+        hear(t, "typed")
+    }
+
+    // ---- the model rung (Gemma 4 E2B) --------------------------------------
+
+    /** Loads the model in the background when its file is on the phone; keywords work meanwhile. */
+    private fun loadModel() {
+        val m = model
+        if (m == null) { flow.note("Model: none in this build; keywords pick (rung 3)"); return }
+        modelThread.execute {
+            val t0 = System.nanoTime()
+            val ok = m.load()
+            val ms = (System.nanoTime() - t0) / 1e6
+            main.post {
+                if (destroyed) return@post
+                flow.note(if (ok) "Model: ${GemmaPrompt.MODEL} ${m.status}, loaded in ${"%.0f".format(ms)} ms, on this phone"
+                    else "Model: ${GemmaPrompt.MODEL} ${m.status}; keywords pick (rung 3)")
+            }
+        }
+    }
+
+    /**
+     * The Flow is synchronous, so the model answers first, on its own thread,
+     * and the sentence goes to the Flow when the reply is back (or after
+     * [MODEL_WAIT_MS]). ModelPicker then reads the reply; the keywords still
+     * decide when they disagree. Skipped when the phone is hot, for empty
+     * text, and for a "don't" or two requests in one sentence (keywords decide those).
+     */
+    private fun hear(text: String?, source: String, listenMs: Double? = null, detail: String? = null) {
+        val m = model
+        val said = text?.trim().orEmpty()
+        val kw = if (said.isEmpty()) null else Matcher.read(said)
+        if (m == null || !m.ready || kw == null || kw.refused.isNotEmpty() || kw.matches.size > 1 || hot()) {
+            flow.heard(text, source, listenMs, detail); return
+        }
+        caption.text = THINKING.get(lang.tag)
+        val t0 = System.nanoTime()
+        val job = modelThread.submit<String?> { m.ask(said) }
+        Thread {
+            val raw = try { job.get(MODEL_WAIT_MS, TimeUnit.MILLISECONDS) } catch (_: Exception) { job.cancel(true); null }
+            val ms = (System.nanoTime() - t0) / 1e6
+            main.post {
+                if (destroyed) return@post
+                if (raw != null) modelAnswers[said] = raw
+                try {
+                    flow.heard(text, source, listenMs, listOfNotNull(detail,
+                        "${GemmaPrompt.MODEL} ${if (raw != null) "replied" else "gave no reply"} in ${"%.0f".format(ms)} ms").joinToString(" · "))
+                } finally { modelAnswers.remove(said) }
+            }
+        }.start()
     }
 
     // ---- the screen -------------------------------------------------------
@@ -482,6 +550,10 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        /** The longest the model may take on one sentence before the keywords pick alone. */
+        const val MODEL_WAIT_MS = 6_000L
+        /** Shown while the model reads the sentence (Hindi and Telugu need a native check, like the other lines). */
+        private val THINKING = app.bharosa.core.flow.Words("One moment…", "एक पल…", "ఒక్క క్షణం…")
         private const val REQ_MIC = 1
         /** Intent extra: open already listening (the Ask Bharosa tile). */
         const val EXTRA_LISTEN = "app.bharosa.LISTEN"
