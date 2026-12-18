@@ -7,7 +7,7 @@
 | Recipe | Kind | Detect (public API) | Fix |
 |---|---|---|---|
 | Calls not ringing | Fix | `NotificationManager.getCurrentInterruptionFilter`, `AudioManager.getRingerMode`, ring volume | `setInterruptionFilter(ALL)`, `setRingerMode(NORMAL)`, ring volume to 70% (needs Do Not Disturb access once) |
-| WhatsApp messages not coming | Fix | App installed, Do Not Disturb, battery optimisation for that app | Turns off DND, or opens that app's notification page and says which switch to press |
+| WhatsApp messages not coming | Fix | App installed, Do Not Disturb, battery optimisation for that app | Turns off DND, or opens that app's notification page; with Bharosa's accessibility service on it presses the switch itself and reads it back, otherwise it says which switch to press |
 | Internet not working | Fix | Airplane mode, Data Saver, active network | Opens Data Saver or the Internet panel (Android has no public setter) |
 | Text too small | Fix | `Settings.System.FONT_SCALE` | Writes 1.3 with "Modify system settings"; falls back to Display settings if the phone refuses |
 | Screen too dark | Fix | Brightness, auto mode, screen timeout | Writes brightness 200 and timeout 60 s |
@@ -25,6 +25,8 @@ The step readout on screen (and `files/steps.jsonl`) shows what was heard, which
 
 The CI workflow is written to build a debug APK, run the core tests and fail if the APK asks for INTERNET, but GitHub's build is blocked by a billing lock (see the Windows section), so no CI APK exists yet.
 
+A fallback APK is built on the cloud computer with `tools/apk-nosdk/build.sh` (Ubuntu's aapt2, dx, zipalign and apksigner, and android-all jars from Maven Central; no Android Studio, no Google download). It is the same Kotlin, but dexed with dx instead of d8, with resources linked against API 31, and with no sherpa `.so` files, so the phone's own speech recognizer listens. It has not been run on a phone or an emulator. The Gradle build below stays the real one.
+
 Locally, with Android Studio or the SDK installed:
 
 ```
@@ -39,7 +41,7 @@ First run on a phone: allow the microphone, then the app opens Do Not Disturb ac
 
 - Speech in: the sherpa-onnx (IndicConformer) code is in, but it only runs once the model files are pushed to the phone; English has no sherpa model. Otherwise the phone's speech service listens, and it may use the internet unless airplane mode is on. The screen and the step log say which engine heard each request.
 - No language model yet. Day 3 adds Qwen3 1.7B through llama.cpp as ladder steps 1 and 2.
-- No accessibility service yet, so the WhatsApp notification switch and Data Saver switch are pressed by the person on the page Bharosa opens.
+- The accessibility service (`access/BharosaAccess.kt`) is built but untested on a phone. It only presses the WhatsApp notification switch, after the yes; its rules (no pay, send or delete labels, stop on lock, password, OTP and permission screens, stop on a touch, press only if the screen is unchanged) are JVM-tested in `core/access`. Data Saver is still pressed by the person. On Android 13+ a sideloaded APK needs App info, the three dots, "Allow restricted settings" before the service can be turned on.
 - `FONT_SCALE` writes and brightness range vary by phone. Untested on OriginOS.
 - The Telugu and Hindi lines were written by Claude and need a native speaker's read before the video.
 
@@ -68,7 +70,7 @@ First run on a phone: allow the microphone, then the app opens Do Not Disturb ac
 6. Phone: turn on USB debugging, plug in, `adb install -r app\build\outputs\apk\debug\app-debug.apk`.
 7. Try each recipe once with `tools/test/faults.ps1` from `review/oss-scout-1` to switch faults on, and write the phone's model, chip and Android version in this README.
 
-On the cloud computer only `:core:test` (382 JVM tests, 0 skipped, 0 failures on 17 Dec, after the round-4 fixes, JDK 21, built for Java 17) and `:appcheck:compileKotlin` (a type check of the app's Kotlin against android-all API 35, not an APK) have run. The Robolectric tests in `app/src/test` have never run, and the APK itself has never been built.
+On the cloud computer `:core:test` (409 JVM tests, 0 skipped, 0 failures on 18 Dec, JDK 21, built for Java 17) and `:appcheck:compileKotlin` (a type check of the app's Kotlin against android-all API 35, not an APK) have run. The Robolectric tests in `app/src/test` have never run, and the Gradle APK has never been built; only the fallback APK from `tools/apk-nosdk/build.sh` exists.
 
 ## The five Round 2 links (due Sun 20 Dec, 23:59 IST)
 
