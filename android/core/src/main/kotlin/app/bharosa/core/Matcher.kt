@@ -628,6 +628,13 @@ object Matcher {
         return dos + fixes
     }
 
+    /**
+     * The slots the keyword matcher would read for [recipe] from [text], for a
+     * rung that picked the recipe without its keywords (the embeddings rung).
+     */
+    fun slotsFor(recipe: RecipeId, text: String): Map<String, String> =
+        withSlots(Match(recipe, 0, emptyList()), normalize(text)).slots
+
     /** A Fix that, said beside this Do, is the reason for the Do rather than a second request. */
     private val explains = mapOf(RecipeId.SCREEN_DIM to RecipeId.TORCH_ON)
 
