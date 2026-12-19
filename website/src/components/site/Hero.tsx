@@ -77,7 +77,7 @@ export function Hero() {
               </a>
             </Button>
           </div>
-          <dl className="mt-12 grid max-w-lg grid-cols-3 divide-x divide-(--border) border border-(--border) text-sm">
+          <dl className="mt-12 grid max-w-lg grid-cols-3 divide-x divide-(--border) border border-(--border) bg-background/75 text-sm">
             {[
               ["0", "network permissions"],
               ["1", "spoken yes before each change"],
