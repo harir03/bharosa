@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 
 type Row = [string, Status, string]
 
-// Rows summarised from docs/FEATURE_CHECKLIST.md on build/prototype-1 (90f6e8a).
+// Rows summarised from docs/FEATURE_CHECKLIST.md on build/prototype-1 (0518da3).
 const GROUPS: { title: string; rows: Row[] }[] = [
   {
     title: "Fix the phone",
@@ -15,7 +15,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
       ["WhatsApp messages stopped: presses the notification switch after the yes", "phone", "Accessibility service; the switch is found by its label, never by position"],
       ["Messages come late: battery optimisation", "phone", "Opens the app's battery page; guided mode shows where to tap Unrestricted"],
       ["No internet: airplane mode, mobile data, Data Saver", "phone", "Detected first; guided mode points at the right switch"],
-      ["No internet: wrong network mode", "notbuilt", ""],
+      ["No internet: slow mobile network (2G only)", "phone", "Speed check; guided mode points at Preferred network type"],
       ["Phone full: old videos to the bin", "phone", "Android asks again in its own dialog; the bin keeps them about 30 days"],
       ["Text too small, screen too dim, torch", "phone", "Settings writes with undo"],
     ],

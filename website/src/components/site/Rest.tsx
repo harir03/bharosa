@@ -183,7 +183,7 @@ export function Footer() {
     ["Project", "Bharosa"],
     ["Drawing", "Showcase site, 8 sheets"],
     ["Event", "iQOO Builders Cup 2026 · Smart Living"],
-    ["Rev", "D · 18 Dec 2026"],
+    ["Rev", "E · 19 Dec 2026"],
   ]
   return (
     <footer className="border-t">

@@ -29,7 +29,7 @@ export function Nav() {
         <a href="#top" className="flex items-center gap-2.5 font-semibold tracking-tight">
           <Mark className="size-7" />
           <span className="text-[17px]">Bharosa</span>
-          <span className="spec hidden text-[0.6rem] text-cyan sm:inline">DWG BHR-01 · Rev D</span>
+          <span className="spec hidden text-[0.6rem] text-cyan sm:inline">DWG BHR-01 · Rev E</span>
         </a>
         <nav className="hidden items-center gap-6 lg:flex" aria-label="Sections">
           {NAV.map(([label, href]) => (
