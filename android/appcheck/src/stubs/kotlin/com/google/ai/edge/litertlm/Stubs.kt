@@ -22,9 +22,19 @@ data class EngineConfig(
 
 data class SamplerConfig(val topK: Int? = null, val topP: Double? = null, val temperature: Double? = null, val seed: Int? = null)
 
-class Content
-class Contents private constructor() {
-    companion object { fun of(text: String): Contents = Contents() }
+// Message.kt:315-345 at 79938c8: sealed class Content { Text(text), ImageBytes(bytes), ImageFile(absolutePath), … }
+sealed class Content {
+    data class Text(val text: String) : Content()
+    class ImageBytes(val bytes: ByteArray) : Content()
+    data class ImageFile(val absolutePath: String) : Content()
+}
+// Message.kt:126-151 at 79938c8: Contents.of(text), of(vararg Content), of(List<Content>).
+class Contents private constructor(val contents: List<Content>) {
+    companion object {
+        fun of(text: String): Contents = Contents(listOf(Content.Text(text)))
+        fun of(vararg contents: Content): Contents = Contents(contents.toList())
+        fun of(contents: List<Content>): Contents = Contents(contents)
+    }
 }
 
 class Message { override fun toString() = "" }

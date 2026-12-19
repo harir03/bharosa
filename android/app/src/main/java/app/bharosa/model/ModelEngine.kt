@@ -24,6 +24,17 @@ interface ModelEngine {
      */
     fun askWith(system: String, user: String, schema: String, maxTokens: Int): String? = null
 
+    /** The loaded model can take a photo (its vision encoder started). False for text-only engines. */
+    val sees: Boolean get() = false
+
+    /**
+     * Blocking: a plain-text reply to [user] about one photo ([jpeg], already
+     * downscaled), under [system], at most [maxTokens]; for "point the camera
+     * and tell me how to use this" (explain/CameraExplain). Null on any
+     * failure or when the model cannot see.
+     */
+    fun askImage(system: String, user: String, jpeg: ByteArray, maxTokens: Int): String? = null
+
     fun close()
 
     companion object {
