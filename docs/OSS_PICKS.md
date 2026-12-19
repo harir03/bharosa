@@ -31,9 +31,9 @@ Fetch only what you need. llama.cpp and LiteRT-LM are large.
 
 Tools used, not vendored: Genymobile/scrcpy (Apache-2.0, 158k stars) on the team laptop for screen mirroring.
 
-## Reference apps added 17 Dec (patterns only, not vendored)
+## Phone-control code (19 Dec)
 
-reference app A (MIT, 2713c00), reference app C (MIT, 605366c) and reference app B (MIT, 8f88bfc) are read for how they build the accessibility service, the overlay, the confirm step and the assistant entry point. reference app D (MIT, 2a81232) is dropped: it controls a Mac. All four use the internet (an online voice agent, a Codex gateway, or a Mac link), so none is added to `third_party/`. For the accessibility executor, reference app B's `Pilot.java` is a closer fit than droidpilot, because it already confirms before acting and checks that the screen hasn't changed; the default on issue #10 would move to it, which is Hari's call. Details: [`docs/REFERENCES.md`](REFERENCES.md).
+The accessibility layer adapts code from MIT-licensed Android projects (touch and typing helpers, window rules, and the step-by-step loop with its confirm bar). They are listed with their copyright and licence text in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md). None of them is a submodule, and none of their network code (all of it online) is used.
 
 ## Kev (the "no text output" model) verdict
 

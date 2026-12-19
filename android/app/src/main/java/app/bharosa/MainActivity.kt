@@ -124,6 +124,7 @@ class MainActivity : Activity() {
         bridge = RecipeBridge(this)
         phone = PhoneMeter(this)
         model = ModelEngine.create(this)
+        ModelEngine.shared = model
         flow = Flow(port, Ladder(listOf(ModelPicker { modelAnswers[it.trim()] }, KeywordPicker()))) { hot() }
         lang = savedLang()
         voices = Voices.create(this, ::line) { p, l -> runOnUiThread { tellVoice(p, l) } }
@@ -464,6 +465,39 @@ class MainActivity : Activity() {
         hear(t, "typed")
     }
 
+    // ---- tasks in other apps (access/StepRunner) -----------------------------
+
+    /**
+     * A request no recipe knows that names an app ("open YouTube and search
+     * bhajans", "send Ravi a WhatsApp saying I reached"): Bharosa does it in
+     * that app one step at a time, each step waiting for the person's Do it.
+     * Without the model only opening an app and searching in it work.
+     * Returns false when this is not such a request, so the flow handles it.
+     */
+    private fun onScreenTask(said: String, source: String): Boolean {
+        if (app.bharosa.core.flow.UndoWords.isUndo(said)) return false
+        val local = app.bharosa.core.drive.StepPlanner(said, 0).local(null)
+        val named = app.bharosa.core.drive.AppBook.mentioned(said)?.first
+        val modelReady = model?.ready == true
+        if (local == null && !(named != null && modelReady)) return false
+        flow.note("Heard ($source): \"$said\" · a task in ${named?.name ?: "an app"}, done step by step on the screen")
+        if (app.bharosa.access.BharosaAccess.drive(said, lang.tag) { last -> runOnUiThread { if (!destroyed) flow.note("Steps ended: $last") } }) {
+            caption.text = DRIVING.get(lang.tag)
+            return true
+        }
+        // No accessibility service: opening the app still works from here; anything more needs the service.
+        val pkgIntent = named?.packages?.firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
+        if (local?.action == "open" && pkgIntent != null && local.target == named.name && !said.lowercase().let { t -> listOf("search", "खोज", "వెతుకు").any { it in t } }) {
+            startActivity(pkgIntent)
+            flow.note("Opened ${named.name} (accessibility service off, so no steps inside it)")
+            return true
+        }
+        caption.text = NEED_ACCESS.get(lang.tag)
+        voices.output.say(lang, NEED_ACCESS.get(lang.tag))
+        flow.note("Steps on the screen need Bharosa's accessibility service; it is off")
+        return true
+    }
+
     // ---- the model rung (Gemma 4 E2B) --------------------------------------
 
     /** Loads the model in the background when its file is on the phone; keywords work meanwhile. */
@@ -493,6 +527,7 @@ class MainActivity : Activity() {
         val m = model
         val said = text?.trim().orEmpty()
         val kw = if (said.isEmpty()) null else Matcher.read(said)
+        if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onScreenTask(said, source)) return
         if (m == null || !m.ready || kw == null || kw.refused.isNotEmpty() || kw.matches.size > 1 || hot()) {
             flow.heard(text, source, listenMs, detail); return
         }
@@ -695,6 +730,14 @@ class MainActivity : Activity() {
         /** Shown while the model reads the sentence (Hindi and Telugu need a native check, like the other lines). */
         private val THINKING = app.bharosa.core.flow.Words("One moment…", "एक पल…", "ఒక్క క్షణం…")
         private const val REQ_MIC = 1
+        private val DRIVING = app.bharosa.core.flow.Words(
+            "I'm doing it on the screen now. Watch the bar at the top: press Do it for each step, or Stop.",
+            "मैं अभी स्क्रीन पर कर रहा हूँ। ऊपर की पट्टी देखिए: हर कदम के लिए 'करो' दबाइए, या रोकें।",          // needs native check
+            "ఇప్పుడు స్క్రీన్‌పై చేస్తున్నాను. పైన ఉన్న పట్టీ చూడండి: ప్రతి అడుగుకు 'చెయ్యి' నొక్కండి, లేదా ఆపు.")  // needs native check
+        private val NEED_ACCESS = app.bharosa.core.flow.Words(
+            "To do things inside apps, turn on Bharosa in Settings, Accessibility. Open Permissions from the menu to find it.",
+            "ऐप के अंदर काम करने के लिए सेटिंग, सुलभता में भरोसा चालू कीजिए। मेनू में अनुमतियाँ खोलिए।",          // needs native check
+            "యాప్‌లలో పనులు చేయడానికి సెట్టింగ్స్, యాక్సెసిబిలిటీలో భరోసాను ఆన్ చేయండి. మెనూలో అనుమతులు తెరవండి.")  // needs native check
         private const val REQ_SPEECH_APP = 2
         /** Intent extra: open already listening (the Ask Bharosa tile). */
         const val EXTRA_LISTEN = "app.bharosa.LISTEN"

@@ -18,8 +18,9 @@ For the laptop (or Hari's phone) on 19 and 20 Dec. The Round 2 demo-video link i
    adb shell settings put secure enabled_accessibility_services app.bharosa/app.bharosa.access.BharosaAccess
    adb shell settings put secure accessibility_enabled 1
    ```
-4. For the Gemma model (Gradle build only), push the model file as `android/README.md` says. Without it, the status line reads "keyword matcher (no model loaded)", and that is fine to show.
-5. Run `.\tools\test\faults.ps1 save` before the first fault and `.\tools\test\faults.ps1 restore` at the end.
+4. Voice on the emulator: in Extended controls > Microphone, turn on "Virtual microphone uses host audio input" (off by default, and then Bharosa hears nothing), and allow the emulator in Windows' microphone privacy settings. Use a Google Play or Google APIs image, which has speech recognition. The "Voice check" line in the Details card says what will work.
+5. For the Gemma model (Gradle build only), push the model file as `android/README.md` says. Without it, the status line reads "keyword matcher (no model loaded)", and that is fine to show.
+6. Run `.\tools\test\faults.ps1 save` before the first fault and `.\tools\test\faults.ps1 restore` at the end.
 
 ## 2. Shot list (about 3 minutes)
 
@@ -36,6 +37,7 @@ Record with `scrcpy --record demo.mp4` (mirrors to the laptop too), or `adb shel
 | 7 | A No is respected | `faults.ps1 dnd-on` | "calls are not ringing", then No | nothing changes without a yes |
 | 8 | Hot phone skips the model | `faults.ps1 hot`, then `faults.ps1 cool` | any request | fallback ladder (readout shows the keyword rung) |
 | 9 | Dark mode | system dark theme on | none | the new look follows the phone |
+| 10 | A task in another app, step by step | accessibility service on, YouTube installed | "open YouTube and search bhajans", then Do it on each step | the bar, the ring on the button, a yes before every tap; works without the model |
 
 Keep each take short and leave the step readout in view, so judges can read each step and its time in milliseconds.
 

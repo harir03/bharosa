@@ -70,5 +70,20 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
         }
     }
 
+    override fun askWith(system: String, user: String, schema: String, maxTokens: Int): String? {
+        val e = engine ?: return null
+        return try {
+            e.createConversation(ConversationConfig(
+                systemInstruction = Contents.of(system),
+                samplerConfig = SamplerConfig(topK = 1, temperature = 0.0, seed = 1),
+                maxOutputToken = maxTokens,
+                enableResponseFormat = true,
+            )).use { c -> c.sendMessage(Contents.of(user), responseFormat = ResponseFormat.json(schema)).toString() }
+        } catch (t: Throwable) {
+            status = "step ask failed: ${t.javaClass.simpleName}"
+            null
+        }
+    }
+
     override fun close() { engine?.close(); engine = null; status = "not loaded" }
 }

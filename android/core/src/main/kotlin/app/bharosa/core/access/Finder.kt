@@ -37,7 +37,7 @@ object Finder {
         return wanted.any { w -> val n = norm(w); n.isNotEmpty() && (l == n || l.startsWith("$n ") || l.startsWith("$n,")) }
     }
 
-    /** Clickable node for i: itself or a parent up to 3 levels up (reference app B's Frame.add climbs the same way). */
+    /** Clickable node for i: itself or a parent up to 3 levels up. */
     fun clickable(s: Screen, i: Int): Int? {
         var k = i
         repeat(MAX_CLIMB + 1) {
@@ -78,7 +78,7 @@ object Finder {
     }
 
     /**
-     * reference app B's sameDecisionPage, for one switch: just before the click,
+     * The same-page check, for one switch: just before the click,
      * the same app, the same label in the same place, and the same set of
      * labels on screen. Anything else means a pop-up or a new page came in
      * while the elder answered, so the tap is cancelled.

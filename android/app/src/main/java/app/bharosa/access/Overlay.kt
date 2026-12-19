@@ -18,7 +18,7 @@ import app.bharosa.service
  * the top ("Bharosa is pressing the switch") and a ring round the switch it
  * is about to press. In guided mode (core GuideJob) the ring pulses and an
  * arrow points at the control the person should press, with the step's words. The window takes no touches and no focus
- * (FLAG_NOT_TOUCHABLE, FLAG_NOT_FOCUSABLE), as reference app A's overlay does, so it
+ * (FLAG_NOT_TOUCHABLE, FLAG_NOT_FOCUSABLE), so it
  * can never press anything itself. Phone-only, untested.
  */
 class Overlay(private val ctx: Context) {

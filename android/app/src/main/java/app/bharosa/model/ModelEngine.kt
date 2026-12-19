@@ -17,9 +17,19 @@ interface ModelEngine {
     fun load(): Boolean
     /** Blocking: the model's raw reply for one sentence, or null on any failure. */
     fun ask(text: String): String?
+
+    /**
+     * Blocking: one reply to [user] under [system], constrained to [schema],
+     * for the step runner (core/drive/StepPrompt). Null on any failure.
+     */
+    fun askWith(system: String, user: String, schema: String, maxTokens: Int): String? = null
+
     fun close()
 
     companion object {
+        /** The engine MainActivity loaded, shared with the accessibility service (same process). */
+        @Volatile var shared: ModelEngine? = null
+
         fun create(ctx: Context): ModelEngine? = try {
             Class.forName("app.bharosa.model.GemmaEngine").getConstructor(Context::class.java).newInstance(ctx) as ModelEngine
         } catch (_: ReflectiveOperationException) { null } catch (_: LinkageError) { null }

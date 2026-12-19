@@ -1,17 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Bharosa's accessibility service (access/BharosaAccess.kt).
-  packageNames: events come only from the Settings apps, so the service
-  never reads WhatsApp, a bank app, the keyboard or anything else.
-  Events: a new window, a change in it, and the elder touching the screen
-  (which stops a running job). No gestures, no key filtering, no screenshots.
+  It reads and acts only while a job the person started runs: pressing one
+  Settings switch after a yes, guiding the person to a control, or doing a
+  task in an app one step at a time (StepRunner), where every step that
+  changes something waits for the person's "Do it". With no job running it
+  ignores every event. It never acts on a locked phone, in the permission
+  dialog or the installer, in password or OTP screens, or in payment and
+  bank apps (those are only opened), and never presses pay, send, delete,
+  install or sign in.
+  Gestures: a touch on a button that has no click action of its own.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/access_description"
     android:summary="@string/access_summary"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeTouchInteractionStart"
+    android:accessibilityEventTypes="typeWindowsChanged|typeWindowStateChanged|typeWindowContentChanged|typeViewFocused|typeTouchInteractionStart"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds|flagIncludeNotImportantViews"
     android:canRetrieveWindowContent="true"
-    android:notificationTimeout="100"
-    android:packageNames="com.android.settings,com.vivo.settings,com.samsung.android.settings" />
+    android:canPerformGestures="true"
+    android:notificationTimeout="100" />

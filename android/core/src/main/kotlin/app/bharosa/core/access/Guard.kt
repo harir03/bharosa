@@ -19,7 +19,7 @@ enum class Refusal(val readout: String) {
 object Guard {
     const val OWN_PACKAGE = "app.bharosa"
 
-    /** Never act here (reference app A's navigationAllowed, plus system UI and ourselves). */
+    /** Never act here: permission dialogs, installers, system UI (and Bharosa itself, below). */
     val BLOCKED_PACKAGES = setOf(
         "com.android.permissioncontroller", "com.google.android.permissioncontroller",
         "com.android.packageinstaller", "com.google.android.packageinstaller",

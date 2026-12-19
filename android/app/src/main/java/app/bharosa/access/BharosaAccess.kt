@@ -82,6 +82,20 @@ class BharosaAccess : AccessibilityService() {
             return guideEnd.also { guideEnd = null }
         }
 
+        /**
+         * Do [goal] in other apps, step by step (StepRunner), in [langTag]'s words.
+         * False when the service is off. [onEnd] gets the last words, on the main thread.
+         */
+        fun drive(goal: String, langTag: String, onEnd: (String) -> Unit = {}): Boolean {
+            val s = running ?: return false
+            lang = langTag
+            s.main.post { s.startDrive(goal, onEnd) }
+            return true
+        }
+
+        /** Stop a running step task (Bharosa came to the front with a new request). */
+        fun stopDrive() { running?.let { s -> s.main.post { s.runner?.stop(null) } } }
+
         /** The last job's end, once; a job still running is stopped and reads as null. */
         fun takeEnd(): TapEnd? {
             running?.let { s -> s.main.post { s.cancel() } }
@@ -101,6 +115,7 @@ class BharosaAccess : AccessibilityService() {
     private var bubble: MicBubble? = null
     private var pill = ""
     private var snapQueued = false
+    internal var runner: StepRunner? = null
     private val ticker = object : Runnable {
         override fun run() {
             val now = SystemClock.elapsedRealtime()
@@ -126,6 +141,7 @@ class BharosaAccess : AccessibilityService() {
 
     private fun stopAll() {
         main.removeCallbacksAndMessages(null)
+        runner?.stop(null); runner = null
         job = null; guide = null; overlay?.hide(); overlay = null; bubble?.hide(); bubble = null
         tts?.shutdown(); tts = null; ttsReady = false
         if (running === this) running = null
@@ -187,6 +203,27 @@ class BharosaAccess : AccessibilityService() {
         }
     }
 
+    // ---- doing a task in other apps (StepRunner) ----------------------------
+
+    internal fun startDrive(goal: String, onEnd: (String) -> Unit) {
+        cancel()
+        bubble?.hide()
+        runner?.stop(null)
+        runner = StepRunner(this, lang) { last -> lastDetail = "steps: $last"; overlay?.hide(); bubble?.show(); onEnd(last) }.also { it.start(goal) }
+    }
+
+    internal fun speak(text: String) {
+        tts?.stop()
+        say(text)
+    }
+
+    /** A ring on the control Bharosa is about to press, with the words beside it. */
+    internal fun ring(words: String, r: android.graphics.Rect) {
+        overlay?.show(words, app.bharosa.core.access.Box(r.left, r.top, r.right, r.bottom), arrow = true)
+    }
+
+    internal fun unring() { overlay?.hide() }
+
     private fun say(text: String) {
         val t = tts
         if (t == null || !ttsReady) { pendingSay = text; return }
@@ -203,6 +240,7 @@ class BharosaAccess : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
+        runner?.takeIf { it.active }?.let { it.lastEventMs = SystemClock.elapsedRealtime() }
         val j = job
         if (j == null && guide == null) return
         when (e?.eventType) {

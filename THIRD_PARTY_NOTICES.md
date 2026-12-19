@@ -51,3 +51,45 @@ Model weights have their own licences and are not in this repository; see docs/O
 If llama-bro's `llamabro-hexagon` module ships, its NPU libraries (libggml-htp-v*.so) contain code from Qualcomm's Hexagon SDK, Copyright Qualcomm Technologies, Inc.; reproduce llama-bro's NOTICE in the about screen.
 
 Dropped in review (16 Dec 2026, see docs/OSS_REVIEW.md) and no longer in this repository: gkonovalov/android-vad, RikkaApps/Shizuku (the app), wangzan101/Mika, jaredpalmer/kev.
+
+## Code adapted into the app (MIT)
+
+These Bharosa files contain code adapted (translated to Kotlin where needed, renamed and changed) from the projects below. The MIT licence asks that the copyright notice and the permission notice stay with the code, so both are reproduced here.
+
+| App path | Adapted from | Licence | Copyright | Commit |
+|---|---|---|---|---|
+| android/app/src/main/java/app/bharosa/access/TouchPath.kt | https://github.com/reference app A `kernel/service/src/inc/fun/reference app A/agent/AgentGesture.kt` | MIT | Copyright (c) 2026 Thomas Dimson and contributors | 27703b048144f9b1b42c33e188bd7b03239a4fcb |
+| android/app/src/main/java/app/bharosa/access/FieldWriter.kt | same repo, `AgentEditor.kt` | MIT | same | same |
+| android/app/src/main/java/app/bharosa/access/WindowRules.kt | same repo, `AgentWindows.kt` (`target()`, `navigationAllowed`, the system panel check) | MIT | same | same |
+| android/core/src/main/kotlin/app/bharosa/core/drive/StepPage.kt | https://github.com/reference app B `android/src/org/opensky/Pilot.java` (`Frame`, `sameDecisionPage`) | MIT | Copyright (c) 2026 its author | 1dabf65dc62a9d686dec75c1aa9be7a801e71554 |
+| android/core/src/main/kotlin/app/bharosa/core/drive/StepPlanner.kt | same file (`decide`, the local route in `fast`, the step and no-progress limits) | MIT | same | same |
+| android/app/src/main/java/app/bharosa/access/StepRunner.kt | same file (the confirm bar, `plan`, `later`, `listen`, `result`) | MIT | same | same |
+
+Both projects use the same MIT licence text:
+
+```
+MIT License
+
+Copyright (c) 2026 Thomas Dimson and contributors
+Copyright (c) 2026 its author
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+Not adapted: their network code (both send the screen or the request online), their model calls, their app lists and their user interface text. Bharosa's own checks (core/access/Guard.kt), app list (core/drive/AppBook.kt), prompt (core/drive/StepPrompt.kt) and all spoken lines are Bharosa's.
