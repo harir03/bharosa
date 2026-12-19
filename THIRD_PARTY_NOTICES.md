@@ -44,7 +44,18 @@ These seven files are byte-for-byte copies (not modified), the same set that ups
 | What | From | Licence | Checked |
 |---|---|---|---|
 | LiteRT-LM Android library, `com.google.ai.edge.litertlm:litertlm-android` | Google's Maven (the build pins `latest.release`; newest GitHub tag read here: v0.21.0) | Apache-2.0, Google LLC | LICENSE in google-ai-edge/LiteRT-LM at da131a9, read 18 Dec 2026. Reproduce it in the about screen when the Gradle APK ships |
-| Gemma 4 E2B instruction-tuned, `gemma-4-E2B-it.litertlm` (2.58 GB, not in the APK; copied to the phone with adb) | Hugging Face litert-community/gemma-4-E2B-it-litert-lm (weights from google/gemma-4-E2B) | Apache-2.0 | model card google/gemma-4-E2B, read 18 Dec 2026. Apache-2.0 asks us to keep the licence text and any NOTICE with the weights and to mark changes; we ship the file unchanged |
+| Gemma 4 E2B instruction-tuned, `gemma-4-E2B-it.litertlm` (2.58 GB, not in the APK; copied to the phone with adb, or downloaded by the person in their browser and picked in the app's "Gemma model" screen) | Hugging Face litert-community/gemma-4-E2B-it-litert-lm (weights from google/gemma-4-E2B) | Apache-2.0 | model card google/gemma-4-E2B, read 18 Dec 2026. Apache-2.0 asks us to keep the licence text and any NOTICE with the weights and to mark changes; we ship the file unchanged |
+
+## Native libraries in the no-SDK APK (tools/apk-nosdk/build.sh, 19 Dec 2026)
+
+`build.sh` downloads these into `tools/apk-nosdk/build/native/` (git-ignored), checks each by SHA-256, and packs the two `.so` files under `lib/arm64-v8a/` of the APK. None of them is committed. `app/model/NativeGemmaEngine.kt` and `LiteRtLm.kt` call them; no source code from either project is copied into the app (the C function names and signatures are taken from LiteRT-LM's published headers).
+
+| What | From | Licence | Copyright | Checked |
+|---|---|---|---|---|
+| `liblitert-lm.so` (LiteRT-LM C API 1.2.0, android_arm64) | GitHub release `v0.21.0` of google-ai-edge/LiteRT-LM, `litert_lm_c_api-1.2.0.zip` (SHA-256 798d425d…03b7; the `.so` d2b3a551…a11b) | Apache-2.0 | Google LLC (the zip's `LICENSE` has no holder line of its own) | `LICENSE` and `include/*.h` in the zip, read 19 Dec 2026. The library bundles other open-source components; the zip's `licenses/` folder holds their licence files (`licenses/oss_licenses_index.txt`, about 200 entries, among them Abseil, TensorFlow, XNNPACK, BoringSSL, zlib, Zstandard and Rust crates). `build.sh` keeps that folder in `build/native/licenses/`. Reproduce LiteRT-LM's `LICENSE` and those files in the about screen before this APK ships beyond testing |
+| `libjnidispatch.so` (arm64-v8a) and the Java classes (`classes.jar`) of JNA 5.19.1 | Maven Central `net.java.dev.jna:jna:5.19.1@aar` (SHA-256 b57125cb…24ed; SHA-1 matches Maven Central's `.sha1`) | Apache-2.0 OR LGPL-2.1-or-later; Bharosa uses it under **Apache-2.0** | JNA authors, Timothy Wall et al. (no holder line in the AAR's `META-INF/LICENSE`) | `META-INF/LICENSE`, `META-INF/AL2.0` in the AAR, read 19 Dec 2026. Licence text: https://www.apache.org/licenses/LICENSE-2.0; project: https://github.com/java-native-access/jna |
+
+The Gradle build also takes JNA (`net.java.dev.jna:jna:5.19.1@aar`, same licence) so `NativeGemmaEngine.kt` compiles there; that build has no `liblitert-lm.so` and runs `GemmaEngine` instead.
 
 Model weights have their own licences and are not in this repository; see docs/OSS_PICKS.md. FunctionGemma is under the Gemma Terms of Use, not an open-source licence. If its weights ship in the app, the app's notices must include: "Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms", users must get a copy of those terms, and our terms must pass on Google's Prohibited Use Policy.
 

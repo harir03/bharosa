@@ -65,6 +65,9 @@
         android:supportsRtl="true"
         android:theme="@style/Bharosa"
         tools:targetApi="31">
+        <!-- LiteRT-LM's GPU backend uses the phone's OpenCL when the vendor offers it (optional, as in LiteRT-LM's Android guide). -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
         <!-- configChanges (review B3): the TEXT_TOO_SMALL fix writes FONT_SCALE, which
              would otherwise destroy and recreate this Activity mid-request (speech cut
              off, readout and undo lost). MainActivity.onConfigurationChanged redraws
