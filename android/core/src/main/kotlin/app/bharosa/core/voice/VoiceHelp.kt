@@ -68,44 +68,34 @@ object VoiceHelp {
     fun words(p: VoiceProblem, language: String): Tri = when (p) {
         VoiceProblem.NO_RECOGNIZER -> Tri(
             "This phone has no speech recognition, so I can't hear you. Please type below or tap your problem.",
-            "इस फ़ोन में आवाज़ पहचानने की सुविधा नहीं है, इसलिए मैं सुन नहीं सकता। नीचे लिखिए या अपनी दिक्कत दबाइए।",          // needs native check
-            "ఈ ఫోన్‌లో మాట గుర్తించే సౌకర్యం లేదు, అందుకే నాకు వినిపించదు. కింద టైప్ చేయండి లేదా మీ సమస్య నొక్కండి.")    // needs native check
+            "इस फ़ोन में आवाज़ पहचानने की सुविधा नहीं है, इसलिए मैं सुन नहीं सकता। नीचे लिखिए या अपनी दिक्कत दबाइए।")    // needs native check
         VoiceProblem.MIC_REFUSED -> Tri(
             "I may not use the microphone. Allow it in Permissions, or type below.",
-            "मुझे माइक की अनुमति नहीं है। अनुमतियों में इसे चालू कीजिए, या नीचे लिखिए।",                                    // needs native check
-            "నాకు మైక్ అనుమతి లేదు. అనుమతులులో ఆన్ చేయండి, లేదా కింద టైప్ చేయండి.")                                      // needs native check
+            "मुझे माइक की अनुमति नहीं है। अनुमतियों में इसे चालू कीजिए, या नीचे लिखिए।")                                      // needs native check
         VoiceProblem.LANGUAGE_MISSING -> Tri(
             "This phone can't recognise $language speech yet. Pick another language above, or add $language in the phone's speech settings.",
-            "यह फ़ोन अभी $language की आवाज़ नहीं पहचानता। ऊपर दूसरी भाषा चुनिए, या फ़ोन की आवाज़ सेटिंग में $language जोड़िए।",   // needs native check
-            "ఈ ఫోన్ ఇంకా $language మాటలు గుర్తించదు. పైన వేరే భాష ఎంచుకోండి, లేదా ఫోన్ స్పీచ్ సెట్టింగ్స్‌లో $language జోడించండి.") // needs native check
+            "यह फ़ोन अभी $language की आवाज़ नहीं पहचानता। ऊपर दूसरी भाषा चुनिए, या फ़ोन की आवाज़ सेटिंग में $language जोड़िए।") // needs native check
         VoiceProblem.NEEDS_INTERNET -> Tri(
             "This phone needs the internet to hear $language. Turn the internet on, pick another language, or type below.",
-            "यह फ़ोन $language सुनने के लिए इंटरनेट माँगता है। इंटरनेट चालू कीजिए, दूसरी भाषा चुनिए, या नीचे लिखिए।",          // needs native check
-            "$language వినడానికి ఈ ఫోన్‌కి ఇంటర్నెట్ కావాలి. ఇంటర్నెట్ ఆన్ చేయండి, వేరే భాష ఎంచుకోండి, లేదా కింద టైప్ చేయండి.") // needs native check
+            "यह फ़ोन $language सुनने के लिए इंटरनेट माँगता है। इंटरनेट चालू कीजिए, दूसरी भाषा चुनिए, या नीचे लिखिए।") // needs native check
         VoiceProblem.NO_AUDIO -> Tri(
             "The microphone gave no sound. Check that nothing else is using it, or type below.",
-            "माइक से कोई आवाज़ नहीं आई। देखिए कोई और ऐप माइक तो नहीं ले रहा, या नीचे लिखिए।",                               // needs native check
-            "మైక్ నుండి శబ్దం రాలేదు. వేరే యాప్ మైక్ వాడుతోందేమో చూడండి, లేదా కింద టైప్ చేయండి.")                           // needs native check
+            "माइक से कोई आवाज़ नहीं आई। देखिए कोई और ऐप माइक तो नहीं ले रहा, या नीचे लिखिए।")                           // needs native check
         VoiceProblem.BUSY -> Tri(
             "The speech service is busy. Please tap Speak again in a moment.",
-            "आवाज़ की सेवा अभी व्यस्त है। थोड़ी देर में फिर से बोलिए दबाइए।",                                                // needs native check
-            "స్పీచ్ సేవ ఇప్పుడు బిజీగా ఉంది. కొంచెం సేపయ్యాక మళ్ళీ మాట్లాడండి నొక్కండి.")                                  // needs native check
+            "आवाज़ की सेवा अभी व्यस्त है। थोड़ी देर में फिर से बोलिए दबाइए।")                                  // needs native check
         VoiceProblem.RECOGNIZER_FAILED -> Tri(
             "The speech service stopped. Please tap Speak again, or type below.",
-            "आवाज़ की सेवा रुक गई। फिर से बोलिए दबाइए, या नीचे लिखिए।",                                                       // needs native check
-            "స్పీచ్ సేవ ఆగిపోయింది. మళ్ళీ మాట్లాడండి నొక్కండి, లేదా కింద టైప్ చేయండి.")                                    // needs native check
+            "आवाज़ की सेवा रुक गई। फिर से बोलिए दबाइए, या नीचे लिखिए।")                                    // needs native check
         VoiceProblem.NO_TTS -> Tri(
             "This phone has no text-to-speech, so I will show my words here instead of saying them.",
-            "इस फ़ोन में बोलकर सुनाने की सुविधा नहीं है, इसलिए मैं अपनी बात यहाँ लिखकर दिखाऊँगा।",                              // needs native check
-            "ఈ ఫోన్‌లో మాట్లాడి వినిపించే సౌకర్యం లేదు, అందుకే నా మాటలు ఇక్కడ రాసి చూపిస్తాను.")                           // needs native check
+            "इस फ़ोन में बोलकर सुनाने की सुविधा नहीं है, इसलिए मैं अपनी बात यहाँ लिखकर दिखाऊँगा।")                           // needs native check
         VoiceProblem.NO_VOICE_FOR_LANGUAGE -> Tri(
             "This phone has no $language voice, so I will show my words here. You can add one in the phone's text-to-speech settings.",
-            "इस फ़ोन में $language आवाज़ नहीं है, इसलिए मैं अपनी बात यहाँ दिखाऊँगा। फ़ोन की टेक्स्ट-टू-स्पीच सेटिंग में इसे जोड़ सकते हैं।", // needs native check
-            "ఈ ఫోన్‌లో $language గొంతు లేదు, అందుకే నా మాటలు ఇక్కడ చూపిస్తాను. ఫోన్ టెక్స్ట్-టు-స్పీచ్ సెట్టింగ్స్‌లో జోడించవచ్చు.") // needs native check
+            "इस फ़ोन में $language आवाज़ नहीं है, इसलिए मैं अपनी बात यहाँ दिखाऊँगा। फ़ोन की टेक्स्ट-टू-स्पीच सेटिंग में इसे जोड़ सकते हैं।") // needs native check
         VoiceProblem.NOTHING_HEARD -> Tri(
             "I didn't hear that. Please try again, or tap a problem below.",
-            "मैंने सुना नहीं। फिर से बोलिए, या नीचे कोई समस्या दबाइए।",
-            "నాకు వినిపించలేదు. మళ్ళీ చెప్పండి, లేదా కింద ఒక సమస్య నొక్కండి.")
+            "मैंने सुना नहीं। फिर से बोलिए, या नीचे कोई समस्या दबाइए।")
     }
 
     /**
@@ -124,13 +114,14 @@ object VoiceHelp {
         }
 
     /**
-     * The language to start in: the phone's own language when it is one of
-     * Bharosa's three, else Telugu (the persona's). [saved] wins when set.
+     * The language to start in: Hindi when the phone's own language is Hindi,
+     * else English. [saved] wins when it is "hi" or "en"; anything else saved
+     * (such as "te" from an older install that also spoke Telugu) is ignored,
+     * so the default applies.
      */
     fun startTag(saved: String?, phoneLanguage: String): String {
-        val known = listOf("te", "hi", "en")
+        val known = listOf("hi", "en")
         saved?.lowercase()?.take(2)?.let { if (it in known) return it }
-        val p = phoneLanguage.lowercase().take(2)
-        return if (p in known) p else "te"
+        return if (phoneLanguage.lowercase().take(2) == "hi") "hi" else "en"
     }
 }

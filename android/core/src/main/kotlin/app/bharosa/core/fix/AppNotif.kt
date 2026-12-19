@@ -79,7 +79,7 @@ object AppNotif {
     fun decide(s: AppNotifState, canTap: Boolean): AppNotifPlan {
         val causes = causes(s)
         if (!s.installed) return AppNotifPlan(false, causes, null, null, readout(s) + "Fault: none on the phone (app missing)",
-            Tri("${s.appName} is not on this phone.", "${s.appName} इस फ़ोन पर नहीं है।", "${s.appName} ఈ ఫోన్‌లో లేదు."), null) // needs native check (hi, te)
+            Tri("${s.appName} is not on this phone.", "${s.appName} इस फ़ोन पर नहीं है।"), null) // needs native check (hi)
         val action = if (s.filter.dndOn) AppNotifAction.TurnOffDnd else AppNotifAction.OpenAppNotificationPage(s.packageName)
         val blocked = if (action == AppNotifAction.TurnOffDnd && !s.policyAccess) Permission.NOTIFICATION_POLICY else null
         val lines = readout(s) + listOf(
@@ -89,14 +89,11 @@ object AppNotif {
             listOf("Next if still missing or late: MESSAGES_LATE (the app's battery page, AppBattery.kt)") else emptyList()
         val say = if (action == AppNotifAction.TurnOffDnd)
             Tri("Do Not Disturb is on, so messages are hidden. Shall I turn it off?",
-                "डू नॉट डिस्टर्ब चालू है, इसलिए मैसेज छिप रहे हैं। क्या मैं इसे बंद कर दूँ?",
-                "డూ నాట్ డిస్టర్బ్ ఆన్‌లో ఉంది, అందుకే మెసేజులు కనిపించట్లేదు. ఆఫ్ చేయమంటారా?")
+                "डू नॉट डिस्टर्ब चालू है, इसलिए मैसेज छिप रहे हैं। क्या मैं इसे बंद कर दूँ?")
         else if (canTap) Tri("Shall I turn on ${s.appName} notifications? I will open its page and press the switch for you.",
-            "क्या मैं ${s.appName} के नोटिफिकेशन चालू कर दूँ? मैं उसका पेज खोलकर स्विच दबा दूँगा।",          // needs native check
-            "${s.appName} నోటిఫికేషన్లు ఆన్ చేయమంటారా? దాని పేజీ తెరిచి నేనే స్విచ్ నొక్కుతాను.")          // needs native check
+            "क्या मैं ${s.appName} के नोटिफिकेशन चालू कर दूँ? मैं उसका पेज खोलकर स्विच दबा दूँगा।")          // needs native check
         else Tri("Shall I open the notification page of ${s.appName}, so we can turn its notifications on?",
-            "क्या मैं ${s.appName} का नोटिफिकेशन पेज खोलूँ, ताकि नोटिफिकेशन चालू करें?",        // needs native check
-            "${s.appName} నోటిఫికేషన్ పేజీ తెరవమంటారా? అక్కడ నోటిఫికేషన్లు ఆన్ చేద్దాం.")     // needs native check
+            "क्या मैं ${s.appName} का नोटिफिकेशन पेज खोलूँ, ताकि नोटिफिकेशन चालू करें?")     // needs native check
         val guide = if (action is AppNotifAction.OpenAppNotificationPage) GUIDE else null
         return AppNotifPlan(true, causes, action, blocked, lines, say, guide)
     }
@@ -105,7 +102,6 @@ object AppNotif {
     val GUIDE = Tri(
         "Turn on the switch at the top, called 'Show notifications' or 'Allow notifications'.",
         "सबसे ऊपर 'नोटिफिकेशन दिखाएँ' या 'नोटिफिकेशन की अनुमति दें' वाला स्विच चालू कीजिए।",  // needs native check
-        "పైన 'నోటిఫికేషన్లు చూపించు' లేదా 'నోటిఫికేషన్లను అనుమతించు' అనే స్విచ్ ఆన్ చేయండి.", // needs native check
     )
 
     /**
@@ -128,22 +124,20 @@ object AppNotif {
     fun guideWant(s: AppNotifState) = app.bharosa.core.access.GuideWant(
         steps = listOf(app.bharosa.core.access.GuideStep(switchLabels(s.appName), GUIDE, wantChecked = true)),
         mustShow = listOf(s.appName),
-        done = Tri("Done. ${s.appName} notifications are on.", "हो गया। ${s.appName} के नोटिफिकेशन चालू हैं।",
-            "అయిపోయింది. ${s.appName} నోటిఫికేషన్లు ఆన్ అయ్యాయి."), // needs native check (hi, te)
+        done = Tri("Done. ${s.appName} notifications are on.", "हो गया। ${s.appName} के नोटिफिकेशन चालू हैं।"), // needs native check (hi)
     )
 
     /** Said while Bharosa presses the switch itself. */
     val PRESSING = Tri("I am pressing the switch now. Please don't touch the screen.",
-        "मैं अभी स्विच दबा रहा हूँ। कृपया स्क्रीन को न छुएँ।",      // needs native check
-        "నేను ఇప్పుడు స్విచ్ నొక్కుతున్నాను. దయచేసి స్క్రీన్ తాకకండి.") // needs native check
+        "मैं अभी स्विच दबा रहा हूँ। कृपया स्क्रीन को न छुएँ।") // needs native check
 
     /** After a tap job: PASS only when the switch was read back on. Null end: the old page path. */
     fun verifyTap(action: AppNotifAction, after: AppNotifState, end: app.bharosa.core.access.TapEnd?): Verdict {
         if (action !is AppNotifAction.OpenAppNotificationPage || end == null) return verify(action, after)
         return if (end.done) Verdict(Result.PASS, listOf(Common.verifyLine(Result.PASS, "switch read back on (${end.readout}); DND ${after.filter.readout}")),
-            Tri("Done. ${after.appName} notifications are on.", "हो गया। ${after.appName} के नोटिफिकेशन चालू हैं।", "అయిపోయింది. ${after.appName} నోటిఫికేషన్లు ఆన్ అయ్యాయి.")) // needs native check (hi, te)
+            Tri("Done. ${after.appName} notifications are on.", "हो गया। ${after.appName} के नोटिफिकेशन चालू हैं।")) // needs native check (hi)
         else Verdict(Result.CANNOT_READ, listOf(Common.verifyLine(Result.CANNOT_READ, "tap ${end.name}: ${end.readout}")),
-            Tri("I could not press it safely. ${GUIDE.en}", "मैं इसे सुरक्षित रूप से नहीं दबा पाया। ${GUIDE.hi}", "నేను దాన్ని సురక్షితంగా నొక్కలేకపోయాను. ${GUIDE.te}")) // needs native check (hi, te)
+            Tri("I could not press it safely. ${GUIDE.en}", "मैं इसे सुरक्षित रूप से नहीं दबा पाया। ${GUIDE.hi}")) // needs native check (hi)
     }
 
     /**
@@ -155,13 +149,12 @@ object AppNotif {
         AppNotifAction.TurnOffDnd -> {
             val r = if (after.filter.dndOn) Result.FAIL else Result.PASS
             Verdict(r, listOf(Common.verifyLine(r, "DND " + after.filter.readout)),
-                if (r == Result.PASS) Tri("Done. Messages will show now.", "हो गया। अब मैसेज दिखेंगे।", "అయిపోయింది. ఇప్పుడు మెసేజులు కనిపిస్తాయి.") // needs native check (hi, te)
+                if (r == Result.PASS) Tri("Done. Messages will show now.", "हो गया। अब मैसेज दिखेंगे।") // needs native check (hi)
                 else Common.NOT_FULLY)
         }
         is AppNotifAction.OpenAppNotificationPage -> Verdict(Result.CANNOT_READ,
             listOf(Common.verifyLine(Result.CANNOT_READ, "no public API reads ${action.pkg}'s notification switch; DND ${after.filter.readout}")),
             Tri("Is the switch on now? If messages still don't come, tell me again.",
-                "क्या स्विच अब चालू है? अगर मैसेज फिर भी न आएँ, तो मुझे फिर बताइए।",    // needs native check
-                "స్విచ్ ఇప్పుడు ఆన్‌లో ఉందా? ఇంకా మెసేజులు రాకపోతే మళ్ళీ చెప్పండి."))   // needs native check
+                "क्या स्विच अब चालू है? अगर मैसेज फिर भी न आएँ, तो मुझे फिर बताइए।"))   // needs native check
     }
 }

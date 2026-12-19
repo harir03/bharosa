@@ -82,8 +82,8 @@ class NoActionWithoutYesTest {
         // Hindi and Telugu questions are spoken in their language.
         val hi = QaPort("hi-IN"); Flow(hi, Ladder.keywordsOnly()).heard("torch jalao")
         assertTrue(hi.said.contains(DoAsk.TORCH.hi), "${hi.said}")
-        val te = QaPort("te-IN"); Flow(te, Ladder.keywordsOnly()).heard("torch veyyi")
-        assertTrue(te.said.contains(DoAsk.TORCH.te), "${te.said}")
+        val en = QaPort("en-IN"); Flow(en, Ladder.keywordsOnly()).heard("turn on the torch")
+        assertTrue(en.said.contains(DoAsk.TORCH.en), "${en.said}")
     }
 
     /** A tapped big button for a Do asks too. */

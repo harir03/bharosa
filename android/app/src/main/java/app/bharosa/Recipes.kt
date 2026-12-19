@@ -48,11 +48,11 @@ import app.bharosa.recipes.Read
 import java.time.LocalDateTime
 
 /** Lines Bharosa speaks, in the three languages of version one. */
-data class Say(val en: String, val hi: String, val te: String) {
-    fun get(lang: Lang) = when (lang) { Lang.EN -> en; Lang.HI -> hi; Lang.TE -> te }
+data class Say(val en: String, val hi: String) {
+    fun get(lang: Lang) = when (lang) { Lang.EN -> en; Lang.HI -> hi }
 }
 
-internal fun Tri.say() = Say(en, hi, te)
+internal fun Tri.say() = Say(en, hi)
 
 /** What a recipe found before touching anything. From verify(), `fault` true means the re-check FAILED. */
 data class Check(
@@ -101,22 +101,20 @@ object Recipes {
 
     /** Big-button labels for ladder step 4, when nothing was understood. */
     val labels: Map<RecipeId, Say> = mapOf(
-        RecipeId.CALLS_SILENT to Say("Calls not ringing", "कॉल की घंटी नहीं बज रही", "కాల్ మోగట్లేదు"),
-        RecipeId.APP_NOTIFICATIONS to Say("WhatsApp messages not coming", "व्हाट्सएप मैसेज नहीं आ रहे", "వాట్సాప్ మెసేజులు రావట్లేదు"),
-        RecipeId.MESSAGES_LATE to Say("Messages come late", "मैसेज देर से आते हैं", "మెసేజులు ఆలస్యంగా వస్తున్నాయి"),   // needs native check
-        RecipeId.DATA_SAVER to Say("Internet not working", "इंटरनेट नहीं चल रहा", "ఇంటర్నెట్ రావట్లేదు"),
-        RecipeId.TEXT_TOO_SMALL to Say("Text too small", "अक्षर छोटे हैं", "అక్షరాలు చిన్నగా ఉన్నాయి"),
-        RecipeId.SCREEN_DIM to Say("Screen too dark", "स्क्रीन अंधेरी है", "స్క్రీన్ చీకటిగా ఉంది"),
-        RecipeId.PHONE_FULL to Say("Phone is full", "फ़ोन भर गया है", "ఫోన్ నిండిపోయింది"),   // needs native check
-        RecipeId.TORCH_ON to Say("Turn on torch", "टॉर्च जलाओ", "టార్చ్ వెయ్యి"),
-        RecipeId.SET_ALARM to Say("Alarm at 6 in the morning", "सुबह 6 बजे अलार्म", "ఉదయం 6కి అలారం"),
-        RecipeId.VOLUME_UP to Say("Louder", "आवाज़ बढ़ाओ", "వాల్యూమ్ పెంచు"),
+        RecipeId.CALLS_SILENT to Say("Calls not ringing", "कॉल की घंटी नहीं बज रही"),
+        RecipeId.APP_NOTIFICATIONS to Say("WhatsApp messages not coming", "व्हाट्सएप मैसेज नहीं आ रहे"),
+        RecipeId.MESSAGES_LATE to Say("Messages come late", "मैसेज देर से आते हैं"),   // needs native check
+        RecipeId.DATA_SAVER to Say("Internet not working", "इंटरनेट नहीं चल रहा"),
+        RecipeId.TEXT_TOO_SMALL to Say("Text too small", "अक्षर छोटे हैं"),
+        RecipeId.SCREEN_DIM to Say("Screen too dark", "स्क्रीन अंधेरी है"),
+        RecipeId.PHONE_FULL to Say("Phone is full", "फ़ोन भर गया है"),   // needs native check
+        RecipeId.TORCH_ON to Say("Turn on torch", "टॉर्च जलाओ"),
+        RecipeId.SET_ALARM to Say("Alarm at 6 in the morning", "सुबह 6 बजे अलार्म"),
+        RecipeId.VOLUME_UP to Say("Louder", "आवाज़ बढ़ाओ"),
         RecipeId.CALENDAR_ADD to Say("Add a doctor's visit",
-            "डॉक्टर की मुलाक़ात जोड़ो",          // needs native check
-            "డాక్టర్ దగ్గరికి వెళ్ళడం చేర్చు"),    // needs native check
+            "डॉक्टर की मुलाक़ात जोड़ो"),    // needs native check
         RecipeId.NAVIGATE to Say("Way to the hospital",
-            "अस्पताल का रास्ता",                 // needs native check
-            "ఆసుపత్రికి దారి"),                  // needs native check
+            "अस्पताल का रास्ता"),                  // needs native check
     )
 }
 
@@ -459,10 +457,10 @@ object TorchOn : Recipe {
     @Volatile private var litCamera: String? = null
 
     override fun detect(ctx: Context, slots: Map<String, String>) =
-        Check(true, listOf("Task: torch"), Say("", "", ""))
+        Check(true, listOf("Task: torch"), Say("", ""))
 
     override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
-        val noTorch = Say("This phone has no torch.", "इस फ़ोन में टॉर्च नहीं है।", "ఈ ఫోన్‌లో టార్చ్ లేదు.")
+        val noTorch = Say("This phone has no torch.", "इस फ़ोन में टॉर्च नहीं है।")
         return try {
             val cam = ctx.service<CameraManager>()
             val camId = cam.cameraIdList.firstOrNull {
@@ -470,12 +468,11 @@ object TorchOn : Recipe {
             } ?: return Outcome(false, "No camera with a flash", noTorch)
             cam.setTorchMode(camId, true)
             litCamera = camId
-            Outcome(true, "CameraManager.setTorchMode($camId, true)", Say("The torch is on.", "टॉर्च जल गई।", "టార్చ్ వెలిగింది."))
+            Outcome(true, "CameraManager.setTorchMode($camId, true)", Say("The torch is on.", "टॉर्च जल गई।"))
         } catch (e: CameraAccessException) {
             // The camera is busy (another app has it) or disabled by policy.
             Outcome(false, "Torch refused: CameraAccessException ${e.reason}", Say("The torch is busy right now. Please try again.",
-                "टॉर्च अभी किसी और काम में है। फिर से कोशिश कीजिए।",       // needs native check
-                "టార్చ్ ఇప్పుడు వేరే పనిలో ఉంది. మళ్ళీ ప్రయత్నించండి."))     // needs native check
+                "टॉर्च अभी किसी और काम में है। फिर से कोशिश कीजिए।"))     // needs native check
         } catch (e: IllegalArgumentException) {
             Outcome(false, "Torch refused: ${e.message}", noTorch)
         }
@@ -487,8 +484,7 @@ object TorchOn : Recipe {
             ctx.service<CameraManager>().setTorchMode(camId, false)
             litCamera = null
             Outcome(true, "CameraManager.setTorchMode($camId, false)", Say("The torch is off.",
-                "टॉर्च बंद हो गई।",     // needs native check
-                "టార్చ్ ఆపేశాను."))      // needs native check
+                "टॉर्च बंद हो गई।"))      // needs native check
         } catch (e: Exception) {
             Outcome(false, "Torch off refused: ${e.javaClass.simpleName}", Common.NOT_FULLY.say())
         }
@@ -501,7 +497,7 @@ object VolumeUp : Recipe {
     @Volatile private var before: List<Int>? = null
 
     override fun detect(ctx: Context, slots: Map<String, String>) =
-        Check(true, listOf("Task: volume up"), Say("", "", ""))
+        Check(true, listOf("Task: volume up"), Say("", ""))
 
     override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
         val a = ctx.service<AudioManager>()
@@ -517,7 +513,7 @@ object VolumeUp : Recipe {
         }
         val after = streams.map { a.getStreamVolume(it) }
         return Outcome(true, "Ring/media/call volume $was -> $after",
-            Say("I turned the volume up.", "मैंने आवाज़ बढ़ा दी।", "వాల్యూమ్ పెంచాను."))
+            Say("I turned the volume up.", "मैंने आवाज़ बढ़ा दी।"))
     }
 
     override fun undo(ctx: Context): Outcome {

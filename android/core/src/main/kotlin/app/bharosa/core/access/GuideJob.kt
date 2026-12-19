@@ -118,9 +118,8 @@ class GuideJob(val want: GuideWant, startMs: Long, private val limitMs: Long = L
     fun cancel(): GuideNext = if (over) GuideNext.Wait else finish(GuideEnd.CANCELLED, "a new request or the service stopped")
 }
 
-/** The words of a [Tri] for a language tag ("en", "hi", "te"; anything else is English). */
+/** The words of a [Tri] for a language tag ("en", "hi"; anything else is English). */
 fun Tri.pick(langTag: String): String = when (langTag.lowercase().take(2)) {
     "hi" -> hi
-    "te" -> te
     else -> en
 }

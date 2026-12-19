@@ -46,9 +46,8 @@ object Display {
             if (small) listOf(DisplayChange.SetFontScale(FONT_TARGET)) else emptyList(), s.canWrite,
             listOf("Font scale: ${s.scale} (target $FONT_TARGET)"),
             if (small) Tri("The text is at normal size. Shall I make it bigger?",
-                "अक्षर सामान्य आकार में हैं। क्या मैं इन्हें बड़ा कर दूँ?",
-                "అక్షరాలు మామూలు సైజులో ఉన్నాయి. పెద్దవి చేయమంటారా?")
-            else Tri("The text is already large.", "अक्षर पहले से बड़े हैं।", "అక్షరాలు ఇప్పటికే పెద్దగా ఉన్నాయి."))
+                "अक्षर सामान्य आकार में हैं। क्या मैं इन्हें बड़ा कर दूँ?")
+            else Tri("The text is already large.", "अक्षर पहले से बड़े हैं।"))
     }
 
     fun verifyFont(after: FontState): Verdict {
@@ -57,12 +56,11 @@ object Display {
             if (r == Result.PASS) FONT_DONE else Common.NOT_FULLY)
     }
 
-    val FONT_DONE = Tri("Done. The letters are bigger now.", "हो गया। अब अक्षर बड़े हैं।", "అయిపోయింది. ఇప్పుడు అక్షరాలు పెద్దగా ఉన్నాయి.")
+    val FONT_DONE = Tri("Done. The letters are bigger now.", "हो गया। अब अक्षर बड़े हैं।")
 
     /** Said when the build refuses the FONT_SCALE write and Display settings are opened instead. */
     val FONT_BY_HAND = Tri("Tap 'Font size' on this page and move it to the right.",
-        "इस पेज पर 'फ़ॉन्ट साइज़' दबाइए और उसे दाईं ओर कीजिए।",
-        "ఈ పేజీలో 'ఫాంట్ సైజ్' నొక్కి కుడివైపుకి జరపండి.")
+        "इस पेज पर 'फ़ॉन्ट साइज़' दबाइए और उसे दाईं ओर कीजिए।")
 
     fun undoFont(before: FontState, now: FontState): List<DisplayChange> =
         if (now.scale != before.scale) listOf(DisplayChange.SetFontScale(before.scale)) else emptyList()
@@ -82,11 +80,10 @@ object Display {
         val sec = s.timeoutMs / 1000
         val say = when (causes.firstOrNull()) {
             DisplayCause.DIM -> Tri("The screen brightness is low. Shall I make it brighter?",
-                "स्क्रीन की रोशनी कम है। क्या मैं बढ़ा दूँ?", "స్క్రీన్ వెలుతురు తక్కువగా ఉంది. పెంచమంటారా?")
+                "स्क्रीन की रोशनी कम है। क्या मैं बढ़ा दूँ?")
             DisplayCause.TIMEOUT_SHORT -> Tri("The screen turns off after $sec seconds. Shall I make it one minute?",
-                "स्क्रीन $sec सेकंड में बंद हो जाती है। क्या मैं इसे एक मिनट कर दूँ?",
-                "స్క్రీన్ $sec సెకన్లలో ఆఫ్ అవుతుంది. ఒక నిమిషం చేయమంటారా?")
-            else -> Tri("Brightness and screen timeout look fine.", "रोशनी और स्क्रीन टाइमआउट ठीक हैं।", "వెలుతురు, స్క్రీన్ టైమౌట్ బాగానే ఉన్నాయి.")
+                "स्क्रीन $sec सेकंड में बंद हो जाती है। क्या मैं इसे एक मिनट कर दूँ?")
+            else -> Tri("Brightness and screen timeout look fine.", "रोशनी और स्क्रीन टाइमआउट ठीक हैं।")
         }
         return plan(causes, changes, s.canWrite, listOf(
             "Brightness: ${s.brightness} (auto ${if (s.auto) "on" else "off"})",
@@ -102,7 +99,7 @@ object Display {
             if (r == Result.PASS) SCREEN_DONE else Common.NOT_FULLY)
     }
 
-    val SCREEN_DONE = Tri("Done. The screen is brighter and stays on longer.", "हो गया। स्क्रीन अब ज़्यादा रोशन है।", "అయిపోయింది. స్క్రీన్ ఇప్పుడు బాగా కనిపిస్తుంది.")
+    val SCREEN_DONE = Tri("Done. The screen is brighter and stays on longer.", "हो गया। स्क्रीन अब ज़्यादा रोशन है।")
 
     fun undoScreen(before: ScreenState, now: ScreenState): List<DisplayChange> = buildList {
         if (now.brightness != before.brightness) add(DisplayChange.SetBrightness(before.brightness))

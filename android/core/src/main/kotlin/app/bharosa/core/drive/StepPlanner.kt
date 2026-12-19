@@ -63,7 +63,7 @@ class StepPlanner(val goal: String, private val startMs: Long, private val lang:
         private val SEARCH_HI = Regex("(?:पर|में|me|mein|par)\\s+(.{1,36}?)\\s+(?:खोजो|खोजिए|ढूंढो|ढूँढो|सर्च करो|search karo|dhundo|khojo)")
         private val SEARCH_TE = Regex("(?:లో|lo)\\s+(.{1,36}?)\\s+(?:వెతుకు|వెతకండి|సెర్చ్ చెయ్యి|సెర్చ్ చేయండి|vethuku|search cheyyi)")
 
-        fun t(en: String, hi: String, te: String) = Tri(en, hi, te)
+        fun t(en: String, hi: String) = Tri(en, hi)
     }
 
     var app: BookApp? = null; private set
@@ -133,59 +133,55 @@ class StepPlanner(val goal: String, private val startMs: Long, private val lang:
         last = fingerprint
         if (tries >= 1 && p.action != "ask") return StepNext.Pause(t(
             "That step changed nothing, so I stopped. Tell me what to do, or press Stop.",
-            "उस कदम से कुछ नहीं बदला, इसलिए मैं रुक गया। बताइए क्या करूँ, या रोकें दबाइए।",          // needs native check
-            "ఆ అడుగుతో ఏమీ మారలేదు, అందుకే ఆగాను. ఏం చేయాలో చెప్పండి, లేదా ఆపు నొక్కండి."))          // needs native check
+            "उस कदम से कुछ नहीं बदला, इसलिए मैं रुक गया। बताइए क्या करूँ, या रोकें दबाइए।"))          // needs native check
         when (p.action) {
             "done", "handover" -> {
                 if (app != null && !StepPage.samePage(pageNow, pageThen)) return StepNext.Pause(PAGE_MOVED)
                 val words = p.say.ifBlank { "Done." }
-                return StepNext.End(Tri(words, words, words), handedOver = p.action == "handover")
+                return StepNext.End(Tri(words, words), handedOver = p.action == "handover")
             }
-            "ask" -> { val q = p.say.ifBlank { "What should I do next?" }; return StepNext.Ask(Tri(q, q, q)) }
+            "ask" -> { val q = p.say.ifBlank { "What should I do next?" }; return StepNext.Ask(Tri(q, q)) }
             "open" -> {
                 val a = AppBook.byName(p.target) ?: return StepNext.Pause(t(
                     "I can't find the app '${p.target}' on this phone.",
-                    "इस फ़ोन पर '${p.target}' ऐप नहीं मिला।",                                                // needs native check
-                    "ఈ ఫోన్‌లో '${p.target}' యాప్ కనిపించలేదు."))                                           // needs native check
+                    "इस फ़ोन पर '${p.target}' ऐप नहीं मिला।"))                                           // needs native check
                 app = a
-                return StepNext.Open(a, t("Opening ${a.name}.", "${a.name} खोल रहा हूँ।", "${a.name} తెరుస్తున్నాను."))  // needs native check (hi, te)
+                return StepNext.Open(a, t("Opening ${a.name}.", "${a.name} खोल रहा हूँ।"))  // needs native check (hi)
             }
         }
         if (!StepPage.samePage(pageNow, pageThen)) return StepNext.Pause(PAGE_MOVED)
         val now = pageNow!!
         if (app == null) return StepNext.Pause(t(
-            "Please tell me which app to open first.", "पहले बताइए कौन-सा ऐप खोलूँ।", "ముందు ఏ యాప్ తెరవాలో చెప్పండి."))   // needs native check (hi, te)
+            "Please tell me which app to open first.", "पहले बताइए कौन-सा ऐप खोलूँ।"))   // needs native check (hi)
         return when (p.action) {
             "scroll" -> if (now.scroll != null) StepNext.Scroll(pageThen) else StepNext.Pause(t(
-                "There is nothing to scroll on this page.", "इस पेज पर स्क्रॉल करने को कुछ नहीं है।", "ఈ పేజీలో స్క్రోల్ చేయడానికి ఏమీ లేదు."))  // needs native check (hi, te)
+                "There is nothing to scroll on this page.", "इस पेज पर स्क्रॉल करने को कुछ नहीं है।"))  // needs native check (hi)
             "tap" -> {
                 val line = pageThen.lines().firstOrNull { it.startsWith(p.target + " • ") }
                 if (p.target !in now.targets || line == null) StepNext.Pause(t(
-                    "I can't find that button on this page.", "इस पेज पर वह बटन नहीं मिला।", "ఈ పేజీలో ఆ బటన్ కనిపించలేదు."))   // needs native check (hi, te)
+                    "I can't find that button on this page.", "इस पेज पर वह बटन नहीं मिला।"))   // needs native check (hi)
                 else {
                     val what = line.substringAfter(" • ").removeSuffix(" [on]")
-                    StepNext.Confirm("tap", p.target, t("Tap '$what'?", "'$what' दबाऊँ?", "'$what' నొక్కనా?"), pageThen)  // needs native check (hi, te)
+                    StepNext.Confirm("tap", p.target, t("Tap '$what'?", "'$what' दबाऊँ?"), pageThen)  // needs native check (hi)
                 }
             }
             "search" -> if (now.searchField == null || p.target.isBlank() || Guard.risky(p.target)) StepNext.Pause(t(
-                "I can't find a search box here.", "यहाँ खोजने का डिब्बा नहीं मिला।", "ఇక్కడ సెర్చ్ బాక్స్ కనిపించలేదు."))   // needs native check (hi, te)
+                "I can't find a search box here.", "यहाँ खोजने का डिब्बा नहीं मिला।"))   // needs native check (hi)
             else StepNext.Confirm("search", p.target, t("Type '${p.target}' in the search box?",
-                "खोज में '${p.target}' लिखूँ?", "సెర్చ్‌లో '${p.target}' టైప్ చేయనా?"), pageThen)                          // needs native check (hi, te)
-            "back" -> StepNext.Confirm("back", "", t("Go back one page?", "एक पेज पीछे जाऊँ?", "ఒక పేజీ వెనక్కి వెళ్ళనా?"), pageThen)  // needs native check (hi, te)
-            else -> StepNext.Pause(t("I don't know how to do that step.", "वह कदम मुझे नहीं आता।", "ఆ అడుగు నాకు తెలియదు."))  // needs native check (hi, te)
+                "खोज में '${p.target}' लिखूँ?"), pageThen)                          // needs native check (hi)
+            "back" -> StepNext.Confirm("back", "", t("Go back one page?", "एक पेज पीछे जाऊँ?"), pageThen)  // needs native check (hi)
+            else -> StepNext.Pause(t("I don't know how to do that step.", "वह कदम मुझे नहीं आता।"))  // needs native check (hi)
         }
     }
 
     /** The person pressed into another app on their own (or an app we opened is handed over). */
     fun handOver(a: BookApp): StepNext.End = StepNext.End(t(
         "I opened ${a.name}. Payments and bank steps are yours to do, so I stop here.",
-        "मैंने ${a.name} खोल दिया। पैसे और बैंक के कदम आपके हैं, इसलिए मैं यहीं रुकता हूँ।",                         // needs native check
-        "${a.name} తెరిచాను. డబ్బు, బ్యాంక్ అడుగులు మీవి, అందుకే ఇక్కడ ఆగుతాను."), handedOver = true)              // needs native check
+        "मैंने ${a.name} खोल दिया। पैसे और बैंक के कदम आपके हैं, इसलिए मैं यहीं रुकता हूँ।"), handedOver = true)              // needs native check
 
     private val PAGE_MOVED = t(
         "The page changed, so I did nothing. Look at the screen, then tell me what to do.",
-        "पेज बदल गया, इसलिए मैंने कुछ नहीं किया। स्क्रीन देखिए, फिर बताइए क्या करूँ।",                              // needs native check
-        "పేజీ మారింది, అందుకే ఏమీ చేయలేదు. స్క్రీన్ చూసి, ఏం చేయాలో చెప్పండి.")                                   // needs native check
+        "पेज बदल गया, इसलिए मैंने कुछ नहीं किया। स्क्रीन देखिए, फिर बताइए क्या करूँ।")                                   // needs native check
 }
 
 /** Stop words while a task runs: the person can say these at any time. */

@@ -70,7 +70,6 @@ class DoPlansTest {
         assertEquals("Task: Alarm 08:00 every day, label 'BP tablet'", d.readout.single())
         assertEquals("Shall I set an alarm for 8:00 in the morning every day, for BP tablet?", d.say.en)
         assertTrue(d.say.hi.contains("हर दिन") && d.say.hi.contains("BP tablet"))
-        assertTrue(d.say.te.contains("ప్రతి రోజు") && d.say.te.contains("BP tablet"))
     }
 
     @Test fun oneTimeAlarmHasNoDaysAndDefaultLabel() {
@@ -143,7 +142,6 @@ class DoPlansTest {
         assertEquals("Task: Event 'Eye doctor' 2026-12-18 (FRIDAY) 10:00-11:00", d.readout.single())
         assertEquals("Shall I add Eye doctor to the calendar on Friday, 18 December, at 10:00 in the morning?", d.say.en)
         assertTrue(d.say.hi.contains("शुक्रवार, 18 दिसंबर"))
-        assertTrue(d.say.te.contains("శుక్రవారం, 18 డిసెంబర్"))
     }
 
     @Test fun eventSlotsReadDefensively() {
@@ -255,7 +253,6 @@ class DoPlansTest {
         assertEquals("7:05 in the evening", Spoken.time(19, 5).en)
         assertEquals("10:00 at night", Spoken.time(22, 0).en)
         assertEquals("सुबह 6:00 बजे", Spoken.time(6, 0).hi)
-        assertEquals("ఉదయం 6:00కి", Spoken.time(6, 0).te)
         for (h in 0..23) Spoken.time(h, 0).all().forEach { assertTrue(it.isNotBlank()) }
         for (i in 0..365L) Spoken.date(LocalDate.of(2026, 1, 1).plusDays(i)).all().forEach { assertTrue(it.isNotBlank()) }
     }
@@ -280,7 +277,7 @@ class DoPlansTest {
         assertTrue(DoAsk.question(RecipeId.NAVIGATE, emptyMap())!!.en.contains("nearest hospital"))
         for (id in listOf(RecipeId.TORCH_ON, RecipeId.VOLUME_UP, RecipeId.NAVIGATE)) {
             val q = DoAsk.question(id, emptyMap())!!
-            for (w in listOf(q.en, q.hi, q.te)) { assertTrue(w.isNotBlank(), "$id"); assertTrue(w.contains('?'), "$id: $w") }
+            for (w in listOf(q.en, q.hi)) { assertTrue(w.isNotBlank(), "$id"); assertTrue(w.contains('?'), "$id: $w") }
         }
         // Alarm and calendar ask through their own plans.
         assertNull(DoAsk.question(RecipeId.SET_ALARM, emptyMap()))

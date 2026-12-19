@@ -61,7 +61,6 @@ object ExplainTour {
     /** The language line for the prompt. */
     fun language(lang: String): String = when (lang.lowercase().take(2)) {
         "hi" -> "Hindi, in Devanagari script"
-        "te" -> "Telugu, in Telugu script"
         else -> "simple English"
     }
 

@@ -184,7 +184,7 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
     private fun open(app: BookApp, words: Tri) {
         val pl = planner ?: return
         val intent = launchIntent(app)
-        if (intent == null) return pause(w(Tri("${app.name} is not on this phone.", "इस फ़ोन पर ${app.name} नहीं है।", "ఈ ఫోన్‌లో ${app.name} లేదు.")))  // needs native check (hi, te)
+        if (intent == null) return pause(w(Tri("${app.name} is not on this phone.", "इस फ़ोन पर ${app.name} नहीं है।")))  // needs native check (hi)
         try { svc.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: RuntimeException) { return pause(w(REFUSED)) }
         if (app.handOver) return end(w(pl.handOver(app).say))
         say(w(words)); label?.text = w(words)
@@ -247,7 +247,7 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
         })
         r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, when (lang.take(2)) { "hi" -> "hi-IN"; "te" -> "te-IN"; else -> "en-IN" })
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, when (lang.take(2)) { "hi" -> "hi-IN"; else -> "en-IN" })
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true))
     }
 
@@ -329,7 +329,7 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
     }
 
     companion object {
-        private fun t(en: String, hi: String, te: String) = Tri(en, hi, te)
+        private fun t(en: String, hi: String, te: String) = Tri(en, hi)
         // Hindi and Telugu lines need a native check.
         val START = t("I'll do this step by step. Before each tap I show it and wait for Do it. Say stop, or press Stop, at any time.",
             "मैं यह एक-एक कदम करूँगा। हर बार दबाने से पहले दिखाऊँगा और 'करो' का इंतज़ार करूँगा। कभी भी 'रुको' कहिए या रोकें दबाइए।",

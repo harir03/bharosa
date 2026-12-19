@@ -22,6 +22,6 @@ class LanguagePackTest {
         assertFalse(LanguagePack.speechLine(PackState.ONLINE_ONLY).second)
         assertTrue(LanguagePack.voiceLine(false).second)
         assertFalse(LanguagePack.voiceLine(true).second)
-        for (s in PackState.entries) assertTrue(LanguagePack.speechLine(s).first.te.isNotBlank())
+        for (s in PackState.entries) assertTrue(LanguagePack.speechLine(s).first.hi.isNotBlank())
     }
 }

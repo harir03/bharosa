@@ -42,11 +42,11 @@ private class Phone(var lang: String = "en-IN") : FlowPort {
     override fun needsYes(id: RecipeId) = id.kind == RecipeId.Kind.FIX || id == RecipeId.SET_ALARM || id == RecipeId.CALENDAR_ADD
     override fun detect(id: RecipeId, slots: Map<String, String>): Found {
         calls += "detect $id"; tick()
-        return detect[id] ?: Found(true, listOf("Task: $id"), Words("Shall I do $id?", "hi $id?", "te $id?"))
+        return detect[id] ?: Found(true, listOf("Task: $id"), Words("Shall I do $id?", "hi $id?"))
     }
     override fun fix(id: RecipeId, slots: Map<String, String>): Did {
         calls += "fix $id"; tick()
-        return fixes[id]?.invoke() ?: Did(true, "$id done", Words("$id is done.", "$id हो गया।", "$id అయిపోయింది."))
+        return fixes[id]?.invoke() ?: Did(true, "$id done", Words("$id is done.", "$id हो गया।"))
     }
     override fun verify(id: RecipeId, slots: Map<String, String>): Found? {
         calls += "verify $id"; tick()
@@ -89,8 +89,8 @@ class CompoundFlowTest {
 
     @Test fun bothYesRunsEachPartThenReadsBothBack() {
         val port = Phone()
-        port.fixes[RecipeId.SET_ALARM] = { Did(true, "ACTION_SET_ALARM 20:00 daily: sent", Words("Alarm set for 8:00 PM every day.", "हर दिन रात 8 बजे का अलार्म लग गया।", "ప్రతి రోజు రాత్రి 8 అలారం పెట్టాను.")) }
-        port.fixes[RecipeId.CALENDAR_ADD] = { Did(false, "ACTION_INSERT: calendar opened", Words("The calendar is open with eye doctor filled in. Tap Save.", "", ""), opened = true) }
+        port.fixes[RecipeId.SET_ALARM] = { Did(true, "ACTION_SET_ALARM 20:00 daily: sent", Words("Alarm set for 8:00 PM every day.", "हर दिन रात 8 बजे का अलार्म लग गया।")) }
+        port.fixes[RecipeId.CALENDAR_ADD] = { Did(false, "ACTION_INSERT: calendar opened", Words("The calendar is open with eye doctor filled in. Tap Save.", ""), opened = true) }
         val flow = both(port)
         flow.heard(SLIDE9, "typed")
 
@@ -118,7 +118,7 @@ class CompoundFlowTest {
 
     @Test fun bothDoneEndsDone() {
         val port = Phone()
-        port.fixes[RecipeId.CALENDAR_ADD] = { Did(true, "saved", Words("Added.", "", "")) }
+        port.fixes[RecipeId.CALENDAR_ADD] = { Did(true, "saved", Words("Added.", "")) }
         both(port).heard(SLIDE9)
         port.answer("yes"); port.answer("yes")
         assertEquals(Ending.DONE, port.last.ending)
@@ -239,7 +239,7 @@ class VerifyTimingTest {
     @Test fun alarmVerifyWaitsThroughThePortThenReadsBack() {
         val port = Phone()
         port.delays[RecipeId.SET_ALARM] = 1500
-        port.verifies[RecipeId.SET_ALARM] = { Found(false, listOf("Verify: PASS (next alarm 2026-12-17T20:00)"), Words("", "", "")) }
+        port.verifies[RecipeId.SET_ALARM] = { Found(false, listOf("Verify: PASS (next alarm 2026-12-17T20:00)"), Words("", "")) }
         val flow = Flow(port) { ALARM }
         flow.heard("alarm at 8")
         port.answer("yes")
@@ -266,7 +266,7 @@ class VerifyTimingTest {
 
     @Test fun cannotReadIsShownAsSuchAndSaysWhatVerifySays() {
         val port = Phone()
-        port.verifies[RecipeId.SET_ALARM] = { Found(false, listOf("Verify: CANNOT READ (another alarm rings first at 06:00)"), Words("Another alarm rings before it.", "", "")) }
+        port.verifies[RecipeId.SET_ALARM] = { Found(false, listOf("Verify: CANNOT READ (another alarm rings first at 06:00)"), Words("Another alarm rings before it.", "")) }
         Flow(port) { ALARM }.heard("alarm at 8")
         port.answer("yes")
         assertTrue(port.texts(Stage.VERIFY).single().startsWith("CANNOT READ: Verify: CANNOT READ"))
@@ -276,8 +276,8 @@ class VerifyTimingTest {
 
     @Test fun openedPageIsReadBackWhenBharosaComesBack() {
         val port = Phone()
-        port.fixes[RecipeId.DATA_SAVER] = { Did(false, "Opened DATA_SAVER page: true", Words("Turn off Data Saver.", "", ""), opened = true) }
-        port.verifies[RecipeId.DATA_SAVER] = { Found(false, listOf("Verify: PASS (Data Saver off)"), Words("", "", "")) }
+        port.fixes[RecipeId.DATA_SAVER] = { Did(false, "Opened DATA_SAVER page: true", Words("Turn off Data Saver.", ""), opened = true) }
+        port.verifies[RecipeId.DATA_SAVER] = { Found(false, listOf("Verify: PASS (Data Saver off)"), Words("", "")) }
         val flow = Flow(port) { Pick(RecipeId.DATA_SAVER, emptyMap(), Rung.KEYWORDS, 2.0) }
         flow.heard("internet not working")
         port.answer("yes")
@@ -299,7 +299,7 @@ class VerifyTimingTest {
 
     @Test fun backVerifyFailureAndCrashAreLogged() {
         val port = Phone()
-        port.fixes[RecipeId.CALLS_SILENT] = { Did(false, "opened policy page", Words("Allow it.", "", ""), opened = true) }
+        port.fixes[RecipeId.CALLS_SILENT] = { Did(false, "opened policy page", Words("Allow it.", ""), opened = true) }
         port.verifies[RecipeId.CALLS_SILENT] = { throw SecurityException("no access") }
         val flow = Flow(port) { Pick(RecipeId.CALLS_SILENT, emptyMap(), Rung.KEYWORDS, 2.0) }
         flow.heard("calls"); port.answer("yes")
@@ -314,7 +314,7 @@ class UndoFlowTest {
     @Test fun spokenUndoAsksFirstThenPutsBackTheLastFix() {
         for (word in listOf("undo", "वापस करो", "వెనక్కి", "Undo!", "వెనక్కి చేయి")) {
             val port = Phone()
-            port.undos[RecipeId.TORCH_ON] = { Did(true, "setTorchMode(0, false)", Words("The torch is off.", "", "")) }
+            port.undos[RecipeId.TORCH_ON] = { Did(true, "setTorchMode(0, false)", Words("The torch is off.", "")) }
             val flow = Flow(port) { t -> if (t == "torch") Pick(RecipeId.TORCH_ON, emptyMap(), Rung.KEYWORDS, 2.0) else null }
             flow.heard("torch")
             assertTrue(flow.canUndo)
@@ -333,7 +333,7 @@ class UndoFlowTest {
 
     @Test fun undoButtonUndoesACompoundInReverseOrder() {
         val port = Phone()
-        port.undos[RecipeId.SET_ALARM] = { Did(false, "ACTION_SHOW_ALARMS: opened", Words("Here is the alarm list.", "", ""), opened = true) }
+        port.undos[RecipeId.SET_ALARM] = { Did(false, "ACTION_SHOW_ALARMS: opened", Words("Here is the alarm list.", ""), opened = true) }
         port.undos[RecipeId.CALENDAR_ADD] = { null }
         val flow = both(port)
         flow.heard(SLIDE9); port.answer("yes"); port.answer("yes")
@@ -368,7 +368,7 @@ class UndoFlowTest {
 
     @Test fun undoTwiceUndoesOnce() {
         val port = Phone()
-        port.undos[RecipeId.CALLS_SILENT] = { Did(true, "ringer normal -> silent", Words("Put back.", "", "")) }
+        port.undos[RecipeId.CALLS_SILENT] = { Did(true, "ringer normal -> silent", Words("Put back.", "")) }
         val flow = Flow(port) { t -> if (t == "calls") Pick(RecipeId.CALLS_SILENT, emptyMap(), Rung.KEYWORDS, 2.0) else null }
         flow.heard("calls"); port.answer("yes")
         flow.heard("undo"); port.answer("haan"); flow.heard("undo")
@@ -402,7 +402,7 @@ class UndoFlowTest {
 
     @Test fun tappedRecipeCanBeUndone() {
         val port = Phone()
-        port.undos[RecipeId.TORCH_ON] = { Did(true, "off", Words("Off.", "", "")) }
+        port.undos[RecipeId.TORCH_ON] = { Did(true, "off", Words("Off.", "")) }
         val flow = Flow(port) { null }
         flow.tapped(RecipeId.TORCH_ON)
         flow.undo()

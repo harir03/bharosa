@@ -30,10 +30,10 @@ class SpokenUndoTest {
         override fun wallMillis() = nanos / 1_000_000
         override fun monoNanos() = nanos
         override fun needsYes(id: RecipeId) = id.kind == RecipeId.Kind.FIX
-        override fun detect(id: RecipeId, slots: Map<String, String>) = Found(true, listOf("fault"), Words("Shall I fix $id?", "", ""))
-        override fun fix(id: RecipeId, slots: Map<String, String>): Did { calls += "fix $id"; return Did(true, "fixed", Words("Fixed.", "", "")) }
-        override fun verify(id: RecipeId, slots: Map<String, String>) = Found(false, listOf("ok"), Words("", "", ""))
-        override fun undo(id: RecipeId): Did { calls += "undo $id"; return Did(true, "put back", Words("Put back.", "", "")) }
+        override fun detect(id: RecipeId, slots: Map<String, String>) = Found(true, listOf("fault"), Words("Shall I fix $id?", ""))
+        override fun fix(id: RecipeId, slots: Map<String, String>): Did { calls += "fix $id"; return Did(true, "fixed", Words("Fixed.", "")) }
+        override fun verify(id: RecipeId, slots: Map<String, String>) = Found(false, listOf("ok"), Words("", ""))
+        override fun undo(id: RecipeId): Did { calls += "undo $id"; return Did(true, "put back", Words("Put back.", "")) }
         override fun say(text: String, then: () -> Unit) { said += text; nanos += 1_000_000; then() }
         override fun askYes(then: (Reply) -> Unit) { calls += "ask"; pendingAsk = then }
         override fun stopAsking() { pendingAsk = null }
@@ -162,6 +162,5 @@ class SpokenUndoTest {
         val q = Flow.undoQuestion(listOf(RecipeId.SET_ALARM, RecipeId.CALENDAR_ADD))
         assertTrue(q.en.contains("Alarm, Calendar"), q.en)
         assertTrue(q.hi.contains("अलार्म, कैलेंडर"), q.hi)
-        assertTrue(q.te.contains("అలారం, క్యాలెండర్"), q.te)
     }
 }

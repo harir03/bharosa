@@ -50,7 +50,7 @@ class VoiceClaimsTest {
         assertTrue(w.en.contains("may use the internet unless airplane mode is on"), w.en)
         assertFalse(w.en.contains("nothing leaves the phone"), w.en)
         assertFalse(w.en.contains("only after"), w.en)
-        for (t in listOf(w.hi, w.te)) {
+        for (t in listOf(w.hi)) {
             assertTrue(t.isNotBlank())
             assertTrue(t.contains("इंटरनेट") || t.contains("ఇంటర్నెట్"), t)
         }

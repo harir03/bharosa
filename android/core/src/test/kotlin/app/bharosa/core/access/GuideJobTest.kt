@@ -123,6 +123,6 @@ class GuideJobTest {
         assertNull(Network.guideWant(NetPage.INTERNET))
         assertNotNull(Network.guideWant(NetPage.AIRPLANE))
         val t = AppBattery.GUIDE
-        assertEquals(t.hi, t.pick("hi-IN")); assertEquals(t.te, t.pick("te")); assertEquals(t.en, t.pick("fr"))
+        assertEquals(t.hi, t.pick("hi-IN")); assertEquals(t.en, t.pick("te")); assertEquals(t.en, t.pick("fr"))
     }
 }

@@ -80,23 +80,18 @@ object Sound {
 
     fun say(first: SoundCause?): Tri = when (first) {
         SoundCause.DND_ON -> Tri("Do Not Disturb is on, so calls are not ringing. Shall I turn it off?",
-            "डू नॉट डिस्टर्ब चालू है, इसलिए घंटी नहीं बज रही। क्या मैं इसे बंद कर दूँ?",
-            "డూ నాట్ డిస్టర్బ్ ఆన్‌లో ఉంది, అందుకే కాల్ మోగట్లేదు. ఆఫ్ చేయమంటారా?")
+            "डू नॉट डिस्टर्ब चालू है, इसलिए घंटी नहीं बज रही। क्या मैं इसे बंद कर दूँ?")
         SoundCause.SILENT -> Tri("The phone is on silent. Shall I turn the ringer on?",
-            "फ़ोन साइलेंट पर है। क्या मैं घंटी चालू कर दूँ?",
-            "ఫోన్ సైలెంట్‌లో ఉంది. రింగ్ ఆన్ చేయమంటారా?")
+            "फ़ोन साइलेंट पर है। क्या मैं घंटी चालू कर दूँ?")
         SoundCause.VIBRATE -> Tri("The phone is on vibrate only. Shall I turn the ringer on?",
-            "फ़ोन सिर्फ़ वाइब्रेट पर है। क्या मैं घंटी चालू कर दूँ?",        // needs native check
-            "ఫోన్ వైబ్రేట్‌లో మాత్రమే ఉంది. రింగ్ ఆన్ చేయమంటారా?")           // needs native check
+            "फ़ोन सिर्फ़ वाइब्रेट पर है। क्या मैं घंटी चालू कर दूँ?")           // needs native check
         SoundCause.RING_VOLUME_ZERO -> Tri("The ring volume is at zero. Shall I turn it up?",
-            "घंटी की आवाज़ शून्य पर है। क्या मैं बढ़ा दूँ?",
-            "రింగ్ వాల్యూమ్ సున్నాలో ఉంది. పెంచమంటారా?")
+            "घंटी की आवाज़ शून्य पर है। क्या मैं बढ़ा दूँ?")
         null -> Tri("Sound for calls looks fine. Do Not Disturb is off and the ringer is on.",
-            "कॉल की आवाज़ ठीक है। डू नॉट डिस्टर्ब बंद है और घंटी चालू है।",
-            "కాల్ సౌండ్ బాగానే ఉంది. డూ నాట్ డిస్టర్బ్ ఆఫ్‌లో ఉంది, రింగ్ ఆన్‌లో ఉంది.")
+            "कॉल की आवाज़ ठीक है। डू नॉट डिस्टर्ब बंद है और घंटी चालू है।")
     }
 
-    val DONE = Tri("Done. Calls will ring now.", "हो गया। अब कॉल की घंटी बजेगी।", "అయిపోయింది. ఇప్పుడు కాల్ మోగుతుంది.")
+    val DONE = Tri("Done. Calls will ring now.", "हो गया। अब कॉल की घंटी बजेगी।")
 
     /** Re-read after the fix: PASS only when no cause is left. */
     fun verify(after: SoundState): Verdict {

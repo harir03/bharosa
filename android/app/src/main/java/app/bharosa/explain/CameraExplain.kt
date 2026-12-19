@@ -159,19 +159,15 @@ class CameraExplain(private val ctx: Context, private val lang: () -> String) {
         // Hindi and Telugu lines need a native check.
         val NEED_MODEL = Tri(
             "This needs the Gemma model on this phone, with its picture part. It isn't here yet, so I can't look at photos.",
-            "इसके लिए इस फ़ोन पर Gemma मॉडल चाहिए, जो तस्वीर देख सके। वह अभी नहीं है, इसलिए मैं फ़ोटो नहीं देख सकता।",      // needs native check
-            "దీనికి ఈ ఫోన్‌లో ఫోటో చూడగల Gemma మోడల్ కావాలి. అది ఇంకా లేదు, అందుకే ఫోటోలు చూడలేను.")                   // needs native check
+            "इसके लिए इस फ़ोन पर Gemma मॉडल चाहिए, जो तस्वीर देख सके। वह अभी नहीं है, इसलिए मैं फ़ोटो नहीं देख सकता।")                   // needs native check
         val NO_PHOTO = Tri(
             "No photo was taken. Press the camera button again when you're ready.",
-            "कोई फ़ोटो नहीं ली गई। तैयार हों तो कैमरा बटन फिर दबाइए।",                                                       // needs native check
-            "ఫోటో తీయలేదు. సిద్ధంగా ఉన్నప్పుడు కెమెరా బటన్ మళ్ళీ నొక్కండి.")                                                   // needs native check
+            "कोई फ़ोटो नहीं ली गई। तैयार हों तो कैमरा बटन फिर दबाइए।")                                                   // needs native check
         val NOT_SURE = Tri(
             "I couldn't make it out. Take the photo closer, in good light, and try again.",
-            "मैं समझ नहीं पाया। पास से, अच्छी रोशनी में फ़ोटो लेकर फिर कोशिश कीजिए।",                                          // needs native check
-            "నాకు అర్థం కాలేదు. దగ్గరగా, మంచి వెలుతురులో ఫోటో తీసి మళ్ళీ ప్రయత్నించండి.")                                    // needs native check
+            "मैं समझ नहीं पाया। पास से, अच्छी रोशनी में फ़ोटो लेकर फिर कोशिश कीजिए।")                                    // needs native check
         val NO_CAMERA = Tri(
             "I couldn't open the camera on this phone.",
-            "इस फ़ोन पर कैमरा नहीं खुला।",                                                                                       // needs native check
-            "ఈ ఫోన్‌లో కెమెరా తెరవలేకపోయాను.")                                                                                    // needs native check
+            "इस फ़ोन पर कैमरा नहीं खुला।")                                                                                    // needs native check
     }
 }

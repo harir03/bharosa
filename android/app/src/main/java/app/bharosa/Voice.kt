@@ -21,7 +21,6 @@ import app.bharosa.voice.SpeechOut
 import java.util.Locale
 
 enum class Lang(val locale: Locale, val tag: String, val label: String) {
-    TE(Locale("te", "IN"), "te-IN", "తెలుగు"),
     HI(Locale("hi", "IN"), "hi-IN", "हिंदी"),
     EN(Locale("en", "IN"), "en-IN", "English"),
 }

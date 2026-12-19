@@ -109,36 +109,27 @@ object Network {
 
     fun say(first: NetCause?): Tri = when (first) {
         NetCause.AIRPLANE -> Tri("Airplane mode is on, so there is no internet. Shall I open the internet controls?",
-            "एयरप्लेन मोड चालू है, इसलिए इंटरनेट नहीं है। क्या मैं इंटरनेट सेटिंग खोलूँ?",
-            "ఎయిర్‌ప్లేన్ మోడ్ ఆన్‌లో ఉంది, అందుకే ఇంటర్నెట్ లేదు. ఇంటర్నెట్ సెట్టింగ్ తెరవమంటారా?")
+            "एयरप्लेन मोड चालू है, इसलिए इंटरनेट नहीं है। क्या मैं इंटरनेट सेटिंग खोलूँ?")
         NetCause.DATA_SAVER -> Tri("Data Saver is on, so apps can't use the internet in the background. Shall I open it?",
-            "डेटा सेवर चालू है, इसलिए ऐप्स पीछे से इंटरनेट नहीं ले पा रहे। क्या मैं इसे खोलूँ?",
-            "డేటా సేవర్ ఆన్‌లో ఉంది, అందుకే యాప్‌లకు ఇంటర్నెట్ అందట్లేదు. తెరవమంటారా?")
+            "डेटा सेवर चालू है, इसलिए ऐप्स पीछे से इंटरनेट नहीं ले पा रहे। क्या मैं इसे खोलूँ?")
         NetCause.NO_NETWORK -> Tri("The phone has no network now. Shall I open the internet controls?",
-            "फ़ोन पर अभी कोई नेटवर्क नहीं है। क्या मैं इंटरनेट सेटिंग खोलूँ?",
-            "ఫోన్‌కి ఇప్పుడు నెట్‌వర్క్ లేదు. ఇంటర్నెట్ సెట్టింగ్ తెరవమంటారా?")
+            "फ़ोन पर अभी कोई नेटवर्क नहीं है। क्या मैं इंटरनेट सेटिंग खोलूँ?")
         NetCause.NO_INTERNET -> Tri("The phone is connected, but the internet is not reaching it. Shall I open the internet controls?",
-            "फ़ोन जुड़ा है, पर इंटरनेट नहीं आ रहा। क्या मैं इंटरनेट सेटिंग खोलूँ?",          // needs native check
-            "ఫోన్ కనెక్ట్ అయ్యింది, కానీ ఇంటర్నెట్ రావట్లేదు. ఇంటర్నెట్ సెట్టింగ్ తెరవమంటారా?") // needs native check
+            "फ़ोन जुड़ा है, पर इंटरनेट नहीं आ रहा। क्या मैं इंटरनेट सेटिंग खोलूँ?") // needs native check
         NetCause.SLOW_NETWORK -> Tri("The mobile internet is very slow, as if the phone is set to 2G only. Shall I open the mobile network settings?",
-            "मोबाइल इंटरनेट बहुत धीमा है, जैसे फ़ोन सिर्फ़ 2G पर सेट हो। क्या मैं मोबाइल नेटवर्क सेटिंग खोलूँ?",          // needs native check
-            "మొబైల్ ఇంటర్నెట్ చాలా నెమ్మదిగా ఉంది, ఫోన్ 2G కి మాత్రమే సెట్ అయినట్టు. మొబైల్ నెట్‌వర్క్ సెట్టింగ్ తెరవమంటారా?") // needs native check
-        null -> Tri("Internet looks fine. Data Saver is off.", "इंटरनेट ठीक है। डेटा सेवर बंद है।",
-            "ఇంటర్నెట్ బాగానే ఉంది. డేటా సేవర్ ఆఫ్‌లో ఉంది.")
+            "मोबाइल इंटरनेट बहुत धीमा है, जैसे फ़ोन सिर्फ़ 2G पर सेट हो। क्या मैं मोबाइल नेटवर्क सेटिंग खोलूँ?") // needs native check
+        null -> Tri("Internet looks fine. Data Saver is off.", "इंटरनेट ठीक है। डेटा सेवर बंद है।")
     }
 
     fun guide(p: NetPage): Tri = when (p) {
         NetPage.DATA_SAVER -> Tri("Turn off the Data Saver switch on this page.",
-            "इस पेज पर डेटा सेवर का स्विच बंद कीजिए।", "ఈ పేజీలో డేటా సేవర్ స్విచ్ ఆఫ్ చేయండి.")
+            "इस पेज पर डेटा सेवर का स्विच बंद कीजिए।")
         NetPage.AIRPLANE -> Tri("Turn off airplane mode on this page.",
-            "इस पेज पर एयरप्लेन मोड बंद कीजिए।",                 // needs native check
-            "ఈ పేజీలో ఎయిర్‌ప్లేన్ మోడ్ ఆఫ్ చేయండి.")           // needs native check
+            "इस पेज पर एयरप्लेन मोड बंद कीजिए।")           // needs native check
         NetPage.INTERNET -> Tri("Turn on mobile data or Wi-Fi on this panel.",
-            "इस पैनल पर मोबाइल डेटा या वाई-फ़ाई चालू कीजिए।",      // needs native check
-            "ఈ ప్యానెల్‌లో మొబైల్ డేటా లేదా వై-ఫై ఆన్ చేయండి.")    // needs native check
+            "इस पैनल पर मोबाइल डेटा या वाई-फ़ाई चालू कीजिए।")    // needs native check
         NetPage.NETWORK_MODE -> Tri("Tap Preferred network type, then choose the 5G or 4G option.",
-            "'Preferred network type' दबाइए, फिर 5G या 4G चुनिए।",                       // needs native check
-            "'Preferred network type' నొక్కి, 5G లేదా 4G ఎంచుకోండి.")                    // needs native check
+            "'Preferred network type' दबाइए, फिर 5G या 4G चुनिए।")                    // needs native check
     }
 
     /**
@@ -151,12 +142,12 @@ object Network {
             steps = listOf(app.bharosa.core.access.GuideStep(
                 listOf("Use Data Saver", "Data Saver", "डेटा सेवर का उपयोग करें", "डेटा सेवर", "డేటా సేవర్‌ను ఉపయోగించండి", "డేటా సేవర్"),
                 guide(p), wantChecked = false)),
-            done = Tri("Done. Data Saver is off.", "हो गया। डेटा सेवर बंद है।", "అయిపోయింది. డేటా సేవర్ ఆఫ్ అయ్యింది.")) // needs native check (hi, te)
+            done = Tri("Done. Data Saver is off.", "हो गया। डेटा सेवर बंद है।")) // needs native check (hi)
         NetPage.AIRPLANE -> app.bharosa.core.access.GuideWant(
             steps = listOf(app.bharosa.core.access.GuideStep(
                 listOf("Airplane mode", "Aeroplane mode", "Flight mode", "एयरप्लेन मोड", "हवाई जहाज़ मोड", "ఎయిర్‌ప్లేన్ మోడ్"),
                 guide(p), wantChecked = false)),
-            done = Tri("Done. Airplane mode is off.", "हो गया। एयरप्लेन मोड बंद है।", "అయిపోయింది. ఎయిర్‌ప్లేన్ మోడ్ ఆఫ్ అయ్యింది.")) // needs native check (hi, te)
+            done = Tri("Done. Airplane mode is off.", "हो गया। एयरप्लेन मोड बंद है।")) // needs native check (hi)
         NetPage.INTERNET -> null
         // Two steps: the row, then the recommended option. A phone that lists several
         // options with no "(recommended)" one gets the spoken step and no ring on step 2.
@@ -168,11 +159,10 @@ object Network {
                 app.bharosa.core.access.GuideStep(
                     listOf("5G (recommended)", "4G (recommended)", "LTE (recommended)",
                         "5G/LTE/3G/2G (auto connect)", "5G/4G/3G/2G (auto)", "LTE/3G/2G (auto connect)", "4G/3G/2G (auto)"),
-                    Tri("Choose this one.", "यह वाला चुनिए।", "ఇది ఎంచుకోండి."),                // needs native check (hi, te)
+                    Tri("Choose this one.", "यह वाला चुनिए।"),                // needs native check (hi)
                     wantChecked = true),
             ),
-            done = Tri("Done. The phone can use 4G and 5G again.", "हो गया। फ़ोन फिर से 4G और 5G ले सकता है।",
-                "అయిపోయింది. ఫోన్ మళ్ళీ 4G, 5G వాడగలదు.")) // needs native check (hi, te)
+            done = Tri("Done. The phone can use 4G and 5G again.", "हो गया। फ़ोन फिर से 4G और 5G ले सकता है।")) // needs native check (hi)
     }
 
     /** Re-read after the person used the page. */
@@ -180,7 +170,7 @@ object Network {
         val left = causes(after)
         val r = if (left.isEmpty()) Result.PASS else Result.FAIL
         return Verdict(r, listOf(Common.verifyLine(r, if (left.isEmpty()) "online, Data Saver off, network not slow" else "still: " + left.joinToString())),
-            if (r == Result.PASS) Tri("The internet is working now.", "अब इंटरनेट चल रहा है।", "ఇప్పుడు ఇంటర్నెట్ పనిచేస్తోంది.") // needs native check (hi, te)
+            if (r == Result.PASS) Tri("The internet is working now.", "अब इंटरनेट चल रहा है।") // needs native check (hi)
             else say(left.first()))
     }
 }

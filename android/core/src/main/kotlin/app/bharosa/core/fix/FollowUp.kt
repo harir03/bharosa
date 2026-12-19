@@ -48,20 +48,19 @@ object FollowUp {
     }
 
     val ALARM_TIME = Tri("What time should the alarm ring?",
-        "अलार्म कितने बजे बजे?",                    // needs native check
-        "అలారం ఎన్ని గంటలకు మోగాలి?")                // needs native check
+        "अलार्म कितने बजे बजे?")                // needs native check
 
     fun eventTime(day: String?): Tri {
         val week = day?.let { d -> DayOfWeek.entries.firstOrNull { it.name == d || (d.length >= 3 && it.name.startsWith(d)) } }
         return when {
             week != null -> Spoken.weekday(week).let { w ->
-                Tri("What time on ${w.en}?", "${w.hi} को कितने बजे?", "${w.te} ఎన్ని గంటలకు?") }   // needs native check
-            day == "TODAY" -> Tri("What time today?", "आज कितने बजे?", "ఈ రోజు ఎన్ని గంటలకు?")        // needs native check
-            day == "TOMORROW" -> Tri("What time tomorrow?", "कल कितने बजे?", "రేపు ఎన్ని గంటలకు?")     // needs native check
-            else -> Tri("What time?", "कितने बजे?", "ఎన్ని గంటలకు?")                                  // needs native check
+                Tri("What time on ${w.en}?", "${w.hi} को कितने बजे?") }   // needs native check
+            day == "TODAY" -> Tri("What time today?", "आज कितने बजे?")        // needs native check
+            day == "TOMORROW" -> Tri("What time tomorrow?", "कल कितने बजे?")     // needs native check
+            else -> Tri("What time?", "कितने बजे?")                                  // needs native check
         }
     }
 
     /** Said when the answer had no time in it, before the recipe goes on as it did before. */
-    val NOT_CAUGHT = Tri("I didn't catch a time.", "मुझे समय समझ नहीं आया।", "సమయం అర్థం కాలేదు.")  // needs native check
+    val NOT_CAUGHT = Tri("I didn't catch a time.", "मुझे समय समझ नहीं आया।")  // needs native check
 }

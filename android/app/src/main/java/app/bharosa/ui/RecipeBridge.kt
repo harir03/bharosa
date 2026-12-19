@@ -12,7 +12,7 @@ import app.bharosa.core.flow.Found
 import app.bharosa.core.flow.VerifyPolicy
 import app.bharosa.core.flow.Words
 
-fun Say.words() = Words(en, hi, te)
+fun Say.words() = Words(en, hi)
 fun Check.found() = Found(fault, readout, say.words())
 fun Outcome.did() = Did(done, readout, say.words(), opened)
 

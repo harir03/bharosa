@@ -77,7 +77,7 @@ object Alarm {
         Calendar.THURSDAY, Calendar.FRIDAY, Calendar.SATURDAY)
 
     val ASK_TIME = Tri("Please say the time too, like 'alarm at 6'.",
-        "समय भी बोलिए, जैसे 'सुबह 6 बजे अलार्म'।", "సమయం కూడా చెప్పండి, ఉదాహరణకు 'ఉదయం 6కి అలారం'.")
+        "समय भी बोलिए, जैसे 'सुबह 6 बजे अलार्म'।")
 
     fun plan(slots: Map<String, String>): AlarmDecision {
         val (h, m) = Slots.clock(slots)
@@ -94,21 +94,18 @@ object Alarm {
         return Tri(
             "Shall I set an alarm for ${t.en}" + (if (p.daily) " every day" else "") + (l?.let { ", for $it" } ?: "") + "?",
             "क्या मैं " + (if (p.daily) "हर दिन " else "") + t.hi + " का अलार्म लगा दूँ" + (l?.let { ", $it के लिए" } ?: "") + "?",   // needs native check
-            (if (p.daily) "ప్రతి రోజు " else "") + t.te + " " + (l?.let { "$it కోసం " } ?: "") + "అలారం పెట్టమంటారా?",             // needs native check
         )
     }
 
     fun done(p: AlarmPlan): Tri {
         val t = Spoken.time(p.hour, p.minute)
         return Tri("Alarm set for ${t.en}" + (if (p.daily) " every day" else "") + ".",
-            (if (p.daily) "हर दिन " else "") + t.hi + " का अलार्म लग गया।",          // needs native check
-            (if (p.daily) "ప్రతి రోజు " else "") + t.te + " అలారం పెట్టాను.")           // needs native check
+            (if (p.daily) "हर दिन " else "") + t.hi + " का अलार्म लग गया।")           // needs native check
     }
 
     /** No public API deletes an alarm, so undo opens the clock app's alarm list. */
     val UNDO_BY_HAND = Tri("Here is the alarm list. To remove the new alarm, press and hold it, then delete it.",
-        "यह अलार्म की सूची है। नया अलार्म हटाने के लिए उसे दबाकर रखिए, फिर डिलीट कीजिए।",       // needs native check
-        "ఇది అలారం లిస్ట్. కొత్త అలారం తీసేయడానికి దాన్ని నొక్కి పట్టుకుని, డిలీట్ చేయండి.")      // needs native check
+        "यह अलार्म की सूची है। नया अलार्म हटाने के लिए उसे दबाकर रखिए, फिर डिलीट कीजिए।")      // needs native check
 
     /** Next time h:m rings from `now`: today if still ahead (to the minute), else tomorrow. */
     fun nextRing(now: LocalDateTime, hour: Int, minute: Int): LocalDateTime {
@@ -134,11 +131,9 @@ object Alarm {
         return Verdict(r, listOf(Common.verifyLine(r, detail)), when (r) {
             Result.PASS -> done(p)
             Result.FAIL -> Tri("I could not find the alarm. Please check the clock app.",
-                "मुझे अलार्म नहीं मिला। कृपया घड़ी ऐप देखिए।",            // needs native check
-                "నాకు అలారం కనిపించలేదు. దయచేసి క్లాక్ యాప్ చూడండి.")       // needs native check
+                "मुझे अलार्म नहीं मिला। कृपया घड़ी ऐप देखिए।")       // needs native check
             Result.CANNOT_READ -> Tri("I sent the alarm to the clock app. Another alarm rings before it.",
-                "मैंने अलार्म घड़ी ऐप को भेज दिया। उससे पहले एक और अलार्म बजेगा।",   // needs native check
-                "అలారం క్లాక్ యాప్‌కి పంపాను. దానికంటే ముందు ఇంకో అలారం మోగుతుంది.")  // needs native check
+                "मैंने अलार्म घड़ी ऐप को भेज दिया। उससे पहले एक और अलार्म बजेगा।")  // needs native check
         })
     }
 }
@@ -215,8 +210,7 @@ object Event {
         val d = Spoken.date(p.begin.toLocalDate())
         val t = Spoken.time(p.begin.hour, p.begin.minute)
         return Tri("Shall I add ${p.title} to the calendar on ${d.en}, at ${t.en}?",
-            "क्या मैं ${d.hi} को ${t.hi} ${p.title} कैलेंडर में जोड़ दूँ?",          // needs native check
-            "${d.te} ${t.te} ${p.title} క్యాలెండర్‌లో చేర్చమంటారా?")               // needs native check
+            "क्या मैं ${d.hi} को ${t.hi} ${p.title} कैलेंडर में जोड़ दूँ?")               // needs native check
     }
 
     /** Window either side of the planned start in which a saved event counts as this one (calendar apps round to the minute). */
@@ -253,17 +247,14 @@ object Event {
     fun verify(p: EventPlan): Verdict = verify(p, ZoneId.systemDefault(), null)
 
     fun SAVED(p: EventPlan) = Tri("${p.title} is in your calendar.",
-        "${p.title} आपके कैलेंडर में है।",                                       // needs native check
-        "${p.title} మీ క్యాలెండర్‌లో ఉంది.")                                      // needs native check
+        "${p.title} आपके कैलेंडर में है।")                                      // needs native check
 
     fun NOT_SAVED(p: EventPlan) = Tri("I don't see ${p.title} in the calendar yet. Open the calendar and tap Save.",
-        "${p.title} अभी कैलेंडर में नहीं दिख रहा। कैलेंडर खोलकर सेव दबाइए।",          // needs native check
-        "${p.title} ఇంకా క్యాలెండర్‌లో కనిపించలేదు. క్యాలెండర్ తెరిచి సేవ్ నొక్కండి.")   // needs native check
+        "${p.title} अभी कैलेंडर में नहीं दिख रहा। कैलेंडर खोलकर सेव दबाइए।")   // needs native check
 
     /** Said once the calendar app shows the filled-in event. */
     fun guide(p: EventPlan) = Tri("The calendar is open with ${p.title} filled in. Tap Save.",
-        "कैलेंडर खुल गया है, ${p.title} भरा हुआ है। सेव दबाइए।",                 // needs native check
-        "క్యాలెండర్ తెరిచాను, ${p.title} నింపి ఉంది. సేవ్ నొక్కండి.")              // needs native check
+        "कैलेंडर खुल गया है, ${p.title} भरा हुआ है। सेव दबाइए।")              // needs native check
 }
 
 // ---------------------------------------------------------------- route
@@ -292,22 +283,17 @@ object Route {
     }
 
     fun say(p: RoutePlan): Tri = if (p.isHospital) Tri("Opening the way to the nearest hospital on the map.",
-        "नक्शे में नज़दीकी अस्पताल का रास्ता खोल रहा हूँ।",             // needs native check
-        "మ్యాప్‌లో దగ్గర్లోని ఆసుపత్రికి దారి తెరుస్తున్నాను.")           // needs native check
+        "नक्शे में नज़दीकी अस्पताल का रास्ता खोल रहा हूँ।")           // needs native check
     else Tri("Opening the way to ${p.query} on the map.",
-        "नक्शे में ${p.query} का रास्ता खोल रहा हूँ।",                   // needs native check
-        "మ్యాప్‌లో ${p.query}కి దారి తెరుస్తున్నాను.")                    // needs native check
+        "नक्शे में ${p.query} का रास्ता खोल रहा हूँ।")                    // needs native check
 
     /** The read-back before the yes: names the place, as the alarm and calendar questions do. */
     fun ask(p: RoutePlan): Tri = if (p.isHospital) Tri("Shall I open the way to the nearest hospital in Maps?",
-        "क्या मैं नक्शे में नज़दीकी अस्पताल का रास्ता खोल दूँ?",          // needs native check
-        "మ్యాప్‌లో దగ్గర్లోని ఆసుపత్రికి దారి తెరవమంటారా?")              // needs native check
+        "क्या मैं नक्शे में नज़दीकी अस्पताल का रास्ता खोल दूँ?")              // needs native check
     else Tri("Shall I open the way to ${p.query} in Maps?",
-        "क्या मैं नक्शे में ${p.query} का रास्ता खोल दूँ?",                // needs native check
-        "మ్యాప్‌లో ${p.query}కి దారి తెరవమంటారా?")                         // needs native check
+        "क्या मैं नक्शे में ${p.query} का रास्ता खोल दूँ?")                         // needs native check
 
-    val NO_MAPS = Tri("There is no map app on this phone.", "इस फ़ोन पर कोई नक्शा ऐप नहीं है।",   // needs native check
-        "ఈ ఫోన్‌లో మ్యాప్ యాప్ లేదు.")                                                       // needs native check
+    val NO_MAPS = Tri("There is no map app on this phone.", "इस फ़ोन पर कोई नक्शा ऐप नहीं है।")                                                       // needs native check
 }
 
 // ---------------------------------------------------------------- the Do questions
@@ -321,13 +307,11 @@ object Route {
  */
 object DoAsk {
     val TORCH = Tri("Shall I turn the torch on?",
-        "क्या मैं टॉर्च जला दूँ?",                   // needs native check
-        "టార్చ్ వేయమంటారా?")                        // needs native check
+        "क्या मैं टॉर्च जला दूँ?")                        // needs native check
 
     /** VolumeUp sets ring, media and call to at least 85% of max; from a silent ring that also changes the ringer mode. */
     val VOLUME = Tri("Shall I turn the ring, media and call volume up to loud? If the phone is on silent, this takes it off silent.",
-        "क्या मैं घंटी, गाने और कॉल की आवाज़ तेज़ कर दूँ? फ़ोन साइलेंट पर हो, तो वह साइलेंट से भी हट जाएगा।",     // needs native check
-        "రింగ్, మీడియా, కాల్ వాల్యూమ్ గట్టిగా పెంచమంటారా? ఫోన్ సైలెంట్‌లో ఉంటే, సైలెంట్ కూడా తీసేస్తుంది.")      // needs native check
+        "क्या मैं घंटी, गाने और कॉल की आवाज़ तेज़ कर दूँ? फ़ोन साइलेंट पर हो, तो वह साइलेंट से भी हट जाएगा।")      // needs native check
 
     fun question(id: app.bharosa.core.RecipeId, slots: Map<String, String>): Tri? = when (id) {
         app.bharosa.core.RecipeId.TORCH_ON -> TORCH

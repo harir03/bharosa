@@ -42,14 +42,13 @@ import app.bharosa.core.Step
  * call its callbacks, on one thread (the main thread on Android).
  */
 
-/** The three languages of version one. The app resolves one by its language tag. */
-data class Words(val en: String, val hi: String, val te: String) {
+/** The two languages of version one, Hindi and English. The app resolves one by its language tag; any tag but Hindi reads English. */
+data class Words(val en: String, val hi: String) {
     fun get(langTag: String): String = when (langTag.lowercase().take(2)) {
         "hi" -> hi
-        "te" -> te
         else -> en
     }
-    fun isBlank() = en.isBlank() && hi.isBlank() && te.isBlank()
+    fun isBlank() = en.isBlank() && hi.isBlank()
 }
 
 /** What a recipe's detect (or verify) read. `fault` true means something is wrong, or a Do task is still to do. */
@@ -359,7 +358,7 @@ class Flow internal constructor(
     private fun followUp(r: Req, p: Pick, m: app.bharosa.core.fix.Missing) {
         r.askedMissing += p.recipe
         record(r, Stage.INFO, m.readout, null)
-        val q = Words(m.question.en, m.question.hi, m.question.te)
+        val q = Words(m.question.en, m.question.hi)
         speak(r, q) {
             val t = port.monoNanos()
             val w = port.wallMillis()
@@ -399,7 +398,7 @@ class Flow internal constructor(
                     else -> {
                         close("No ${m.slot} in the answer ($said); going on without it")
                         val nc = app.bharosa.core.fix.FollowUp.NOT_CAUGHT
-                        speak(r, Words(nc.en, nc.hi, nc.te)) { run(r, p) }
+                        speak(r, Words(nc.en, nc.hi)) { run(r, p) }
                     }
                 }
             })
@@ -555,7 +554,7 @@ class Flow internal constructor(
      * for these says nothing, or says "Opening the way…", which is not a question).
      */
     private fun question(p: Pick): Words? =
-        app.bharosa.core.fix.DoAsk.question(p.recipe, p.slots)?.let { Words(it.en, it.hi, it.te) }
+        app.bharosa.core.fix.DoAsk.question(p.recipe, p.slots)?.let { Words(it.en, it.hi) }
 
     private fun crash(r: Req, where: String, e: Exception, t: Long, line: Words) {
         record(r, Stage.ERROR, "$where threw ${e.javaClass.simpleName}: ${e.message}", ms(t))
@@ -567,7 +566,7 @@ class Flow internal constructor(
         if (current !== r) return
         val p = r.pick ?: return end(r, ending)
         r.parts += Part(p, ending, r.fixRan)
-        r.partSays += r.said ?: Words("", "", "")
+        r.partSays += r.said ?: Words("", "")
         val next = r.queue.removeFirstOrNull()
         when {
             next != null -> startPart(r, next)
@@ -708,50 +707,41 @@ class Flow internal constructor(
         val NOT_HEARD = Words(
             "I didn't hear that. Please try again, or tap a problem below.",
             "मैंने सुना नहीं। फिर से बोलिए, या नीचे कोई समस्या दबाइए।",
-            "నాకు వినిపించలేదు. మళ్ళీ చెప్పండి, లేదా కింద ఒక సమస్య నొక్కండి.",
         )
         val NOT_UNDERSTOOD = Words(
             "I didn't understand. Please tap your problem below.",
             "मैं समझ नहीं पाया। नीचे अपनी समस्या दबाइए।",
-            "నాకు అర్థం కాలేదు. కింద మీ సమస్య నొక్కండి.",
         )
-        val SAID_NO = Words("Okay, I won't change anything.", "ठीक है, मैं कुछ नहीं बदलूँगा।", "సరే, నేను ఏమీ మార్చను.")
+        val SAID_NO = Words("Okay, I won't change anything.", "ठीक है, मैं कुछ नहीं बदलूँगा।")
         val SAID_UNCLEAR = Words(
             "I'll leave it as it is. Ask me again when you're ready.",
             "मैं इसे वैसे ही छोड़ रहा हूँ। जब चाहें फिर पूछिए।",
-            "అలాగే వదిలేస్తున్నాను. మీకు కావాలంటే మళ్ళీ అడగండి.",
         )
         val SHALL_I = Words(
             "I found the problem. Shall I fix it?",
             "मुझे समस्या मिल गई। क्या मैं इसे ठीक कर दूँ?",          // needs native check
-            "సమస్య దొరికింది. సరిచేయమంటారా?",                      // needs native check
         )
         val DETECT_CRASHED = Words(
             "Something went wrong while checking. Nothing was changed.",
             "जाँच करते समय कुछ गड़बड़ हुई। कुछ नहीं बदला गया।",        // needs native check
-            "చెక్ చేస్తుంటే ఏదో తప్పు జరిగింది. ఏమీ మారలేదు.",          // needs native check
         )
         val FIX_CRASHED = Words(
             "Something went wrong while fixing. Please ask me again, or ask someone to check the phone.",
             "ठीक करते समय कुछ गड़बड़ हुई। फिर से पूछिए, या किसी से फ़ोन दिखवाइए।",     // needs native check
-            "సరిచేస్తుంటే ఏదో తప్పు జరిగింది. మళ్ళీ అడగండి, లేదా ఎవరితోనైనా ఫోన్ చూపించండి.", // needs native check
         )
         val VERIFY_CRASHED = Words(
             "I made the change, but I could not check it. Please ask me again.",
             "मैंने बदलाव कर दिया, पर जाँच नहीं पाया। फिर से पूछिए।",       // needs native check
-            "మార్పు చేశాను, కానీ చెక్ చేయలేకపోయాను. మళ్ళీ అడగండి.",       // needs native check
         )
         val NOTHING_TO_UNDO = Words(app.bharosa.core.fix.Common.NOTHING_TO_UNDO.en,
-            app.bharosa.core.fix.Common.NOTHING_TO_UNDO.hi, app.bharosa.core.fix.Common.NOTHING_TO_UNDO.te)
+            app.bharosa.core.fix.Common.NOTHING_TO_UNDO.hi)
         val CANNOT_UNDO_THIS = Words(
             "I can't put that one back myself.",
             "इसे मैं खुद वापस नहीं कर सकता।",                       // needs native check
-            "దాన్ని నేను వెనక్కి పెట్టలేను.",                         // needs native check
         )
         val UNDO_CRASHED = Words(
             "Something went wrong while putting it back. Please ask someone to check the phone.",
             "वापस करते समय कुछ गड़बड़ हुई। किसी से फ़ोन दिखवाइए।",        // needs native check
-            "వెనక్కి పెడుతుంటే ఏదో తప్పు జరిగింది. ఎవరితోనైనా ఫోన్ చూపించండి.", // needs native check
         )
         /**
          * "Shall I undo my last change (Call ringing)? Then calls will be silent again."
@@ -761,17 +751,15 @@ class Flow internal constructor(
         fun undoQuestion(ids: List<RecipeId>, old: Boolean = false): Words {
             fun names(tag: String) = ids.joinToString(", ") { Parts.NAMES[it]?.get(tag) ?: it.name }
             val fx = UndoPreview.effects(ids)
-            val pre = if (old) UNDO_OLD else Words("", "", "")
+            val pre = if (old) UNDO_OLD else Words("", "")
             return Words(
                 "Shall I undo my last change (${names("en")})? " + pre.en + "Then ${fx.en}.",
                 "क्या मैं अपना पिछला बदलाव (${names("hi")}) हटा दूँ? " + pre.hi + "तब ${fx.hi}।",          // needs native check
-                "నా చివరి మార్పు (${names("te")}) తీసేయమంటారా? " + pre.te + "అప్పుడు ${fx.te}.",          // needs native check
             )
         }
         private val UNDO_OLD = Words(
             "It was made more than 30 minutes ago. ",
             "यह 30 मिनट से ज़्यादा पहले किया गया था। ",                  // needs native check
-            "అది 30 నిమిషాల కంటే ముందు చేశాను. ",                        // needs native check
         )
         /** How long a yes question waits before it ends as UNCLEAR with nothing changed (review N1). */
         const val ASK_LIMIT_MS = 90_000L
@@ -781,12 +769,10 @@ class Flow internal constructor(
         val ASK_RAN_OUT = Words(
             "I'll leave it as it is. Ask me again any time.",
             "मैं इसे वैसे ही छोड़ रहा हूँ। जब चाहें फिर से पूछिए।",            // needs native check
-            "అలాగే వదిలేస్తున్నాను. ఎప్పుడైనా మళ్ళీ అడగండి.",               // needs native check
         )
         val VERIFY_FAILED = Words(
             "I made the change, but the problem is still there. Please ask someone to check the phone.",
             "मैंने बदलाव किया, पर समस्या अभी भी है। किसी से फ़ोन दिखवाइए।",   // needs native check
-            "మార్పు చేశాను, కానీ సమస్య ఇంకా ఉంది. ఎవరితోనైనా ఫోన్ చూపించండి.", // needs native check
         )
     }
 }

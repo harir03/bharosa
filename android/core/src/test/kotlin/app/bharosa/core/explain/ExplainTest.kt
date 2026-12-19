@@ -110,7 +110,7 @@ class ExplainTourTest {
         assertTrue(ExplainTour.local(otp, StepPage.of(otp), null, "en").end)
         assertNull(ExplainTour.parse("{\"stops\":[{\"target\":\"1\",\"say\":\"Verify\"}],\"summary\":\"x\"}", otp, StepPage.of(otp)))
         val pw = page("com.example", "Name" to false, extra = listOf(Node(editable = true, password = true)))
-        assertEquals(ExplainWords.PRIVATE.te, ExplainTour.refusal(pw, "te"))
+        assertEquals(ExplainWords.PRIVATE.hi, ExplainTour.refusal(pw, "hi"))
     }
 
     @Test fun lockedOwnSystemAndMoneyScreensAreRefused() {
@@ -130,8 +130,8 @@ class ExplainTourTest {
     }
 
     @Test fun promptCarriesAppLanguageAndPage() {
-        val u = ExplainTour.user("WhatsApp", StepPage.of(WHATSAPP), "te")
-        assertTrue("App: WhatsApp" in u && "Telugu" in u && "1 • Chats" in u && "9876543210" !in u)
+        val u = ExplainTour.user("WhatsApp", StepPage.of(WHATSAPP), "hi")
+        assertTrue("App: WhatsApp" in u && "Hindi" in u && "1 • Chats" in u && "9876543210" !in u)
         assertTrue("\"stops\"" in ExplainTour.SCHEMA && "maxItems\":5" in ExplainTour.SCHEMA)
     }
 }

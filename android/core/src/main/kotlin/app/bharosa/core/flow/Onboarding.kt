@@ -88,51 +88,45 @@ object Onboarding {
     fun stepOf(step: OnboardStep): Words = Words(
         "Step ${step.number} of $TOTAL",
         "चरण ${step.number} / $TOTAL",     // needs native check
-        "దశ ${step.number} / $TOTAL",      // needs native check
     )
 
     fun label(p: Primary): Words = when (p) {
-        Primary.NONE -> Words("", "", "")
-        Primary.ALLOW -> Words("Allow", "अनुमति दें", "అనుమతించు")                                 // needs native check
-        Primary.OPEN_SETTING -> Words("Open the setting", "सेटिंग खोलें", "సెట్టింగ్ తెరవండి")       // needs native check
-        Primary.DOWNLOAD -> Words("Download", "डाउनलोड करें", "డౌన్‌లోడ్ చేయండి")                    // needs native check
-        Primary.NEXT -> Words("Next", "आगे", "తర్వాత")                                             // needs native check
-        Primary.START -> Words("Start", "शुरू करें", "ప్రారంభించు")                                 // needs native check
+        Primary.NONE -> Words("", "")
+        Primary.ALLOW -> Words("Allow", "अनुमति दें")                                 // needs native check
+        Primary.OPEN_SETTING -> Words("Open the setting", "सेटिंग खोलें")       // needs native check
+        Primary.DOWNLOAD -> Words("Download", "डाउनलोड करें")                    // needs native check
+        Primary.NEXT -> Words("Next", "आगे")                                             // needs native check
+        Primary.START -> Words("Start", "शुरू करें")                                 // needs native check
     }
 
-    val SKIP = Words("Skip", "छोड़ें", "వదిలేయండి")            // needs native check
-    val BACK = Words("Back", "पीछे", "వెనక్కి")                // needs native check
-    val ALLOWED = Words("✓ Allowed", "✓ अनुमति है", "✓ అనుమతి ఉంది")        // needs native check
-    val NOT_YET = Words("○ Not yet", "○ अभी नहीं", "○ ఇంకా లేదు")            // needs native check
-    val APP_INFO = Words("Open App info", "ऐप की जानकारी खोलें", "యాప్ సమాచారం తెరవండి")   // needs native check
+    val SKIP = Words("Skip", "छोड़ें")            // needs native check
+    val BACK = Words("Back", "पीछे")                // needs native check
+    val ALLOWED = Words("✓ Allowed", "✓ अनुमति है")        // needs native check
+    val NOT_YET = Words("○ Not yet", "○ अभी नहीं")            // needs native check
+    val APP_INFO = Words("Open App info", "ऐप की जानकारी खोलें")   // needs native check
 
     /** Step 1 is read before a language is chosen, so it is shown in all three. */
-    val CHOOSE_LANGUAGE = Words("Choose your language", "अपनी भाषा चुनें", "మీ భాష ఎంచుకోండి")   // needs native check
+    val CHOOSE_LANGUAGE = Words("Choose your language", "अपनी भाषा चुनें")   // needs native check
     val CHOOSE_WHY = Words(
         "Bharosa will speak and listen in this language. You can change it later on the home screen.",
         "भरोसा इसी भाषा में बोलेगा और सुनेगा। बाद में होम स्क्रीन पर बदल सकते हैं।",          // needs native check
-        "భరోసా ఈ భాషలోనే మాట్లాడుతుంది, వింటుంది. తర్వాత హోమ్ స్క్రీన్‌లో మార్చవచ్చు.",        // needs native check
     )
 
-    val LANGUAGES_TITLE = Words("Languages on this phone", "इस फ़ोन पर भाषाएँ", "ఈ ఫోన్‌లో భాషలు")   // needs native check
+    val LANGUAGES_TITLE = Words("Languages on this phone", "इस फ़ोन पर भाषाएँ")   // needs native check
     val LANGUAGES_WHY = Words(
         "So Bharosa can hear and speak without the internet. The phone's own speech service downloads a language; " +
             "Bharosa has no internet permission and downloads nothing itself.",
         "ताकि भरोसा बिना इंटरनेट सुन और बोल सके। भाषा फ़ोन की अपनी आवाज़ सेवा डाउनलोड करती है; " +   // needs native check
             "भरोसा के पास इंटरनेट की अनुमति नहीं है और वह खुद कुछ डाउनलोड नहीं करता।",                 // needs native check
-        "భరోసా ఇంటర్నెట్ లేకుండా వినడానికి, మాట్లాడటానికి. భాషను ఫోన్ సొంత స్పీచ్ సేవ డౌన్‌లోడ్ చేస్తుంది; " +   // needs native check
-            "భరోసాకు ఇంటర్నెట్ అనుమతి లేదు, అది తనంతట తాను ఏదీ డౌన్‌లోడ్ చేయదు.",                         // needs native check
     )
 
-    val READY_TITLE = Words("Ready", "तैयार", "సిద్ధం")   // needs native check
+    val READY_TITLE = Words("Ready", "तैयार")   // needs native check
     val READY_WHY = Words(
         "You can change any of these later: menu, Permissions.",
         "इनमें से कुछ भी बाद में बदल सकते हैं: मेन्यू, अनुमतियाँ।",          // needs native check
-        "వీటిలో ఏదైనా తర్వాత మార్చవచ్చు: మెనూ, అనుమతులు.",                 // needs native check
     )
     val NO_MIC_LINE = Words(
         "Without the microphone, Bharosa can't hear you; you can type instead.",
         "माइक के बिना भरोसा आपकी बात नहीं सुन सकता; आप लिखकर बता सकते हैं।",     // needs native check
-        "మైక్ లేకుండా భరోసా మీ మాట వినలేదు; మీరు టైప్ చేసి చెప్పవచ్చు.",          // needs native check
     )
 }

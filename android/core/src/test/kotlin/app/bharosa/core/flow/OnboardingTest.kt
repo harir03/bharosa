@@ -17,7 +17,7 @@ class OnboardingTest {
         assertEquals(8, Onboarding.TOTAL)
         assertEquals("Step 2 of 8", Onboarding.stepOf(OnboardStep.MIC).en)
         assertEquals("Step 8 of 8", Onboarding.stepOf(OnboardStep.START).en)
-        assertTrue(Onboarding.stepOf(OnboardStep.MIC).te.contains("2 / 8"))
+        assertTrue(Onboarding.stepOf(OnboardStep.MIC).hi.contains("2"))
         assertEquals(
             listOf(OnboardStep.MIC, OnboardStep.CALENDAR, OnboardStep.DND, OnboardStep.WRITE_SETTINGS, OnboardStep.ACCESSIBILITY),
             Onboarding.PERMISSIONS,
@@ -63,7 +63,7 @@ class OnboardingTest {
         assertEquals(Primary.START, Onboarding.primary(OnboardStep.START, granted = false))
         for (p in Primary.entries.filter { it != Primary.NONE }) {
             val w = Onboarding.label(p)
-            assertTrue(w.en.isNotBlank() && w.hi.isNotBlank() && w.te.isNotBlank(), "$p needs all three languages")
+            assertTrue(w.en.isNotBlank() && w.hi.isNotBlank(), "$p needs both languages")
         }
         assertEquals("Open the setting", Onboarding.label(Primary.OPEN_SETTING).en)
     }

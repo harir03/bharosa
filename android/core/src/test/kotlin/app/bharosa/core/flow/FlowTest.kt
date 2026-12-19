@@ -16,9 +16,9 @@ import kotlin.test.assertTrue
 /** A phone that does what each test tells it to, and records what the flow asked of it. */
 private class FakePort(var lang: String = "en-IN") : FlowPort {
     var nanos = 0L
-    var detectResult: (RecipeId) -> Found = { Found(true, listOf("DND: ON"), Words("DND is on. Shall I turn it off?", "hi?", "te?")) }
-    var fixResult: (RecipeId) -> Did = { Did(true, "DND off", Words("Done.", "हो गया।", "అయిపోయింది.")) }
-    var verifyResult: (RecipeId) -> Found? = { Found(false, listOf("DND: off"), Words("", "", "")) }
+    var detectResult: (RecipeId) -> Found = { Found(true, listOf("DND: ON"), Words("DND is on. Shall I turn it off?", "hi?")) }
+    var fixResult: (RecipeId) -> Did = { Did(true, "DND off", Words("Done.", "हो गया।")) }
+    var verifyResult: (RecipeId) -> Found? = { Found(false, listOf("DND: off"), Words("", "")) }
     var yes: (RecipeId) -> Boolean = { it.kind == RecipeId.Kind.FIX }
 
     val calls = mutableListOf<String>()
@@ -140,7 +140,7 @@ class FlowTest {
 
     @Test fun noFaultOnlySaysSo() {
         val port = FakePort()
-        port.detectResult = { Found(false, listOf("DND: off", "Ringer: normal"), Words("Sound for calls looks fine.", "", "")) }
+        port.detectResult = { Found(false, listOf("DND: off", "Ringer: normal"), Words("Sound for calls looks fine.", "")) }
         Flow(port, pickOf(RecipeId.CALLS_SILENT)).heard("calls")
         assertFalse(port.fixed)
         assertNull(port.pendingAsk)
@@ -180,8 +180,8 @@ class FlowTest {
 
     @Test fun doRecipeGoesStraightToFix() {
         val port = FakePort()
-        port.detectResult = { Found(true, listOf("Task: alarm at 6:00"), Words("", "", "")) }
-        port.fixResult = { Did(true, "AlarmClock.ACTION_SET_ALARM 6:00: true", Words("Alarm set for 6:00.", "", "")) }
+        port.detectResult = { Found(true, listOf("Task: alarm at 6:00"), Words("", "")) }
+        port.fixResult = { Did(true, "AlarmClock.ACTION_SET_ALARM 6:00: true", Words("Alarm set for 6:00.", "")) }
         port.verifyResult = { null }   // an intent: nothing to read back
         Flow(port, pickOf(RecipeId.SET_ALARM, mapOf("hour" to "6", "minute" to "0"))).heard("alarm at 6")
         assertNull(port.pendingAsk, "a Do recipe without needsYes must not ask")
@@ -195,7 +195,7 @@ class FlowTest {
     @Test fun doRecipeThatNeedsAYesWaitsForIt() {
         val port = FakePort()
         port.yes = { true }
-        port.detectResult = { Found(true, listOf("Task: alarm daily 20:00"), Words("A daily alarm at 8 PM. Shall I set it?", "", "")) }
+        port.detectResult = { Found(true, listOf("Task: alarm daily 20:00"), Words("A daily alarm at 8 PM. Shall I set it?", "")) }
         port.verifyResult = { null }
         Flow(port, pickOf(RecipeId.SET_ALARM)).heard("BP tablet at 8 every night")
         assertFalse(port.fixed)
@@ -205,7 +205,7 @@ class FlowTest {
 
     @Test fun verifyFailIsSaidAndLogged() {
         val port = FakePort()
-        port.verifyResult = { Found(true, listOf("DND: ON"), Words("", "", "")) }
+        port.verifyResult = { Found(true, listOf("DND: ON"), Words("", "")) }
         Flow(port, pickOf(RecipeId.CALLS_SILENT)).heard("calls")
         port.answer(Reply.Spoken("yes"))
         assertEquals(Ending.VERIFY_FAILED, port.last.ending)
@@ -216,7 +216,7 @@ class FlowTest {
 
     @Test fun openedPageSkipsVerify() {
         val port = FakePort()
-        port.fixResult = { Did(false, "Notification policy access not granted: opened its Settings page", Words("Please allow Bharosa on this page.", "", ""), opened = true) }
+        port.fixResult = { Did(false, "Notification policy access not granted: opened its Settings page", Words("Please allow Bharosa on this page.", ""), opened = true) }
         Flow(port, pickOf(RecipeId.CALLS_SILENT)).heard("calls")
         port.answer(Reply.Spoken("yes"))
         assertEquals(Ending.OPENED_PAGE, port.last.ending)
@@ -227,8 +227,8 @@ class FlowTest {
 
     @Test fun fixThatCouldNotDoItSkipsVerify() {
         val port = FakePort()
-        port.detectResult = { Found(true, listOf("Task: alarm at ?:00"), Words("", "", "")) }
-        port.fixResult = { Did(false, "No hour heard", Words("Please say the time too.", "", "")) }
+        port.detectResult = { Found(true, listOf("Task: alarm at ?:00"), Words("", "")) }
+        port.fixResult = { Did(false, "No hour heard", Words("Please say the time too.", "")) }
         Flow(port, pickOf(RecipeId.SET_ALARM)).heard("alarm")
         assertEquals(Ending.NOT_DONE, port.last.ending)
         assertTrue(port.calls.none { it.startsWith("verify") })
@@ -273,7 +273,7 @@ class FlowTest {
         val flow = Flow(port, pickOf(RecipeId.CALLS_SILENT))
         flow.heard("calls")
         val stale = port.pendingAsk!!
-        port.detectResult = { Found(false, listOf("ok"), Words("Looks fine.", "", "")) }
+        port.detectResult = { Found(false, listOf("ok"), Words("Looks fine.", "")) }
         flow.heard("calls again")
         assertEquals(1, port.stopAsks)
         assertEquals(listOf(Ending.CANCELLED, Ending.NO_FAULT), port.summaries.map { it.ending })
@@ -284,17 +284,17 @@ class FlowTest {
     }
 
     @Test fun speaksInThePortsLanguage() {
-        val port = FakePort(lang = "te-IN")
-        Flow(port, pickOf(RecipeId.CALLS_SILENT)).heard("ఫోన్ మోగట్లేదు")
-        port.answer(Reply.Spoken("అవును"))
+        val port = FakePort(lang = "hi-IN")
+        Flow(port, pickOf(RecipeId.CALLS_SILENT)).heard("फ़ोन की घंटी नहीं बज रही")
+        port.answer(Reply.Spoken("हाँ"))
         assertEquals(Ending.FIXED, port.last.ending)
-        assertEquals(listOf("te?", "అయిపోయింది."), port.said)
-        assertTrue(port.steps.all { it.lang == "te-IN" })
+        assertEquals(listOf("hi?", "हो गया।"), port.said)
+        assertTrue(port.steps.all { it.lang == "hi-IN" })
     }
 
     @Test fun blankQuestionFallsBackToShallI() {
         val port = FakePort()
-        port.detectResult = { Found(true, listOf("fault"), Words("", "", "")) }
+        port.detectResult = { Found(true, listOf("fault"), Words("", "")) }
         Flow(port, pickOf(RecipeId.CALLS_SILENT)).heard("calls")
         assertEquals(listOf(Flow.SHALL_I.en), port.said)
     }
@@ -331,8 +331,8 @@ class FlowTest {
 
     @Test fun matcherPickerDrivesTheFlowEndToEnd() {
         val port = FakePort()
-        port.detectResult = { Found(true, listOf("Task: torch"), Words("", "", "")) }
-        port.fixResult = { Did(true, "setTorchMode(0, true)", Words("The torch is on.", "", "")) }
+        port.detectResult = { Found(true, listOf("Task: torch"), Words("", "")) }
+        port.fixResult = { Did(true, "setTorchMode(0, true)", Words("The torch is on.", "")) }
         port.verifyResult = { null }
         Flow(port, MatcherPicker::pick).heard("torch")
         assertEquals(Ending.DONE, port.last.ending)

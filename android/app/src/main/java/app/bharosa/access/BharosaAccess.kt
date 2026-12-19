@@ -53,7 +53,7 @@ class BharosaAccess : AccessibilityService() {
         @Volatile private var lastEnd: TapEnd? = null
         @Volatile var lastDetail: String = ""; private set
         @Volatile private var guideEnd: GuideEnd? = null
-        /** The language Bharosa speaks now ("en", "hi", "te"), set by the screen; the guide speaks in it. */
+        /** The language Bharosa speaks now ("en", "hi"), set by the screen; the guide speaks in it. */
         @Volatile var lang: String = "en"
 
         /** The service is on and bound (the person turned Bharosa on in Accessibility settings). */
@@ -350,7 +350,7 @@ class BharosaAccess : AccessibilityService() {
     private fun say(text: String) {
         val t = tts
         if (t == null || !ttsReady) { pendingSay = text; return }
-        t.language = when (lang.take(2)) { "hi" -> Locale("hi", "IN"); "te" -> Locale("te", "IN"); else -> Locale("en", "IN") }
+        t.language = when (lang.take(2)) { "hi" -> Locale("hi", "IN"); else -> Locale("en", "IN") }
         t.speak(text, TextToSpeech.QUEUE_ADD, null, "bharosa-guide")
     }
 

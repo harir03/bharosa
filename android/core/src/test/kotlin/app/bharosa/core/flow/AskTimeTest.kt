@@ -40,10 +40,10 @@ class AskTimeTest {
         override fun wallMillis() = 1_766_000_000_000L + nanos / 1_000_000 + wallJumpMs
         override fun monoNanos() = nanos
         override fun needsYes(id: RecipeId) = id.kind == RecipeId.Kind.FIX || id == RecipeId.SET_ALARM
-        override fun detect(id: RecipeId, slots: Map<String, String>): Found { calls += "detect $id"; return Found(true, listOf("fault"), Words("Shall I fix $id?", "", "")) }
-        override fun fix(id: RecipeId, slots: Map<String, String>): Did { calls += "fix $id"; return Did(true, "fixed", Words("Fixed.", "", "")) }
-        override fun verify(id: RecipeId, slots: Map<String, String>) = Found(false, listOf("ok"), Words("", "", ""))
-        override fun undo(id: RecipeId): Did { calls += "undo $id"; return Did(true, "put back", Words("Put back.", "", "")) }
+        override fun detect(id: RecipeId, slots: Map<String, String>): Found { calls += "detect $id"; return Found(true, listOf("fault"), Words("Shall I fix $id?", "")) }
+        override fun fix(id: RecipeId, slots: Map<String, String>): Did { calls += "fix $id"; return Did(true, "fixed", Words("Fixed.", "")) }
+        override fun verify(id: RecipeId, slots: Map<String, String>) = Found(false, listOf("ok"), Words("", ""))
+        override fun undo(id: RecipeId): Did { calls += "undo $id"; return Did(true, "put back", Words("Put back.", "")) }
         override fun later(ms: Long, then: () -> Unit) { timers += (nanos + ms * 1_000_000) to then }
         override fun say(text: String, then: () -> Unit) { said += text; nanos += 1_000_000; then() }
         override fun askYes(then: (Reply) -> Unit) { calls += "ask"; pendingAsk = then }
@@ -289,7 +289,7 @@ class AskTimeTest {
         for (id in RecipeId.entries) {
             val w = UndoPreview.LINES[id]
             assertNotNull(w, "$id has no undo line")
-            assertTrue(w.en.isNotBlank() && w.hi.isNotBlank() && w.te.isNotBlank(), "$id")
+            assertTrue(w.en.isNotBlank() && w.hi.isNotBlank(), "$id")
             assertTrue(w.en.first().isLowerCase() || w.en.startsWith("Do Not Disturb"), "$id: follows \"Then \"")
         }
     }
@@ -308,13 +308,11 @@ class AskTimeTest {
         val q = Flow.undoQuestion(listOf(RecipeId.CALLS_SILENT, RecipeId.TORCH_ON))
         assertEquals("Shall I undo my last change (Call ringing, Torch)? Then calls will be silent again and the torch will go off.", q.en)
         assertTrue(q.hi.contains(UndoPreview.line(RecipeId.CALLS_SILENT).hi + " और " + UndoPreview.line(RecipeId.TORCH_ON).hi), q.hi)
-        assertTrue(q.te.contains(UndoPreview.line(RecipeId.CALLS_SILENT).te + ", " + UndoPreview.line(RecipeId.TORCH_ON).te), q.te)
         val three = UndoPreview.effects(listOf(RecipeId.CALLS_SILENT, RecipeId.TORCH_ON, RecipeId.VOLUME_UP)).en
         assertEquals("calls will be silent again, the torch will go off and the volume will go back down", three)
         val old = Flow.undoQuestion(listOf(RecipeId.TEXT_TOO_SMALL), old = true)
         assertEquals("Shall I undo my last change (Text size)? It was made more than 30 minutes ago. Then the letters will be small again.", old.en)
         assertTrue(old.hi.contains("30 मिनट"), old.hi)
-        assertTrue(old.te.contains("30 నిమిషాల"), old.te)
     }
 
     // ---- tester bug 13: the polite "na" ------------------------------------

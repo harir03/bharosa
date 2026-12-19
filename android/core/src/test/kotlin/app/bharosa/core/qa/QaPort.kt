@@ -29,19 +29,19 @@ internal class QaPort(var lang: String = "en-IN") : FlowPort {
     override fun needsYes(id: RecipeId) = Risk.needsYes(id)
     override fun detect(id: RecipeId, slots: Map<String, String>): Found {
         calls += "detect $id"; nanos += 1_000_000
-        return Found(true, listOf("fault for $id"), Words("Found it. Shall I fix it?", "ठीक करूँ?", "సరిచేయనా?"))
+        return Found(true, listOf("fault for $id"), Words("Found it. Shall I fix it?", "ठीक करूँ?"))
     }
     override fun fix(id: RecipeId, slots: Map<String, String>): Did {
         calls += "fix $id"; nanos += 1_000_000
-        return Did(true, "fixed $id", Words("Done.", "हो गया।", "అయిపోయింది."))
+        return Did(true, "fixed $id", Words("Done.", "हो गया।"))
     }
     override fun verify(id: RecipeId, slots: Map<String, String>): Found? {
-        calls += "verify $id"; return Found(false, listOf("ok"), Words("", "", ""))
+        calls += "verify $id"; return Found(false, listOf("ok"), Words("", ""))
     }
     /** Undo is recorded like a fix, so a test can prove it never ran. */
     override fun undo(id: RecipeId): Did {
         calls += "undo $id"; nanos += 1_000_000
-        return Did(true, "put back $id", Words("Put back.", "वापस कर दिया।", "వెనక్కి పెట్టాను."))
+        return Did(true, "put back $id", Words("Put back.", "वापस कर दिया।"))
     }
     val said = mutableListOf<String>()
     override fun say(text: String, then: () -> Unit) { said += text; nanos += 1_000_000; then() }

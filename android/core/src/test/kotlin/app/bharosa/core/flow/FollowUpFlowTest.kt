@@ -28,9 +28,9 @@ private class AskingPhone : FlowPort {
     override fun needsYes(id: RecipeId) = true
     override fun detect(id: RecipeId, slots: Map<String, String>): Found {
         calls += "detect $id"; slotsSeen += slots; nanos += 5_000_000
-        return Found(true, listOf("Task: $id"), Words("Shall I add it at ${slots["hour"]}?", "", ""))
+        return Found(true, listOf("Task: $id"), Words("Shall I add it at ${slots["hour"]}?", ""))
     }
-    override fun fix(id: RecipeId, slots: Map<String, String>): Did { calls += "fix $id"; return Did(true, "done", Words("Added.", "", "")) }
+    override fun fix(id: RecipeId, slots: Map<String, String>): Did { calls += "fix $id"; return Did(true, "done", Words("Added.", "")) }
     override fun verify(id: RecipeId, slots: Map<String, String>): Found? = null
     override fun missing(id: RecipeId, slots: Map<String, String>) = FollowUp.of(id, slots)
     override fun later(ms: Long, then: () -> Unit) { timers += ms to then }

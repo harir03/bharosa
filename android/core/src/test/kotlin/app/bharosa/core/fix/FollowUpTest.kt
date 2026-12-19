@@ -12,7 +12,6 @@ class FollowUpTest {
         assertEquals(FollowUp.TIME, m.slot)
         assertEquals("What time on Friday?", m.question.en)
         assertEquals("शुक्रवार को कितने बजे?", m.question.hi)
-        assertEquals("శుక్రవారం ఎన్ని గంటలకు?", m.question.te)
     }
 
     @Test fun todayTomorrowAndNoDay() {

@@ -40,7 +40,7 @@ class CalendarDayEdgeTest {
     @Test fun readBackNamesTheFullDateSoAWrongWeekIsCaught() {
         val d = Event.plan(mapOf("day" to "FRIDAY", "title" to "eye doctor"), friday.atTime(9, 0))
         assertEquals("Shall I add eye doctor to the calendar on Friday, 25 December, at 10:00 in the morning?", d.say.en)
-        assertTrue(d.say.hi.contains("25 दिसंबर")); assertTrue(d.say.te.contains("25 డిసెంబర్"))
+        assertTrue(d.say.hi.contains("25 दिसंबर"))
     }
 
     @Test fun thursdayOnAFridayIsSixDaysOnAndSaturdayIsTomorrow() {

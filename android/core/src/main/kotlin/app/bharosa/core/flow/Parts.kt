@@ -7,32 +7,29 @@ import app.bharosa.core.RecipeId
 object Parts {
     /** Short names, used in the read-back for a part that did not get done. */
     val NAMES: Map<RecipeId, Words> = mapOf(
-        RecipeId.CALLS_SILENT to Words("Call ringing", "कॉल की घंटी", "కాల్ రింగ్"),               // needs native check
-        RecipeId.APP_NOTIFICATIONS to Words("App messages", "ऐप के मैसेज", "యాప్ మెసేజులు"),       // needs native check
-        RecipeId.MESSAGES_LATE to Words("App battery limit", "ऐप की बैटरी सीमा", "యాప్ బ్యాటరీ పరిమితి"),  // needs native check
-        RecipeId.DATA_SAVER to Words("Internet", "इंटरनेट", "ఇంటర్నెట్"),
-        RecipeId.TEXT_TOO_SMALL to Words("Text size", "अक्षरों का आकार", "అక్షరాల సైజు"),          // needs native check
-        RecipeId.SCREEN_DIM to Words("Screen brightness", "स्क्रीन की रोशनी", "స్క్రీన్ వెలుతురు"),   // needs native check
-        RecipeId.PHONE_FULL to Words("Phone space", "फ़ोन की जगह", "ఫోన్ స్థలం"),                  // needs native check
-        RecipeId.TORCH_ON to Words("Torch", "टॉर्च", "టార్చ్"),
-        RecipeId.SET_ALARM to Words("Alarm", "अलार्म", "అలారం"),
-        RecipeId.VOLUME_UP to Words("Volume", "आवाज़", "వాల్యూమ్"),
-        RecipeId.CALENDAR_ADD to Words("Calendar", "कैलेंडर", "క్యాలెండర్"),
-        RecipeId.NAVIGATE to Words("Map route", "नक्शे का रास्ता", "మ్యాప్ దారి"),                // needs native check
+        RecipeId.CALLS_SILENT to Words("Call ringing", "कॉल की घंटी"),               // needs native check
+        RecipeId.APP_NOTIFICATIONS to Words("App messages", "ऐप के मैसेज"),       // needs native check
+        RecipeId.MESSAGES_LATE to Words("App battery limit", "ऐप की बैटरी सीमा"),  // needs native check
+        RecipeId.DATA_SAVER to Words("Internet", "इंटरनेट"),
+        RecipeId.TEXT_TOO_SMALL to Words("Text size", "अक्षरों का आकार"),          // needs native check
+        RecipeId.SCREEN_DIM to Words("Screen brightness", "स्क्रीन की रोशनी"),   // needs native check
+        RecipeId.PHONE_FULL to Words("Phone space", "फ़ोन की जगह"),                  // needs native check
+        RecipeId.TORCH_ON to Words("Torch", "टॉर्च"),
+        RecipeId.SET_ALARM to Words("Alarm", "अलार्म"),
+        RecipeId.VOLUME_UP to Words("Volume", "आवाज़"),
+        RecipeId.CALENDAR_ADD to Words("Calendar", "कैलेंडर"),
+        RecipeId.NAVIGATE to Words("Map route", "नक्शे का रास्ता"),                // needs native check
     )
 
-    private val INTRO = Words("Here is what I did.", "मैंने यह किया।", "నేను చేసింది ఇది.")   // needs native check
+    private val INTRO = Words("Here is what I did.", "मैंने यह किया।")   // needs native check
 
     private fun status(e: Ending): Words = when (e) {
-        Ending.FIXED, Ending.DONE -> Words("done", "हो गया", "అయిపోయింది")
-        Ending.OPENED_PAGE -> Words("the page is open for you to finish", "पेज खुला है, आप पूरा कीजिए",   // needs native check
-            "పేజీ తెరిచి ఉంది, మీరు పూర్తి చేయండి")                                                 // needs native check
-        Ending.NO_FAULT -> Words("nothing was wrong", "कोई गड़बड़ी नहीं थी", "ఏ సమస్యా లేదు")          // needs native check
-        Ending.DECLINED -> Words("not done, as you said no", "नहीं किया, आपने मना किया",              // needs native check
-            "చేయలేదు, మీరు వద్దన్నారు")                                                            // needs native check
-        Ending.VERIFY_FAILED -> Words("changed, but still not right", "बदला, पर अभी भी ठीक नहीं",     // needs native check
-            "మార్చాను, కానీ ఇంకా సరిగా లేదు")                                                       // needs native check
-        else -> Words("not done", "नहीं हुआ", "కాలేదు")                                            // needs native check
+        Ending.FIXED, Ending.DONE -> Words("done", "हो गया")
+        Ending.OPENED_PAGE -> Words("the page is open for you to finish", "पेज खुला है, आप पूरा कीजिए")                                                 // needs native check
+        Ending.NO_FAULT -> Words("nothing was wrong", "कोई गड़बड़ी नहीं थी")          // needs native check
+        Ending.DECLINED -> Words("not done, as you said no", "नहीं किया, आपने मना किया")                                                            // needs native check
+        Ending.VERIFY_FAILED -> Words("changed, but still not right", "बदला, पर अभी भी ठीक नहीं")                                                       // needs native check
+        else -> Words("not done", "नहीं हुआ")                                            // needs native check
     }
 
     private val SUCCESS = setOf(Ending.FIXED, Ending.DONE, Ending.OPENED_PAGE)
@@ -52,7 +49,7 @@ object Parts {
                 " ${i + 1}. $piece"
             }.joinToString("")
         }
-        return Words(line("en"), line("hi"), line("te"))
+        return Words(line("en"), line("hi"))
     }
 
     /** The same ending for every part, or MIXED. */

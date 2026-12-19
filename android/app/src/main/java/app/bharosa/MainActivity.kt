@@ -73,7 +73,7 @@ import java.util.concurrent.TimeUnit
  */
 class MainActivity : Activity() {
 
-    private var lang = Lang.TE
+    private var lang = Lang.EN
     private lateinit var voices: VoiceSet
     /** voices.input.engineFor(lang), read when the language changes, after a listen and on resume. */
     private var engine = "?"
@@ -154,7 +154,7 @@ class MainActivity : Activity() {
 
     // ---- voice problems, said where the person can see them (19 Dec) ------
 
-    /** The saved language, else the phone's own when it is te, hi or en, else Telugu. */
+    /** The saved language ("hi" or "en"), else Hindi when the phone is in Hindi, else English. An old saved "te" falls back the same way. */
     private fun savedLang(): Lang {
         val tag = VoiceHelp.startTag(getSharedPreferences("ui", MODE_PRIVATE).getString("lang", null), java.util.Locale.getDefault().language)
         return Lang.entries.first { it.tag.startsWith(tag) }
@@ -451,7 +451,7 @@ class MainActivity : Activity() {
     private fun camera() {
         cam.blocker()?.let { caption.text = it; voices.output.say(lang, it); return }
         val i = cam.start() ?: run {
-            val no = app.bharosa.explain.CameraExplain.NO_CAMERA.let { t -> when (lang) { Lang.TE -> t.te; Lang.HI -> t.hi; Lang.EN -> t.en } }
+            val no = app.bharosa.explain.CameraExplain.NO_CAMERA.let { t -> when (lang) { Lang.HI -> t.hi; Lang.EN -> t.en } }
             caption.text = no; voices.output.say(lang, no); return
         }
         try {
@@ -459,7 +459,7 @@ class MainActivity : Activity() {
             flow.note("Camera opened: the photo goes to ${GemmaPrompt.MODEL} on this phone, then it is deleted")
         } catch (_: android.content.ActivityNotFoundException) {
             cam.cancel()
-            val no = app.bharosa.explain.CameraExplain.NO_CAMERA.let { t -> when (lang) { Lang.TE -> t.te; Lang.HI -> t.hi; Lang.EN -> t.en } }
+            val no = app.bharosa.explain.CameraExplain.NO_CAMERA.let { t -> when (lang) { Lang.HI -> t.hi; Lang.EN -> t.en } }
             caption.text = no; voices.output.say(lang, no)
         }
     }
@@ -901,17 +901,15 @@ class MainActivity : Activity() {
     companion object {
         /** The longest the model may take on one sentence before the keywords pick alone. */
         const val MODEL_WAIT_MS = 6_000L
-        /** Shown while the model reads the sentence (Hindi and Telugu need a native check, like the other lines). */
-        private val THINKING = app.bharosa.core.flow.Words("One moment…", "एक पल…", "ఒక్క క్షణం…")
+        /** Shown while the model reads the sentence (the Hindi needs a native check, like the other lines). */
+        private val THINKING = app.bharosa.core.flow.Words("One moment…", "एक पल…")
         private const val REQ_MIC = 1
         private val DRIVING = app.bharosa.core.flow.Words(
             "I'm doing it on the screen now. Watch the bar at the top: press Do it for each step, or Stop.",
-            "मैं अभी स्क्रीन पर कर रहा हूँ। ऊपर की पट्टी देखिए: हर कदम के लिए 'करो' दबाइए, या रोकें।",          // needs native check
-            "ఇప్పుడు స్క్రీన్‌పై చేస్తున్నాను. పైన ఉన్న పట్టీ చూడండి: ప్రతి అడుగుకు 'చెయ్యి' నొక్కండి, లేదా ఆపు.")  // needs native check
+            "मैं अभी स्क्रीन पर कर रहा हूँ। ऊपर की पट्टी देखिए: हर कदम के लिए 'करो' दबाइए, या रोकें।")  // needs native check
         private val NEED_ACCESS = app.bharosa.core.flow.Words(
             "To do things inside apps, turn on Bharosa in Settings, Accessibility. Open Permissions from the menu to find it.",
-            "ऐप के अंदर काम करने के लिए सेटिंग, सुलभता में भरोसा चालू कीजिए। मेनू में अनुमतियाँ खोलिए।",          // needs native check
-            "యాప్‌లలో పనులు చేయడానికి సెట్టింగ్స్, యాక్సెసిబిలిటీలో భరోసాను ఆన్ చేయండి. మెనూలో అనుమతులు తెరవండి.")  // needs native check
+            "ऐप के अंदर काम करने के लिए सेटिंग, सुलभता में भरोसा चालू कीजिए। मेनू में अनुमतियाँ खोलिए।")  // needs native check
         private const val REQ_SPEECH_APP = 2
         /** Intent extra: open already listening (the Ask Bharosa tile). */
         const val EXTRA_LISTEN = "app.bharosa.LISTEN"

@@ -45,7 +45,7 @@ import app.bharosa.voice.SpeechOut
  */
 class FirstRun(
     private val activity: Activity,
-    lang: Lang = Lang.TE,
+    lang: Lang = Lang.EN,
     /** Called when the person picks a language on step 1 (save it, load its speech model). */
     private val onLang: (Lang) -> Unit = {},
     /** Reads each step aloud in the chosen language, and tells the Languages step whether a voice is installed. */
@@ -76,7 +76,7 @@ class FirstRun(
 
     val items: List<Item> = listOf(
         Item(
-            Words("Microphone", "माइक्रोफ़ोन", "మైక్రోఫోన్"),
+            Words("Microphone", "माइक्रोफ़ोन"),
             // Review B4: the mic also opens by itself to hear a yes, and the phone's speech service may use the internet.
             VoiceClaims.MIC_WHY,
             { hasMic(activity) },
@@ -84,40 +84,37 @@ class FirstRun(
             OnboardStep.MIC,
         ),
         Item(
-            Words("Calendar (optional)", "कैलेंडर (ज़रूरी नहीं)", "క్యాలెండర్ (తప్పనిసరి కాదు)"),  // needs native check
+            Words("Calendar (optional)", "कैलेंडर (ज़रूरी नहीं)"),  // needs native check
             Words(
                 "So Bharosa can check that a visit you added was saved. It only reads; it never changes or deletes an event.",
                 "ताकि भरोसा देख सके कि आपकी जोड़ी हुई मुलाक़ात सेव हुई। यह सिर्फ़ पढ़ता है, कुछ बदलता या मिटाता नहीं।",  // needs native check
-                "మీరు చేర్చిన అపాయింట్‌మెంట్ సేవ్ అయిందో భరోసా చూడడానికి. ఇది చదువుతుంది మాత్రమే, ఏదీ మార్చదు, తొలగించదు.",  // needs native check
             ),
             { canReadCalendar(activity) },
             ::openCalendar,
             OnboardStep.CALENDAR,
         ),
         Item(
-            Words("Do Not Disturb access", "डू नॉट डिस्टर्ब की अनुमति", "డూ నాట్ డిస్టర్బ్ అనుమతి"),  // needs native check
+            Words("Do Not Disturb access", "डू नॉट डिस्टर्ब की अनुमति"),  // needs native check
             Words(
                 "So Bharosa can turn off Do Not Disturb when calls or messages stop coming.",
                 "ताकि कॉल या मैसेज न आएँ तो भरोसा 'डू नॉट डिस्टर्ब' बंद कर सके।",                   // needs native check
-                "కాల్స్ లేదా మెసేజులు రాకపోతే భరోసా 'డూ నాట్ డిస్టర్బ్' ఆఫ్ చేయడానికి.",                  // needs native check
             ),
             { hasDndAccess(activity) },
             { open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) },
             OnboardStep.DND,
         ),
         Item(
-            Words("Modify system settings", "सिस्टम सेटिंग बदलने की अनुमति", "సిస్టమ్ సెట్టింగ్‌లు మార్చే అనుమతి"),  // needs native check
+            Words("Modify system settings", "सिस्टम सेटिंग बदलने की अनुमति"),  // needs native check
             Words(
                 "So Bharosa can make the letters bigger and the screen brighter when you ask.",
                 "ताकि आपके कहने पर भरोसा अक्षर बड़े और स्क्रीन ज़्यादा रोशन कर सके।",               // needs native check
-                "మీరు అడిగినప్పుడు భరోసా అక్షరాలు పెద్దవి, స్క్రీన్ ప్రకాశవంతంగా చేయడానికి.",             // needs native check
             ),
             { canWriteSettings(activity) },
             { open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + activity.packageName))) },
             OnboardStep.WRITE_SETTINGS,
         ),
         Item(
-            Words("Accessibility (optional)", "सुलभता (ज़रूरी नहीं)", "యాక్సెసిబిలిటీ (తప్పనిసరి కాదు)"),  // needs native check
+            Words("Accessibility (optional)", "सुलभता (ज़रूरी नहीं)"),  // needs native check
             Words(
                 "So Bharosa can press a Settings switch for you after you say yes. " +
                     "Bharosa was installed from a file, so Android may grey the switch out. Then: tap Open App info below, " +
@@ -125,9 +122,6 @@ class FirstRun(
                 "ताकि आपके हाँ कहने पर भरोसा सेटिंग का स्विच खुद दबा सके। " +                                                    // needs native check
                     "भरोसा फ़ाइल से इंस्टॉल हुआ है, इसलिए Android स्विच को धुंधला कर सकता है। तब: नीचे 'ऐप की जानकारी खोलें' दबाएँ, " +  // needs native check
                     "ऊपर तीन बिंदु दबाएँ, 'Allow restricted settings' दबाएँ, और यहाँ लौट आएँ।",                                       // needs native check
-                "మీరు సరే అన్నాక భరోసా సెట్టింగ్స్ స్విచ్ తనే నొక్కడానికి. " +                                                        // needs native check
-                    "భరోసా ఫైల్ నుండి ఇన్‌స్టాల్ అయింది, కాబట్టి Android స్విచ్‌ను బూడిద రంగులో ఆపేయవచ్చు. అప్పుడు: కింద 'యాప్ సమాచారం తెరవండి' నొక్కండి, " +  // needs native check
-                    "పైన మూడు చుక్కలు నొక్కండి, 'Allow restricted settings' నొక్కండి, మళ్ళీ ఇక్కడికి రండి.",                           // needs native check
             ),
             { BharosaAccess.enabledInSettings(activity) },
             { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
@@ -231,14 +225,14 @@ class FirstRun(
         OnboardStep.LANGUAGE -> Onboarding.CHOOSE_LANGUAGE
         OnboardStep.LANGUAGES -> Onboarding.LANGUAGES_TITLE
         OnboardStep.START -> Onboarding.READY_TITLE
-        else -> item(s)?.title ?: Words("", "", "")
+        else -> item(s)?.title ?: Words("", "")
     }
 
     private fun whyOf(s: OnboardStep): Words = when (s) {
         OnboardStep.LANGUAGE -> Onboarding.CHOOSE_WHY
         OnboardStep.LANGUAGES -> Onboarding.LANGUAGES_WHY
         OnboardStep.START -> Onboarding.READY_WHY
-        else -> item(s)?.why ?: Words("", "", "")
+        else -> item(s)?.why ?: Words("", "")
     }
 
     private fun missingLanguage() = languages.missing(lang)
@@ -329,14 +323,14 @@ class FirstRun(
 
         val first = step == OnboardStep.LANGUAGE
         val stepWords = Onboarding.stepOf(step)
-        col.addView(k.eyebrow(if (first) "${stepWords.te} · ${stepWords.hi} · ${stepWords.en}" else stepWords.now()))
+        col.addView(k.eyebrow(if (first) "${stepWords.hi} · ${stepWords.en}" else stepWords.now()))
         val title = titleOf(step)
         val why = whyOf(step)
-        col.addView(k.text(if (first) "${title.te}\n${title.hi}\n${title.en}" else title.now(), 30f, bold = true).apply {
+        col.addView(k.text(if (first) "${title.hi}\n${title.en}" else title.now(), 30f, bold = true).apply {
             if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
             setPadding(0, 0, 0, dp(10))
         })
-        col.addView(k.text(if (first) "${why.te}\n${why.hi}\n${why.en}" else why.now(), if (first) 20f else 22f, color = k.muted)
+        col.addView(k.text(if (first) "${why.hi}\n${why.en}" else why.now(), if (first) 20f else 22f, color = k.muted)
             .apply { setPadding(0, 0, 0, dp(14)) })
 
         when (step) {

@@ -32,10 +32,10 @@ object Spoken {
     fun time(hour: Int, minute: Int): Tri {
         val c = clock12(hour, minute)
         return when (dayPart(hour)) {
-            DayPart.MORNING -> Tri("$c in the morning", "सुबह $c बजे", "ఉదయం ${c}కి")
-            DayPart.AFTERNOON -> Tri("$c in the afternoon", "दोपहर $c बजे", "మధ్యాహ్నం ${c}కి")   // needs native check
-            DayPart.EVENING -> Tri("$c in the evening", "शाम $c बजे", "సాయంత్రం ${c}కి")
-            DayPart.NIGHT -> Tri("$c at night", "रात $c बजे", "రాత్రి ${c}కి")
+            DayPart.MORNING -> Tri("$c in the morning", "सुबह $c बजे")
+            DayPart.AFTERNOON -> Tri("$c in the afternoon", "दोपहर $c बजे")   // needs native check
+            DayPart.EVENING -> Tri("$c in the evening", "शाम $c बजे")
+            DayPart.NIGHT -> Tri("$c at night", "रात $c बजे")
         }
     }
 
@@ -56,14 +56,13 @@ object Spoken {
 
     /** en "Friday", hi "शुक्रवार", te "శుక్రవారం". */
     fun weekday(d: DayOfWeek): Tri = Tri(d.name.lowercase().replaceFirstChar { it.uppercase() },
-        WEEKDAY_HI.getValue(d), WEEKDAY_TE.getValue(d))
+        WEEKDAY_HI.getValue(d))
 
     /** en "Friday, 25 December", hi "शुक्रवार, 25 दिसंबर", te "శుక్రవారం, 25 డిసెంబర్". */
     fun date(d: LocalDate): Tri {
         val en = d.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
         val m = d.monthValue - 1
         return Tri("$en, ${d.dayOfMonth} ${MONTH_EN[m]}",
-            "${WEEKDAY_HI.getValue(d.dayOfWeek)}, ${d.dayOfMonth} ${MONTH_HI[m]}",
-            "${WEEKDAY_TE.getValue(d.dayOfWeek)}, ${d.dayOfMonth} ${MONTH_TE[m]}")
+            "${WEEKDAY_HI.getValue(d.dayOfWeek)}, ${d.dayOfMonth} ${MONTH_HI[m]}")
     }
 }

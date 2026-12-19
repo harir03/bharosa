@@ -64,7 +64,7 @@ class LanguageCard(
     private var destroyed = false
     private var voicePolls = 0
 
-    private fun Tri.pick(l: Lang) = when (l) { Lang.TE -> te; Lang.HI -> hi; Lang.EN -> en }
+    private fun Tri.pick(l: Lang) = when (l) { Lang.HI -> hi; Lang.EN -> en }
     private fun Words.pick(l: Lang) = get(l.tag)
 
     fun view(): View {
@@ -225,10 +225,10 @@ class LanguageCard(
     }
 
     companion object {
-        val DOWNLOAD_LISTENING = Words("Download listening", "सुनना डाउनलोड करें", "వినడం డౌన్‌లోడ్ చేయండి")     // needs native check
-        val DOWNLOAD_VOICE = Words("Download voice", "आवाज़ डाउनलोड करें", "గొంతు డౌన్‌లోడ్ చేయండి")          // needs native check
-        val SPEECH_SETTINGS = Words("Open speech settings", "आवाज़ सेटिंग खोलें", "స్పీచ్ సెట్టింగ్స్ తెరవండి")   // needs native check
-        val NO_ENGINE = Words("Speaking: no text-to-speech on this phone", "बोलना: इस फ़ोन पर बोलने वाली सेवा नहीं", "మాట్లాడటం: ఈ ఫోన్‌లో మాట్లాడే సేవ లేదు")  // needs native check
-        val CHOSEN = Words("chosen", "चुनी हुई", "ఎంచుకున్నది")   // needs native check
+        val DOWNLOAD_LISTENING = Words("Download listening", "सुनना डाउनलोड करें")     // needs native check
+        val DOWNLOAD_VOICE = Words("Download voice", "आवाज़ डाउनलोड करें")          // needs native check
+        val SPEECH_SETTINGS = Words("Open speech settings", "आवाज़ सेटिंग खोलें")   // needs native check
+        val NO_ENGINE = Words("Speaking: no text-to-speech on this phone", "बोलना: इस फ़ोन पर बोलने वाली सेवा नहीं")  // needs native check
+        val CHOSEN = Words("chosen", "चुनी हुई")   // needs native check
     }
 }

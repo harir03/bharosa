@@ -25,18 +25,18 @@ class VoiceHelpTest {
         for (p in VoiceProblem.entries.filter { it != VoiceProblem.NOTHING_HEARD }) assertTrue(VoiceHelp.tellsPerson(p), p.name)
     }
 
-    @Test fun everyProblemHasWordsInAllThreeLanguagesNamingTheLanguage() {
+    @Test fun everyProblemHasWordsInBothLanguagesNamingTheLanguage() {
         for (p in VoiceProblem.entries) {
-            val w = VoiceHelp.words(p, "తెలుగు")
-            assertTrue(w.en.isNotBlank() && w.hi.isNotBlank() && w.te.isNotBlank(), p.name)
+            val w = VoiceHelp.words(p, "हिंदी")
+            assertTrue(w.en.isNotBlank() && w.hi.isNotBlank(), p.name)
         }
-        assertTrue(VoiceHelp.words(VoiceProblem.LANGUAGE_MISSING, "తెలుగు").en.contains("తెలుగు"))
-        assertTrue(VoiceHelp.words(VoiceProblem.NO_VOICE_FOR_LANGUAGE, "हिंदी").te.contains("हिंदी"))
+        assertTrue(VoiceHelp.words(VoiceProblem.LANGUAGE_MISSING, "हिंदी").en.contains("हिंदी"))
+        assertTrue(VoiceHelp.words(VoiceProblem.NO_VOICE_FOR_LANGUAGE, "हिंदी").hi.contains("हिंदी"))
     }
 
     @Test fun checkLineSaysWhatWillWork() {
-        assertEquals("Voice check (te-IN): speech in NONE (type or tap); speech out yes, but NO te-IN voice (captions only)",
-            VoiceHelp.checkLine(recognizer = false, onDevice = false, tts = true, voiceForLanguage = false, langTag = "te-IN"))
+        assertEquals("Voice check (hi-IN): speech in NONE (type or tap); speech out yes, but NO hi-IN voice (captions only)",
+            VoiceHelp.checkLine(recognizer = false, onDevice = false, tts = true, voiceForLanguage = false, langTag = "hi-IN"))
         assertEquals("Voice check (en-IN): speech in yes, on-device recognizer; speech out yes",
             VoiceHelp.checkLine(true, true, true, true, "en-IN"))
         assertTrue(VoiceHelp.checkLine(true, false, null, null, "hi-IN").endsWith("speech out starting"))
@@ -44,10 +44,19 @@ class VoiceHelpTest {
     }
 
     @Test fun startLanguageFollowsTheSavedChoiceThenThePhone() {
-        assertEquals("en", VoiceHelp.startTag("en", "te"))
+        assertEquals("en", VoiceHelp.startTag("en", "hi"))
+        assertEquals("hi", VoiceHelp.startTag("hi", "en"))
         assertEquals("hi", VoiceHelp.startTag(null, "hi"))
         assertEquals("en", VoiceHelp.startTag(null, "en"))
-        assertEquals("te", VoiceHelp.startTag(null, "fr"))
-        assertEquals("te", VoiceHelp.startTag("xx", "fr"))
+        assertEquals("en", VoiceHelp.startTag(null, "fr"))
+        assertEquals("en", VoiceHelp.startTag("xx", "fr"))
+    }
+
+    @Test fun anOldSavedTeluguChoiceFallsBackToTheDefault() {
+        // Older installs could save "te"; Bharosa now speaks only Hindi and English.
+        assertEquals("hi", VoiceHelp.startTag("te", "hi"))
+        assertEquals("en", VoiceHelp.startTag("te", "en"))
+        assertEquals("en", VoiceHelp.startTag("te-IN", "te"))
+        assertEquals("en", VoiceHelp.startTag("", "fr"))
     }
 }
