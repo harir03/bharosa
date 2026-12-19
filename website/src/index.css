@@ -109,7 +109,7 @@
     content: "";
     position: fixed;
     inset: 0;
-    z-index: -1;
+    z-index: 0; /* above the body's own colour; the app root comes later in the tree, so it paints on top */
     pointer-events: none;
     background-image:
       radial-gradient(circle, var(--grid-dot-major) 1.6px, transparent 2.2px),
@@ -120,8 +120,8 @@
       linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
     background-size: 80px 80px, 16px 16px, 80px 80px, 80px 80px, 16px 16px, 16px 16px;
     background-position: -40.5px -40.5px, -8.5px -8.5px, -1px -1px, -1px -1px, -1px -1px, -1px -1px;
-    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 40rem), rgba(0, 0, 0, 0.22) calc(50% - 30rem), rgba(0, 0, 0, 0.22) calc(50% + 30rem), #000 calc(50% + 40rem), #000 100%);
-    mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 40rem), rgba(0, 0, 0, 0.22) calc(50% - 30rem), rgba(0, 0, 0, 0.22) calc(50% + 30rem), #000 calc(50% + 40rem), #000 100%);
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 36rem), rgba(0, 0, 0, 0.25) calc(50% - 27rem), rgba(0, 0, 0, 0.25) calc(50% + 27rem), #000 calc(50% + 36rem), #000 100%);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 36rem), rgba(0, 0, 0, 0.25) calc(50% - 27rem), rgba(0, 0, 0, 0.25) calc(50% + 27rem), #000 calc(50% + 36rem), #000 100%);
   }
   @media (max-width: 1023px) {
     body::before {
