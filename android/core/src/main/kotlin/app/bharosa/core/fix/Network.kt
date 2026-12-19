@@ -20,12 +20,20 @@ data class NetState(
     val hasNetwork: Boolean,
     /** NET_CAPABILITY_VALIDATED on the active network: it actually reaches the internet. */
     val validated: Boolean,
+    /** The active network is mobile data (TRANSPORT_CELLULAR). */
+    val cellular: Boolean = false,
+    /** NetworkCapabilities.getLinkDownstreamBandwidthKbps: Android's own estimate; 0 when unknown. Needs no permission. */
+    val downKbps: Int = 0,
 )
 
-enum class NetCause { AIRPLANE, DATA_SAVER, NO_NETWORK, NO_INTERNET }
+enum class NetCause { AIRPLANE, DATA_SAVER, NO_NETWORK, NO_INTERNET,
+    /** Mobile data works but Android estimates it below [Network.SLOW_KBPS]: what a phone set to 2G only, or stuck on 2G, looks like. */
+    SLOW_NETWORK }
 
 /** Settings pages the app can open; Android has no public setter for any of these. */
-enum class NetPage { AIRPLANE, DATA_SAVER, INTERNET }
+enum class NetPage { AIRPLANE, DATA_SAVER, INTERNET,
+    /** The mobile network page, where 'Preferred network type' lives. */
+    NETWORK_MODE }
 
 data class NetPlan(
     val fault: Boolean,
@@ -44,9 +52,20 @@ data class NetPlan(
  * network is up (airplane mode with Wi-Fi on is normal and works). Data
  * Saver counts whenever it is on, because it stops other apps in the
  * background even when the phone is online. Order: airplane, no network,
- * connected without internet, Data Saver.
+ * connected without internet, Data Saver, then a very slow mobile network.
+ *
+ * The slow check (S4 "wrong network mode"): Android gives no app the
+ * preferred network type without READ_PHONE_STATE, so Bharosa reads only the
+ * bandwidth estimate. AOSP's default estimates (config_bandwidth_string_array)
+ * are about 24 kbps for GPRS/GSM, 70 for EDGE and 115 for UMTS, and several
+ * thousand for HSPA, LTE and 5G, so below [SLOW_KBPS] reads as 2G or early 3G.
+ * Newer builds measure the link instead, so a weak 4G signal can read slow
+ * too; the words say "as if" and the person decides. Untested on OriginOS.
  */
 object Network {
+    /** Below this, the mobile network counts as too slow (2G or early 3G). */
+    const val SLOW_KBPS = 500
+
     fun readout(s: NetState) = listOf(
         "Airplane mode: " + if (s.airplane) "ON" else "off",
         "Data Saver: " + when (s.dataSaver) {
@@ -59,18 +78,23 @@ object Network {
             s.validated -> "yes, internet reachable"
             else -> "yes, but no internet (not validated)"
         },
-    )
+    ) + if (s.hasNetwork && s.cellular) listOf("Mobile data speed (Android's estimate): " +
+        if (s.downKbps > 0) "${s.downKbps} kbps" else "unknown") else emptyList()
+
+    fun slow(s: NetState) = s.hasNetwork && s.validated && s.cellular && s.downKbps in 1 until SLOW_KBPS
 
     fun causes(s: NetState): List<NetCause> = buildList {
         if (!s.hasNetwork) add(if (s.airplane) NetCause.AIRPLANE else NetCause.NO_NETWORK)
         else if (!s.validated) add(NetCause.NO_INTERNET)
         if (s.dataSaver.on) add(NetCause.DATA_SAVER)
+        if (slow(s)) add(NetCause.SLOW_NETWORK)
     }
 
     fun page(c: NetCause): NetPage = when (c) {
         NetCause.AIRPLANE -> NetPage.AIRPLANE
         NetCause.DATA_SAVER -> NetPage.DATA_SAVER
         NetCause.NO_NETWORK, NetCause.NO_INTERNET -> NetPage.INTERNET
+        NetCause.SLOW_NETWORK -> NetPage.NETWORK_MODE
     }
 
     fun decide(s: NetState): NetPlan {
@@ -96,6 +120,9 @@ object Network {
         NetCause.NO_INTERNET -> Tri("The phone is connected, but the internet is not reaching it. Shall I open the internet controls?",
             "फ़ोन जुड़ा है, पर इंटरनेट नहीं आ रहा। क्या मैं इंटरनेट सेटिंग खोलूँ?",          // needs native check
             "ఫోన్ కనెక్ట్ అయ్యింది, కానీ ఇంటర్నెట్ రావట్లేదు. ఇంటర్నెట్ సెట్టింగ్ తెరవమంటారా?") // needs native check
+        NetCause.SLOW_NETWORK -> Tri("The mobile internet is very slow, as if the phone is set to 2G only. Shall I open the mobile network settings?",
+            "मोबाइल इंटरनेट बहुत धीमा है, जैसे फ़ोन सिर्फ़ 2G पर सेट हो। क्या मैं मोबाइल नेटवर्क सेटिंग खोलूँ?",          // needs native check
+            "మొబైల్ ఇంటర్నెట్ చాలా నెమ్మదిగా ఉంది, ఫోన్ 2G కి మాత్రమే సెట్ అయినట్టు. మొబైల్ నెట్‌వర్క్ సెట్టింగ్ తెరవమంటారా?") // needs native check
         null -> Tri("Internet looks fine. Data Saver is off.", "इंटरनेट ठीक है। डेटा सेवर बंद है।",
             "ఇంటర్నెట్ బాగానే ఉంది. డేటా సేవర్ ఆఫ్‌లో ఉంది.")
     }
@@ -109,6 +136,9 @@ object Network {
         NetPage.INTERNET -> Tri("Turn on mobile data or Wi-Fi on this panel.",
             "इस पैनल पर मोबाइल डेटा या वाई-फ़ाई चालू कीजिए।",      // needs native check
             "ఈ ప్యానెల్‌లో మొబైల్ డేటా లేదా వై-ఫై ఆన్ చేయండి.")    // needs native check
+        NetPage.NETWORK_MODE -> Tri("Tap Preferred network type, then choose the 5G or 4G option.",
+            "'Preferred network type' दबाइए, फिर 5G या 4G चुनिए।",                       // needs native check
+            "'Preferred network type' నొక్కి, 5G లేదా 4G ఎంచుకోండి.")                    // needs native check
     }
 
     /**
@@ -128,13 +158,28 @@ object Network {
                 guide(p), wantChecked = false)),
             done = Tri("Done. Airplane mode is off.", "हो गया। एयरप्लेन मोड बंद है।", "అయిపోయింది. ఎయిర్‌ప్లేన్ మోడ్ ఆఫ్ అయ్యింది.")) // needs native check (hi, te)
         NetPage.INTERNET -> null
+        // Two steps: the row, then the recommended option. A phone that lists several
+        // options with no "(recommended)" one gets the spoken step and no ring on step 2.
+        NetPage.NETWORK_MODE -> app.bharosa.core.access.GuideWant(
+            steps = listOf(
+                app.bharosa.core.access.GuideStep(
+                    listOf("Preferred network type", "Network mode", "Preferred network", "पसंदीदा नेटवर्क प्रकार", "నెట్‌వర్క్ మోడ్"),
+                    guide(p)),
+                app.bharosa.core.access.GuideStep(
+                    listOf("5G (recommended)", "4G (recommended)", "LTE (recommended)",
+                        "5G/LTE/3G/2G (auto connect)", "5G/4G/3G/2G (auto)", "LTE/3G/2G (auto connect)", "4G/3G/2G (auto)"),
+                    Tri("Choose this one.", "यह वाला चुनिए।", "ఇది ఎంచుకోండి."),                // needs native check (hi, te)
+                    wantChecked = true),
+            ),
+            done = Tri("Done. The phone can use 4G and 5G again.", "हो गया। फ़ोन फिर से 4G और 5G ले सकता है।",
+                "అయిపోయింది. ఫోన్ మళ్ళీ 4G, 5G వాడగలదు.")) // needs native check (hi, te)
     }
 
     /** Re-read after the person used the page. */
     fun verify(after: NetState): Verdict {
         val left = causes(after)
         val r = if (left.isEmpty()) Result.PASS else Result.FAIL
-        return Verdict(r, listOf(Common.verifyLine(r, if (left.isEmpty()) "online, Data Saver off" else "still: " + left.joinToString())),
+        return Verdict(r, listOf(Common.verifyLine(r, if (left.isEmpty()) "online, Data Saver off, network not slow" else "still: " + left.joinToString())),
             if (r == Result.PASS) Tri("The internet is working now.", "अब इंटरनेट चल रहा है।", "ఇప్పుడు ఇంటర్నెట్ పనిచేస్తోంది.") // needs native check (hi, te)
             else say(left.first()))
     }

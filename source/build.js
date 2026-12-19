@@ -227,8 +227,8 @@ async function icon(Comp, color, px = 256) {
     T(s, "ON THE PHONE  ·  NOTHING LEAVES THE DEVICE", { x: 0.9, y: 1.72, w: 6, h: 0.3, fontSize: 12, bold: true, color: C.text2, charSpacing: 1 });
     const steps = [
       [fa.FaMicrophone, "1  Listen", "IndicConformer speech recognition for Telugu and Hindi, on the CPU"],
-      [fa.FaBrain, "2  Plan", "Small model on the NPU turns the request into a tested recipe and its details"],
-      [fa.FaHandPointer, "3  Act", "Intents and settings first, then AppFunctions; screen taps only as a last resort"],
+      [fa.FaBrain, "2  Plan", "Gemma 4 E2B on the phone turns the request into a tested recipe and its details"],
+      [fa.FaHandPointer, "3  Act", "Intents and settings first; where it may not press, it points at the button and says the step"],
       [fa.FaShieldAlt, "4  Check", "Reads the setting or screen again to confirm; asks a spoken yes for risky steps; logs undo"],
       [fa.FaVolumeUp, "5  Speak", "Text to speech and large captions narrate every step"],
     ];
@@ -255,7 +255,7 @@ async function icon(Comp, color, px = 256) {
       T(s, b, { x: x + 0.65, y: 5.78, w: 3.3, h: 1.0, fontSize: 12, color: C.accent4 });
       x += 4.1;
     }
-    s.addNotes("Recipes come first and the model second. The model reads the transcript and returns a recipe name and slots as JSON from a fixed list, about 20 to 40 output tokens. That keeps answers fast, keeps heat down and keeps Bharosa inside Google Play's rule against AI that plans and acts through accessibility on its own. Executors then run the recipe in this order: Android intents and Settings panels, settings writes, AppFunctions of other apps, and accessibility taps only where no API exists, with a screen check after each tap.");
+    s.addNotes("Recipes come first and the model second. The model reads the transcript and returns a recipe name and slots as JSON from a fixed list, about 20 to 40 output tokens. That keeps answers fast, keeps heat down and keeps Bharosa inside Google Play's rule against AI that plans and acts through accessibility on its own. Executors then run the recipe in this order: Android intents and Settings panels, settings writes, AppFunctions of other apps, and accessibility taps only where no API exists, with a screen check after each tap. Where Bharosa may not press a button, it rings it in yellow, draws an arrow to it and says the step aloud, then checks the screen changed (guided mode).");
   }
 
   // 7. Stack and integration architecture
@@ -265,10 +265,10 @@ async function icon(Comp, color, px = 256) {
     const layers = [
       ["Way in", C.background2, [["Side key*", "Bharosa as default digital assistant"], ["Home-screen tile", "Big, one tap"], ["Floating mic", "Always in reach"]]],
       ["Hear and speak", C.background2, [["Speech in", "Silero VAD, then IndicConformer via sherpa-onnx, on the CPU"], ["Telugu model*", "600M file; quality with elders untested"], ["Speech out", "Android TTS in Telugu and Hindi; Piper fallback"]]],
-      ["Understand", C.text1, [["Planner", "Qwen3 1.7B, Q4_0, llama.cpp on the Hexagon NPU"], ["Plan B", "Gemma 4 E2B, LiteRT-LM on the GPU"], ["Output", "Recipe name and slots as JSON, 20 to 40 tokens"]]],
-      ["Check and do", C.background2, [["Risk gate", "Spoken yes for send, pay, delete, call, share"], ["1  Intents", "Alarm, calendar, maps, Settings panels"], ["2  Settings writes", "Secure settings, granted over adb"], ["3  AppFunctions", "Other apps' functions"], ["4  Accessibility", "Last resort, screen checked"]]],
+      ["Understand", C.text1, [["Planner", "Gemma 4 E2B, LiteRT-LM, GPU then CPU"], ["Plan B", "Keyword matcher, then big buttons"], ["Output", "Recipe name and slots as JSON, 20 to 40 tokens"]]],
+      ["Check and do", C.background2, [["Risk gate", "Spoken yes for send, pay, delete, call, share"], ["1  Intents", "Alarm, calendar, maps, Settings panels"], ["2  Settings writes", "Secure settings, granted over adb"], ["3  AppFunctions", "Other apps' functions"], ["4  Accessibility", "Presses, or shows you where"]]],
       ["Built in and measured", C.background2, [["AppFunctions out", "Every recipe callable by vivo's agent*"], ["On-screen meter", "Time per stage, battery, °C, RAM"], ["HackTracker", "iQOO's own logs, side by side"]]],
-      ["iQOO 16 hardware", C.background2, [["Snapdragon 8 Elite Extreme Gen 6*", "NPU for the model, CPU for speech, no public LLM numbers yet"], ["Memory", "About 2 to 3 GB, only while listening"]]],
+      ["iQOO 16 hardware", C.background2, [["Snapdragon 8 Elite Extreme Gen 6*", "GPU for the model, CPU for speech, no public LLM numbers yet"], ["Memory", "About 2 to 3 GB, only while listening"]]],
     ];
     const y0 = 1.42, rh = 0.8, rg = 0.08, lx = 0.6, lw = 2.2, cx0 = 2.95, cw = 9.8;
     layers.forEach(([label, fill, chips], r) => {
@@ -285,7 +285,7 @@ async function icon(Comp, color, px = 256) {
       });
     });
     T(s, "* Assumed or untested: side-key access and AppFunction support in India's OriginOS, Telugu speech quality, and model speed on the iQOO 16 chip.", { x: 0.6, y: 6.7, w: 12.1, h: 0.26, fontSize: 10, italic: true, color: C.accent4 });
-    s.addNotes("Bharosa is a normal Kotlin Android app that runs fully offline. Proven: the Android assistant role API, IndicConformer running on Android through sherpa-onnx (Hindi: 14.2% word error on a small FLEURS test, one sentence decoded in 236 ms on a phone CPU), Qwen3 1.7B on the Hexagon NPU through llama.cpp, and the Android intents, settings and AppFunctions APIs. Assumed or untested: whether OriginOS India lets the side key open Bharosa; Telugu accuracy (the 120M Telugu model scored 45% word error on field clips, so we use the 600M file and will test it with elderly speakers before quoting a number); and speed on the iQOO 16's new chip. The llama.cpp path needs no per-chip file, and the same model file runs on the CPU as a fallback. Utterances are capped at about 10 seconds to keep speech memory near 350 MB.");
+    s.addNotes("Bharosa is a normal Kotlin Android app that runs fully offline. Proven: the Android assistant role API, IndicConformer running on Android through sherpa-onnx (Hindi: 14.2% word error on a small FLEURS test, one sentence decoded in 236 ms on a phone CPU), the Android intents, settings and AppFunctions APIs, and Gemma 4 E2B (Apache-2.0) running through LiteRT-LM on phone GPUs in Google's own published numbers; we have not run it on a phone ourselves yet. Assumed or untested: whether OriginOS India lets the side key open Bharosa; Telugu accuracy (the 120M Telugu model scored 45% word error on field clips, so we use the 600M file and will test it with elderly speakers before quoting a number); and speed on the iQOO 16's new chip. LiteRT-LM tries the GPU first and falls back to the CPU with the same model file, and if no model loads, the keyword matcher still picks the recipe. Utterances are capped at about 10 seconds to keep speech memory near 350 MB.");
   }
 
   // 8. Performance
@@ -296,8 +296,8 @@ async function icon(Comp, color, px = 256) {
     T(s, "PUBLIC NUMBERS ON LAST YEAR'S SNAPDRAGON CHIP", { x: 0.9, y: 1.75, w: 5.6, h: 0.3, fontSize: 12, bold: true, color: C.text2, charSpacing: 1 });
     const ref = [
       ["Speech in", "IndicConformer, Hindi, phone CPU", "236 ms a sentence"],
-      ["Planner", "Qwen3 1.7B on the NPU", "45 tokens/s"],
-      ["Plan B", "Gemma 4 E2B on the GPU", "52 tokens/s"],
+      ["Planner", "Gemma 4 E2B on the GPU", "52 tokens/s"],
+      ["Plan B", "Keyword matcher, no model", "always ships"],
       ["Heat", "8B model on the iQOO 15, 34.6 → 47.5 °C", "11.8 → 5.3 tokens/s"],
     ];
     let y = 2.2;
@@ -317,10 +317,10 @@ async function icon(Comp, color, px = 256) {
     });
     T(s, "OUR TARGETS ON THE iQOO 16, NOT RESULTS YET", { x: 6.95, y: 5.45, w: 5.8, h: 0.3, fontSize: 11, bold: true, color: C.accent1, charSpacing: 1 });
     card(s, 0.6, 5.55, 6.1, 1.2, C.text1);
-    const keep = ["Model loads when the mic opens and unloads after 60 s idle", "NPU for the model, CPU for speech; nothing runs with the mic closed", "We run 20 tasks back to back and show the battery and peak heat"];
+    const keep = ["Model loads when the mic opens and unloads after 60 s idle", "GPU for the model, CPU for speech; nothing runs with the mic closed", "We run 20 tasks back to back and show the battery and peak heat"];
     T(s, keep.map((t, i) => ({ text: t, options: { bullet: true, breakLine: i < keep.length - 1 } })), { x: 0.85, y: 5.62, w: 5.7, h: 1.08, fontSize: 12, color: C.background1, paraSpaceAfter: 2, valign: "middle" });
     T(s, "Our meter on the phone shows each stage's time, battery and temperature, beside HackTracker.", { x: 6.95, y: 5.8, w: 5.8, h: 0.6, fontSize: 13, color: C.accent4 });
-    s.addNotes("60 of the 100 finale points depend on how Bharosa runs on the iQOO 16: working on the phone 30, AI and phone use 20, HackTracker 10. Sources for the left-hand numbers: IndicConformer Hindi decode of 236 ms on a OnePlus CPU (community pack); Qwen3 1.7B Q4_0 at 45.1 tokens per second on the Hexagon NPU of a POCO F8 Ultra with Snapdragon 8 Elite Gen 5 (PocketPal leaderboard); Gemma 4 E2B at 52 tokens per second and 0.3 s to first token on the GPU of a Galaxy S26 Ultra (Google's LiteRT-LM page); MeshAI's 8B model slowing from 11.8 to 5.3 tokens per second as an iQOO 15 heated from 34.6 to 47.5 °C. The iQOO 16 uses the newer Snapdragon 8 Elite Extreme Gen 6, which has no public LLM numbers yet, so these are our floor, not a claim. The four numbers on the right are targets. Before the demo we will run 20 tasks back to back and quote the battery and peak temperature from our own log.");
+    s.addNotes("60 of the 100 finale points depend on how Bharosa runs on the iQOO 16: working on the phone 30, AI and phone use 20, HackTracker 10. Sources for the left-hand numbers: IndicConformer Hindi decode of 236 ms on a OnePlus CPU (community pack); Gemma 4 E2B at 52 tokens per second and 0.3 s to first token on the GPU of a Galaxy S26 Ultra (Google's LiteRT-LM page); MeshAI's 8B model slowing from 11.8 to 5.3 tokens per second as an iQOO 15 heated from 34.6 to 47.5 °C. The iQOO 16 uses the newer Snapdragon 8 Elite Extreme Gen 6, which has no public LLM numbers yet, so these are our floor, not a claim. The four numbers on the right are targets. Before the demo we will run 20 tasks back to back and quote the battery and peak temperature from our own log.");
   }
 
   // 9. Demo
@@ -441,7 +441,7 @@ async function icon(Comp, color, px = 256) {
     const s = pres.addSlide({ masterName: "Title only", sectionTitle: "Why it matters" });
     s.addText("Feasibility: a narrow first version, tuned on the iQOO 16", { placeholder: "title" });
     const stages = [
-      ["16 to 20 Dec", "Round 2 prototype", "5 fixes and 5 tasks end to end. Test Qwen3 and Gemma on 30 Telugu and Hindi requests, and Telugu speech with elderly speakers."],
+      ["16 to 20 Dec", "Round 2 prototype", "5 fixes and 5 tasks end to end. Test Gemma 4 E2B on 30 Telugu and Hindi requests, and Telugu speech with elderly speakers."],
       ["26 to 27 Dec", "Finale build", "Tune to the iQOO 16 and its Settings screens. 10 fixes and 10 tasks, 20-task battery and heat run, big-screen readout."],
       ["After the Cup", "Toward OriginOS", "Offer the recipe library to vivo as AppFunctions. Add Tamil, Kannada and Marathi. Pilot with senior groups."],
     ];
@@ -457,7 +457,7 @@ async function icon(Comp, color, px = 256) {
     T(s, "Risks we plan for", { x: 0.6, y: 4.2, w: 6, h: 0.4, fontSize: 17, bold: true });
     const risks = [
       [fa.FaLanguage, "Telugu speech is untested", "Use the 600M Telugu model and test it with elders before quoting a number."],
-      [fa.FaMicrochip, "The iQOO 16 chip is new", "llama.cpp needs no per-chip file, and the CPU fallback always ships."],
+      [fa.FaMicrochip, "The iQOO 16 chip is new", "LiteRT-LM falls back from GPU to CPU, and the keyword matcher always ships."],
       [fa.FaStore, "Play and Android rules", "The model only picks tested recipes; adb grants on the demo phone."],
       [fa.FaExclamationTriangle, "A wrong step", "Screen checked after each tap, and a spoken yes before risky ones."],
     ];
@@ -469,7 +469,7 @@ async function icon(Comp, color, px = 256) {
       T(s, b, { x: x + 0.22, y: 5.6, w: 2.55, h: 1.0, fontSize: 12, color: C.accent4 });
       x += 3.077;
     }
-    s.addNotes("Version one is deliberately narrow: ten phone problems and ten everyday tasks, each a tested recipe. Risks: Telugu speech accuracy is unproven (the small Telugu model scored 45% word error on field clips); the iQOO 16 chip has no public LLM numbers and vendor NPU bundles are built per chip; Google Play bans AI that acts through accessibility on its own, Android 17 Advanced Protection switches such apps off, and Android 16 lets banking screens hide from them, so Bharosa opens banking apps and stops. A sideloaded app needs 'Allow restricted settings' before accessibility can be turned on. The finale phone is handed over only at check-in, so tuning to its screens is planned for the 30-hour build.");
+    s.addNotes("Version one is deliberately narrow: ten phone problems and ten everyday tasks, each a tested recipe. Risks: Telugu speech accuracy is unproven (the small Telugu model scored 45% word error on field clips); the iQOO 16 chip has no public LLM numbers, so the model runs on the GPU with a CPU fallback and the keyword matcher behind it; Google Play bans AI that acts through accessibility on its own, Android 17 Advanced Protection switches such apps off, and Android 16 lets banking screens hide from them, so Bharosa opens banking apps and stops. A sideloaded app needs 'Allow restricted settings' before accessibility can be turned on. The finale phone is handed over only at check-in, so tuning to its screens is planned for the 30-hour build.");
   }
 
   // 14. Team (dark)

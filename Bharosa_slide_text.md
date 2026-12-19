@@ -121,8 +121,8 @@ ON THE PHONE  ·  NOTHING LEAVES THE DEVICE
 4  Check
 5  Speak
 IndicConformer speech recognition for Telugu and Hindi, on the CPU
-Small model on the NPU turns the request into a tested recipe and its details
-Intents and settings first, then AppFunctions; screen taps only as a last resort
+Gemma 4 E2B on the phone turns the request into a tested recipe and its details
+Intents and settings first; where it may not press, it points at the button and says the step
 Reads the setting or screen again to confirm; asks a spoken yes for risky steps; logs undo
 Text to speech and large captions narrate every step
 Recipes first, model second
@@ -137,7 +137,7 @@ If a screen is not what the recipe expects, Bharosa finds buttons by label and p
 6
 
 ### Notes:
-Recipes come first and the model second. The model reads the transcript and returns a recipe name and slots as JSON from a fixed list, about 20 to 40 output tokens. That keeps answers fast, keeps heat down and keeps Bharosa inside Google Play's rule against AI that plans and acts through accessibility on its own. Executors then run the recipe in this order: Android intents and Settings panels, settings writes, AppFunctions of other apps, and accessibility taps only where no API exists, with a screen check after each tap.
+Recipes come first and the model second. The model reads the transcript and returns a recipe name and slots as JSON from a fixed list, about 20 to 40 output tokens. That keeps answers fast, keeps heat down and keeps Bharosa inside Google Play's rule against AI that plans and acts through accessibility on its own. Executors then run the recipe in this order: Android intents and Settings panels, settings writes, AppFunctions of other apps, and accessibility taps only where no API exists, with a screen check after each tap. Where Bharosa may not press a button, it rings it in yellow, draws an arrow to it and says the step aloud, then checks the screen changed (guided mode).
 
 <!-- Slide number: 7 -->
 Tech stack and how it plugs into the phone
@@ -159,8 +159,8 @@ Understand
 Planner
 Plan B
 Output
-Qwen3 1.7B, Q4_0, llama.cpp on the Hexagon NPU
-Gemma 4 E2B, LiteRT-LM on the GPU
+Gemma 4 E2B, LiteRT-LM, GPU then CPU
+Keyword matcher, then big buttons
 Recipe name and slots as JSON, 20 to 40 tokens
 Check and do
 Risk gate
@@ -172,7 +172,7 @@ Spoken yes for send, pay, delete, call, share
 Alarm, calendar, maps, Settings panels
 Secure settings, granted over adb
 Other apps' functions
-Last resort, screen checked
+Presses, or shows you where
 Built in and measured
 AppFunctions out
 On-screen meter
@@ -183,13 +183,13 @@ iQOO's own logs, side by side
 iQOO 16 hardware
 Snapdragon 8 Elite Extreme Gen 6*
 Memory
-NPU for the model, CPU for speech, no public LLM numbers yet
+GPU for the model, CPU for speech, no public LLM numbers yet
 About 2 to 3 GB, only while listening
 * Assumed or untested: side-key access and AppFunction support in India's OriginOS, Telugu speech quality, and model speed on the iQOO 16 chip.
 7
 
 ### Notes:
-Bharosa is a normal Kotlin Android app that runs fully offline. Proven: the Android assistant role API, IndicConformer running on Android through sherpa-onnx (Hindi: 14.2% word error on a small FLEURS test, one sentence decoded in 236 ms on a phone CPU), Qwen3 1.7B on the Hexagon NPU through llama.cpp, and the Android intents, settings and AppFunctions APIs. Assumed or untested: whether OriginOS India lets the side key open Bharosa; Telugu accuracy (the 120M Telugu model scored 45% word error on field clips, so we use the 600M file and will test it with elderly speakers before quoting a number); and speed on the iQOO 16's new chip. The llama.cpp path needs no per-chip file, and the same model file runs on the CPU as a fallback. Utterances are capped at about 10 seconds to keep speech memory near 350 MB.
+Bharosa is a normal Kotlin Android app that runs fully offline. Proven: the Android assistant role API, IndicConformer running on Android through sherpa-onnx (Hindi: 14.2% word error on a small FLEURS test, one sentence decoded in 236 ms on a phone CPU), the Android intents, settings and AppFunctions APIs, and Gemma 4 E2B (Apache-2.0) running through LiteRT-LM on phone GPUs in Google's own published numbers; we have not run it on a phone ourselves yet. Assumed or untested: whether OriginOS India lets the side key open Bharosa; Telugu accuracy (the 120M Telugu model scored 45% word error on field clips, so we use the 600M file and will test it with elderly speakers before quoting a number); and speed on the iQOO 16's new chip. LiteRT-LM tries the GPU first and falls back to the CPU with the same model file, and if no model loads, the keyword matcher still picks the recipe. Utterances are capped at about 10 seconds to keep speech memory near 350 MB.
 
 <!-- Slide number: 8 -->
 On-device performance: reference numbers and our targets
@@ -202,11 +202,11 @@ IndicConformer, Hindi, phone CPU
 cloud calls, every request
 to hear the request
 Planner
-Qwen3 1.7B on the NPU
-45 tokens/s
-Plan B
 Gemma 4 E2B on the GPU
 52 tokens/s
+Plan B
+Keyword matcher, no model
+always ships
 < 1 s
 1 to 5 s
 Heat
@@ -217,13 +217,13 @@ to carry it out
 Small models with short answers stay fast; big ones slow as the phone heats.
 OUR TARGETS ON THE iQOO 16, NOT RESULTS YET
 Model loads when the mic opens and unloads after 60 s idle
-NPU for the model, CPU for speech; nothing runs with the mic closed
+GPU for the model, CPU for speech; nothing runs with the mic closed
 We run 20 tasks back to back and show the battery and peak heat
 Our meter on the phone shows each stage's time, battery and temperature, beside HackTracker.
 8
 
 ### Notes:
-60 of the 100 finale points depend on how Bharosa runs on the iQOO 16: working on the phone 30, AI and phone use 20, HackTracker 10. Sources for the left-hand numbers: IndicConformer Hindi decode of 236 ms on a OnePlus CPU (community pack); Qwen3 1.7B Q4_0 at 45.1 tokens per second on the Hexagon NPU of a POCO F8 Ultra with Snapdragon 8 Elite Gen 5 (PocketPal leaderboard); Gemma 4 E2B at 52 tokens per second and 0.3 s to first token on the GPU of a Galaxy S26 Ultra (Google's LiteRT-LM page); MeshAI's 8B model slowing from 11.8 to 5.3 tokens per second as an iQOO 15 heated from 34.6 to 47.5 °C. The iQOO 16 uses the newer Snapdragon 8 Elite Extreme Gen 6, which has no public LLM numbers yet, so these are our floor, not a claim. The four numbers on the right are targets. Before the demo we will run 20 tasks back to back and quote the battery and peak temperature from our own log.
+60 of the 100 finale points depend on how Bharosa runs on the iQOO 16: working on the phone 30, AI and phone use 20, HackTracker 10. Sources for the left-hand numbers: IndicConformer Hindi decode of 236 ms on a OnePlus CPU (community pack); Gemma 4 E2B at 52 tokens per second and 0.3 s to first token on the GPU of a Galaxy S26 Ultra (Google's LiteRT-LM page); MeshAI's 8B model slowing from 11.8 to 5.3 tokens per second as an iQOO 15 heated from 34.6 to 47.5 °C. The iQOO 16 uses the newer Snapdragon 8 Elite Extreme Gen 6, which has no public LLM numbers yet, so these are our floor, not a claim. The four numbers on the right are targets. Before the demo we will run 20 tasks back to back and quote the battery and peak temperature from our own log.
 
 <!-- Slide number: 9 -->
 The demo: a judge breaks the phone, Bharosa fixes it offline
@@ -320,7 +320,7 @@ AFTER THE CUP
 Round 2 prototype
 Finale build
 Toward OriginOS
-5 fixes and 5 tasks end to end. Test Qwen3 and Gemma on 30 Telugu and Hindi requests, and Telugu speech with elderly speakers.
+5 fixes and 5 tasks end to end. Test Gemma 4 E2B on 30 Telugu and Hindi requests, and Telugu speech with elderly speakers.
 Tune to the iQOO 16 and its Settings screens. 10 fixes and 10 tasks, 20-task battery and heat run, big-screen readout.
 Offer the recipe library to vivo as AppFunctions. Add Tamil, Kannada and Marathi. Pilot with senior groups.
 Risks we plan for
@@ -333,13 +333,13 @@ A wrong step
 ![preencoded.png](icon274)
 ![preencoded.png](icon278)
 Use the 600M Telugu model and test it with elders before quoting a number.
-llama.cpp needs no per-chip file, and the CPU fallback always ships.
+LiteRT-LM falls back from GPU to CPU, and the keyword matcher always ships.
 The model only picks tested recipes; adb grants on the demo phone.
 Screen checked after each tap, and a spoken yes before risky ones.
 13
 
 ### Notes:
-Version one is deliberately narrow: ten phone problems and ten everyday tasks, each a tested recipe. Risks: Telugu speech accuracy is unproven (the small Telugu model scored 45% word error on field clips); the iQOO 16 chip has no public LLM numbers and vendor NPU bundles are built per chip; Google Play bans AI that acts through accessibility on its own, Android 17 Advanced Protection switches such apps off, and Android 16 lets banking screens hide from them, so Bharosa opens banking apps and stops. A sideloaded app needs 'Allow restricted settings' before accessibility can be turned on. The finale phone is handed over only at check-in, so tuning to its screens is planned for the 30-hour build.
+Version one is deliberately narrow: ten phone problems and ten everyday tasks, each a tested recipe. Risks: Telugu speech accuracy is unproven (the small Telugu model scored 45% word error on field clips); the iQOO 16 chip has no public LLM numbers, so the model runs on the GPU with a CPU fallback and the keyword matcher behind it; Google Play bans AI that acts through accessibility on its own, Android 17 Advanced Protection switches such apps off, and Android 16 lets banking screens hide from them, so Bharosa opens banking apps and stops. A sideloaded app needs 'Allow restricted settings' before accessibility can be turned on. The finale phone is handed over only at check-in, so tuning to its screens is planned for the 30-hour build.
 
 <!-- Slide number: 14 -->
 The team

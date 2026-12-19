@@ -92,6 +92,8 @@ object Read {
             dataSaver = dataSaver(cm.restrictBackgroundStatus),
             hasNetwork = active != null,
             validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
+            cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true,
+            downKbps = caps?.linkDownstreamBandwidthKbps ?: 0,
         )
     }
 
@@ -263,6 +265,8 @@ object Intents {
         NetPage.DATA_SAVER -> listOf(Intent("android.settings.DATA_SAVER_SETTINGS"),   // AOSP page, not a public constant
             Intent(Settings.ACTION_DATA_USAGE_SETTINGS), Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
         NetPage.INTERNET -> listOf(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY), Intent(Settings.ACTION_WIRELESS_SETTINGS))
+        // AOSP opens the mobile network page (with 'Preferred network type') for DATA_ROAMING_SETTINGS. Untested on OriginOS.
+        NetPage.NETWORK_MODE -> listOf(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS))
     }
 
     /** The app's own info page (battery is one tap in), then Android's list of battery-optimised apps. */

@@ -73,4 +73,47 @@ class NetworkTest {
             if (!net) assertEquals(if (a) NetCause.AIRPLANE else NetCause.NO_NETWORK, p.causes.first(), "$s")
         }
     }
+
+    // ---- slow mobile network (S4 "wrong network mode") ----
+    private fun cell(kbps: Int, saver: DataSaverStatus = DataSaverStatus.DISABLED, cellular: Boolean = true) =
+        NetState(airplane = false, dataSaver = saver, hasNetwork = true, validated = true, cellular = cellular, downKbps = kbps)
+
+    @Test fun slowMobileDataReadsAs2gOnly() {
+        val p = Network.decide(cell(70))
+        assertEquals(listOf(NetCause.SLOW_NETWORK), p.causes)
+        assertEquals(NetPage.NETWORK_MODE, p.page)
+        assertTrue(p.say.en.contains("2G only"))
+        assertTrue(p.readout.any { it == "Mobile data speed (Android's estimate): 70 kbps" })
+        assertEquals(Network.guide(NetPage.NETWORK_MODE), p.guide)
+    }
+
+    @Test fun fastOrUnknownOrWifiIsNotSlow() {
+        assertFalse(Network.decide(cell(30_000)).fault)              // LTE estimate
+        assertFalse(Network.decide(cell(Network.SLOW_KBPS)).fault)    // the line itself is not slow
+        assertFalse(Network.decide(cell(0)).fault)                   // unknown: no guess
+        assertFalse(Network.decide(cell(70, cellular = false)).fault) // a slow Wi-Fi is not a network-mode fault
+        assertTrue(Network.readout(cell(0)).any { it.endsWith("unknown") })
+        assertTrue(Network.readout(cell(70, cellular = false)).none { it.startsWith("Mobile data speed") })
+    }
+
+    @Test fun dataSaverComesBeforeSlowAndVerifyNamesWhatIsLeft() {
+        val p = Network.decide(cell(70, saver = DataSaverStatus.ENABLED))
+        assertEquals(listOf(NetCause.DATA_SAVER, NetCause.SLOW_NETWORK), p.causes)
+        assertEquals(NetPage.DATA_SAVER, p.page)
+        val left = Network.verify(cell(70))
+        assertEquals(Result.FAIL, left.result)
+        assertTrue(left.say.en.contains("2G only"))
+        assertEquals(Result.PASS, Network.verify(cell(30_000)).result)
+    }
+
+    @Test fun networkModeGuideHasTheRowThenTheRecommendedOption() {
+        val w = Network.guideWant(NetPage.NETWORK_MODE)!!
+        assertEquals(2, w.steps.size)
+        assertNull(w.steps[0].wantChecked)
+        assertEquals(true, w.steps[1].wantChecked)
+        // "4G (recommended)" must not also match a plain "4G" row, or the ring would be ambiguous.
+        assertTrue(app.bharosa.core.access.Finder.labelMatches("4G (recommended)", w.steps[1].labels))
+        assertFalse(app.bharosa.core.access.Finder.labelMatches("4G", w.steps[1].labels))
+        assertFalse(app.bharosa.core.access.Finder.labelMatches("2G", w.steps[1].labels))
+    }
 }

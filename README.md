@@ -16,6 +16,13 @@ Shortlisted for Round 2, the prototype round. The five links (prototype, demo vi
 
 The build plan in simple steps, with the tool for each step, is under [Implementation plan](#implementation-plan-in-simple-steps) below.
 
+### Build status (19 Dec 2026, branch `build/prototype-1`)
+
+- **App:** Kotlin, Android 10 to 16 (target API 36), no INTERNET permission. 12 recipes (7 fixes, 5 everyday tasks). Every change asks a spoken or tapped yes first, and Undo puts a change back without asking for 30 minutes.
+- **New since 18 Dec:** Gemma 4 E2B as the recipe picker (Apache-2.0, through LiteRT-LM; the cloud-built APK leaves it out and picks with keywords), guided mode (a yellow ring, an arrow and a spoken step where Bharosa may not press a button itself), a slow-network check, and an elder-first look on the phone's own light or dark theme.
+- **Checked here:** 470 JVM tests pass, and the app sources compile against Android 16. [`docs/FEATURE_CHECKLIST.md`](docs/FEATURE_CHECKLIST.md) marks every presented feature as tested here (23), built but only checkable on a phone (56), not built (12) or a claim or plan (20).
+- **Not yet:** the app has not been run on a phone or emulator, Hindi and Telugu lines need a native speaker's check, and the model has not been timed on a phone.
+
 ## How Bharosa works
 
 ![How one request moves through Bharosa, and which open-source tool does each step](docs/img/architecture.svg)
@@ -45,9 +52,9 @@ Each tool below was checked for licence, network use and size in [`docs/OSS_REVI
 | --- | --- | --- | --- |
 | 2, 3, 9 | sherpa-onnx (Apache-2.0) | Runs the speech detector, the speech-to-text model and the backup voice, all offline | [#2](https://github.com/harir03/bharosa/issues/2) |
 | 4a | LiteRT-LM (Apache-2.0) | Runs Gemma 4 E2B on the phone's GPU (CPU if not), and limits its answer to our recipe JSON | [#6](https://github.com/harir03/bharosa/issues/6) |
-| 4a | llama-bro, core modules only (Apache-2.0) | Kotlin wrapper so the app can call llama.cpp; also opens the NPU path for the Final | [#4](https://github.com/harir03/bharosa/issues/4) |
-| 4a | SmolChat's `smollm` module (Apache-2.0) | Backup Kotlin wrapper if llama-bro gives trouble | [#5](https://github.com/harir03/bharosa/issues/5) |
-| 4a, plan B | LiteRT-LM with Gemma 4 (Apache-2.0 code; Gemma 4 licence still to re-check) | Second way to run a model if llama.cpp is too slow | [#6](https://github.com/harir03/bharosa/issues/6) |
+| 4a | llama-bro, core modules only (Apache-2.0) | Kotlin wrapper for llama.cpp. Not used in the build since 18 Dec, when Gemma 4 E2B on LiteRT-LM replaced Qwen3 | [#4](https://github.com/harir03/bharosa/issues/4) |
+| 4a | SmolChat's `smollm` module (Apache-2.0) | Backup llama.cpp wrapper. Not used in the build since 18 Dec | [#5](https://github.com/harir03/bharosa/issues/5) |
+| 4a | Gemma 4 E2B (Apache-2.0, checked 18 Dec on its model card) | The model LiteRT-LM runs; `gemma-4-E2B-it.litertlm`, 2.58 GB, copied to the phone with adb | [#6](https://github.com/harir03/bharosa/issues/6) |
 | 4 | Ideas from Google's gallery app (FunctionGemma) | Shows how a small model picks one action from a list; we copy the idea, not the app | [#7](https://github.com/harir03/bharosa/issues/7) |
 | 4b | Sentence-Embeddings-Android + multilingual-e5-small | Picks a recipe by meaning without a language model | [#8](https://github.com/harir03/bharosa/issues/8) |
 | 7 | Shizuku API (optional) | Lets some settings change without accessibility, but needs setup after each reboot | [#9](https://github.com/harir03/bharosa/issues/9) |

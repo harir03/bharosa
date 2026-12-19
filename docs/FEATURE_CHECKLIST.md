@@ -18,8 +18,8 @@ Rows that say *Plan:* (added 17 Dec by the overseer) name the reference app patt
 | Status | Rows |
 |---|---|
 | **built + tested here** | 23 |
-| **built, phone-only (untested)** | 54 |
-| **not built** | 14 |
+| **built, phone-only (untested)** | 56 |
+| **not built** | 12 |
 | **claim/plan only** | 20 |
 | Total | 111 |
 
@@ -65,7 +65,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Messages stopped / no internet: Data Saver | S4, S9, site | **built, phone-only (untested)** | DATA_SAVER: detected (NetworkTest); no public setter, so Bharosa opens the Data Saver page and says which switch; maestro fix_data_saver.yaml not run |
 | No internet: airplane mode | S4, site (site turns it off itself) | **built, phone-only (untested)** | Detected first (Network.kt causes, NetworkTest); Bharosa opens the airplane page, the person turns it off. On stage the phone is in airplane mode for the whole demo, so 'internet not working' will name airplane mode first |
 | No internet: mobile data off | S4, site | **built, phone-only (untested)** | NO_NETWORK cause opens the internet panel (Network.kt, NetworkTest); no switch flipped by Bharosa |
-| No internet: wrong network mode | S4 | **not built** | No network-mode check in Network.kt |
+| No internet: wrong network mode | S4 | **built, phone-only (untested)** | *(19 Dec)* Network.kt SLOW_NETWORK: mobile data validated but Android's bandwidth estimate under 500 kbps (2G or early 3G in AOSP's default estimates) asks to open the mobile network page and guides 'Preferred network type' → the recommended 5G/4G option. Android gives apps no network-type reading without READ_PHONE_STATE, so this is a speed hint, not the setting itself. Decisions tested (NetworkTest, 4 new); the reading and the page are phone-only; OriginOS labels assumed |
 | Can't hear calls: DND, silent, vibrate, ring volume 0 | S4, S9, video | **built + tested here** | Decision and undo: SoundTest.everyCombinationFixesToPass, undoOrderIsVolumeRingerFilter; applying it is phone-only (separate row, slide 1) |
 | Phone full: finds old videos, asks before deleting | S4 (concept screen), site 'storage full' scene, video 'Delete 240 old videos' | **built, phone-only (untested)** | *(18 Dec)* PHONE_FULL: StatFs free space and a MediaStore count of videos older than a year, not favourites (Storage.kt, StorageTest 10). After the yes it moves them to the bin with MediaStore.createTrashRequest, so Android asks again in its own dialog and the bin keeps them about 30 days; it never deletes. Android 10 or no old videos: opens the storage page. Not run on a phone |
 | Doctor's visit in the calendar | S4, S9 | **built, phone-only (untested)** | See slide 3 row |
@@ -113,9 +113,9 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
 | Telugu 600M IndicConformer model | S7, S13, site | **built, phone-only (untested)** | tools/models fetch scripts download it on the laptop; quality with elders untested (deck says so) |
-| Qwen3 1.7B Q4_0 via llama.cpp on the Hexagon NPU | S7, S8, site, video | **not built** | *(18 Dec)* Dropped: Hari chose Gemma models instead of Qwen. The slides, site and video still say Qwen3 and need the same change |
+| Qwen3 1.7B Q4_0 via llama.cpp on the Hexagon NPU | S7, S8, site, video | **not built** | *(18 Dec)* Dropped: Hari chose Gemma models instead of Qwen. *(19 Dec)* The deck (pptx and PDF), slide text and deck builder now say Gemma 4 E2B; the web demo and the video still say Qwen3 |
 | Plan B: Gemma 4 E2B on LiteRT-LM (GPU) | S7, S8, site | **built, phone-only (untested)** | *(18 Dec)* Now plan A (see the row above); GPU first, CPU if the GPU fails |
-| Planner output: recipe name and slots as JSON, 20 to 40 tokens | S6, S7, site | **not built** | No model; the keyword matcher returns a Kotlin Match, not JSON |
+| Planner output: recipe name and slots as JSON, 20 to 40 tokens | S6, S7, site | **built, phone-only (untested)** | *(19 Dec, built in ab7acd9)* GemmaPrompt asks for `{recipe, slots, confidence}` JSON with a JSON schema for constrained decoding and a 64-token cap; GemmaReply parses and checks it (GemmaTest 8). The model itself runs only on a phone with the model file |
 | Executor order: intents, settings writes, AppFunctions, accessibility | S6, S7, site | **built, phone-only (untested)** | Only steps 1 (intents/Settings pages) and 2 (WRITE_SETTINGS, notification policy, AudioManager) exist; 3 and 4 not built |
 | On-screen meter: time per stage | S7, S8, S9, site | **built + tested here** | Step.ms on every stage and the Total line (FlowTest), Readout.line/millis/header (ReadoutMeterTest) |
 | On-screen meter: battery and °C per request, 20-task run summary | S7, S8, site | **built, phone-only (untested)** | ui/PhoneMeter.kt reads BatteryManager and THERMAL status (phone-only); Meter totals tested (ReadoutMeterTest.meterTotalsATwentyTaskRun, thermalNamesFollowPowerManager) |
