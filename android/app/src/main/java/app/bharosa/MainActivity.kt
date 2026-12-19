@@ -566,7 +566,7 @@ class MainActivity : Activity() {
      */
     private fun buildHome(): View {
         val k = Kit(this)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(k.surface) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = k.grid() }
 
         val bar = android.widget.Toolbar(this).apply {
             title = "Bharosa"
@@ -597,7 +597,7 @@ class MainActivity : Activity() {
         col.addView(langs, k.matchWrap())
 
         // What Bharosa is saying, large, for people who can't hear it well.
-        val talk = k.card(k.container, 20)
+        val talk = k.card(k.card, 20)
         caption = k.text(say(UiWords.PROMPT), 26f, bold = true, color = k.onContainer).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
@@ -650,7 +650,7 @@ class MainActivity : Activity() {
         col.addView(typeRow, k.matchWrap(16))
 
         // Or tap the problem: two tiles a row.
-        buttonsTitle = k.heading(say(UiWords.TAP_PROBLEM))
+        buttonsTitle = k.eyebrow(say(UiWords.TAP_PROBLEM))
         col.addView(buttonsTitle)
         val grid = android.widget.GridLayout(this).apply { columnCount = 2 }
         var n = 0
