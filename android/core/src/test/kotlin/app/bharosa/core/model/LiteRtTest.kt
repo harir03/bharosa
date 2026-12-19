@@ -79,4 +79,25 @@ class LiteRtTest {
         assertEquals(ModelFile.State.READY, s(true, false, false, true, false)) // the adb-pushed file
         assertEquals(ModelFile.State.FAILED, s(true, true, false, false, true))
     }
+
+    @Test fun bundledModelComesFirstThenPickedThenPushed() {
+        val big = 2_580_000_000L
+        assertEquals(ModelFile.Source.BUNDLED, ModelFile.source(big, picked = true, pushed = true))
+        assertEquals(ModelFile.Source.PICKED, ModelFile.source(null, picked = true, pushed = true))
+        assertEquals(ModelFile.Source.PUSHED, ModelFile.source(null, picked = false, pushed = true))
+        assertEquals(ModelFile.Source.NONE, ModelFile.source(null, picked = false, pushed = false))
+    }
+
+    @Test fun aSmallBundledFileIsNotTheModel() {
+        // build.sh's packing test uses a 50 MB dummy; the app must not try to load it.
+        assertEquals(ModelFile.Source.PICKED, ModelFile.source(50L * 1024 * 1024, picked = true, pushed = false))
+        assertEquals(ModelFile.Source.NONE, ModelFile.source(50L * 1024 * 1024, picked = false, pushed = false))
+        assertEquals(ModelFile.Source.BUNDLED, ModelFile.source(ModelFile.MIN_BYTES, picked = false, pushed = false))
+    }
+
+    @Test fun bundledNameIsOneTheInstallerExtracts() {
+        val n = ModelFile.BUNDLED_LIB
+        assertTrue(n.startsWith("lib") && n.endsWith(".so"), n)
+        assertTrue(n.all { it.isLetterOrDigit() || it in "._-" }, n)
+    }
 }

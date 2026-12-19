@@ -16,11 +16,13 @@ import java.io.File
  * Gemma 4 E2B on LiteRT-LM (com.google.ai.edge.litertlm:litertlm-android,
  * API as in google-ai-edge/LiteRT-LM kotlin/ at da131a9, 18 Dec 2026).
  *
- * The model file is not in the APK. It comes from the Hugging Face repo
- * litert-community/gemma-4-E2B-it-litert-lm, either pushed once with
+ * The model file: built into a "full" APK (BundledModel, read in place
+ * from the app's native library folder; looked at first), or from the
+ * Hugging Face repo litert-community/gemma-4-E2B-it-litert-lm, downloaded
+ * in the browser and picked in the menu (Gemma model, PickedModel), or
+ * pushed once with
  *   adb push gemma-4-E2B-it.litertlm /sdcard/Android/data/app.bharosa/files/models/
- * or downloaded in the browser and picked in the menu (Gemma model,
- * PickedModel). EngineConfig takes a path only, so a picked file is opened
+ * EngineConfig takes a path only, so a picked file is opened
  * as /proc/self/fd/N of a descriptor kept open while the engine lives (not
  * yet run on a phone). Bharosa never downloads it (no INTERNET permission);
  * LiteRT-LM's ModelSync downloader is not used.
@@ -54,11 +56,12 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
     override fun load(): Boolean {
         if (engine != null) return true
         val f = file
-        val path = if (f.isFile) f.path else {
-            picked?.close()
+        picked?.close(); picked = null
+        // Built in first, then the picked file, then an adb-pushed one (ModelFile.source).
+        val path = BundledModel.path(ctx) ?: run {
             picked = PickedModel(ctx).open()
             picked?.let { "/proc/self/fd/${it.fd}" }
-        }
+        } ?: f.path.takeIf { f.isFile }
         if (path == null) { status = "no model file: pick it in the menu (Gemma model) or push it to ${f.path}"; return false }
         status = "loading"
         // With the vision encoder first (one photo at a time), then text only. Audio is never started.

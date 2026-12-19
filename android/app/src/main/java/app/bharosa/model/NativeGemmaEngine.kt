@@ -20,8 +20,10 @@ import java.io.File
  * prompts (GemmaPrompt, StepPrompt, ExplainTour, CameraPrompt), and backends
  * tried with the vision encoder first, GPU before CPU (NativeGemmaPlan).
  *
- * The model file: the one the person picked (PickedModel, a content URI),
- * handed to LiteRT-LM as a raw file descriptor
+ * The model file, in this order (ModelFile.source): built into a "full" APK
+ * (BundledModel: the installer's copy in the native library folder, by
+ * path); the one the person picked (PickedModel, a content URI), handed to
+ * LiteRT-LM as a raw file descriptor
  * (litert_lm_engine_settings_create_from_raw_file_descriptor, which takes
  * ownership of the descriptor), so the multi-GB file is never copied; or a
  * file pushed with adb to PickedModel.pushed, by path.
@@ -63,8 +65,9 @@ class NativeGemmaEngine(private val ctx: Context) : ModelEngine {
             return false
         }
         l.litert_lm_set_min_log_level(NativeGemmaPlan.LOG_WARNING)
-        val pushed = model.pushed.takeIf { it.isFile }
-        if (pushed == null && model.uri == null) { status = "no model file: pick it in the menu (Gemma model)"; return false }
+        // Built in first, then the picked file (by descriptor), then an adb-pushed one.
+        val path = BundledModel.path(ctx) ?: model.pushed.path.takeIf { model.uri == null && model.pushed.isFile }
+        if (path == null && model.uri == null) { status = "no model file: pick it in the menu (Gemma model)"; return false }
         status = "loading"
         val skip = model.skipped()
         for (t in NativeGemmaPlan.TRIES) {
@@ -72,17 +75,17 @@ class NativeGemmaEngine(private val ctx: Context) : ModelEngine {
             val key = t.backend + "/" + (t.vision ?: "-")
             if (key in skip) { status = "failed: skipped $where, it stopped the app last time; pick the file again to retry"; continue }
             model.trying(key)
-            try { if (start(l, t, pushed, where, ma.value, mi.value)) return true } finally { model.trying(null) }
+            try { if (start(l, t, path, where, ma.value, mi.value)) return true } finally { model.trying(null) }
             if (status.startsWith("failed: the picked")) return false
         }
         return false
     }
 
     /** One backend: settings, then the engine. True when it started; [status] says why not. */
-    private fun start(l: LiteRtLm, t: NativeGemmaPlan.Try, pushed: File?, where: String, major: Int, minor: Int): Boolean {
+    private fun start(l: LiteRtLm, t: NativeGemmaPlan.Try, path: String?, where: String, major: Int, minor: Int): Boolean {
         val out = PointerByReference()
-        val rc = if (pushed != null) {
-            l.litert_lm_engine_settings_create(pushed.path, t.backend, t.vision, null, out)
+        val rc = if (path != null) {
+            l.litert_lm_engine_settings_create(path, t.backend, t.vision, null, out)
         } else {
             // A new descriptor each try: LiteRT-LM owns and closes the one it is given.
             val pfd = model.open() ?: run { status = "failed: the picked model file can't be opened; pick it again"; return false }

@@ -104,6 +104,8 @@ class MainActivity : Activity() {
     /** True while the model thread is loading the model. */
     @Volatile private var modelLoading = false
     private val picked by lazy { app.bharosa.model.PickedModel(this) }
+    /** A "full" APK: the model is built in (model/BundledModel.kt), so the model screen has nothing to pick. */
+    private val bundled by lazy { app.bharosa.model.BundledModel.present(this) }
     /** "What should I do here?" with the camera: the photo goes to Gemma, the answer is spoken. */
     private val cam by lazy { app.bharosa.explain.CameraExplain(this) { lang.tag } }
     private var home: View? = null
@@ -372,9 +374,11 @@ class MainActivity : Activity() {
         val line = k.text("", 22f, bold = true, color = k.onContainer).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         card.addView(line)
         col.addView(card, k.matchWrap(8))
-        col.addView(k.text(say(UiWords.MODEL_STEPS), 20f).apply { setPadding(0, k.dp(16), 0, k.dp(8)) })
-        col.addView(k.button(say(UiWords.MODEL_GET), Kit.Style.FILLED) { openModelPage() }, k.matchWrap(8))
-        col.addView(k.button(say(UiWords.MODEL_PICK), Kit.Style.TONAL) { pickModel() }, k.matchWrap(12))
+        col.addView(k.text(say(if (bundled) app.bharosa.ui.BundleWords.STEPS else UiWords.MODEL_STEPS), 20f).apply { setPadding(0, k.dp(16), 0, k.dp(8)) })
+        if (!bundled) {
+            col.addView(k.button(say(UiWords.MODEL_GET), Kit.Style.FILLED) { openModelPage() }, k.matchWrap(8))
+            col.addView(k.button(say(UiWords.MODEL_PICK), Kit.Style.TONAL) { pickModel() }, k.matchWrap(12))
+        }
         col.addView(k.button(say(UiWords.BACK), Kit.Style.OUTLINED) { closeModel() }, k.matchWrap(24))
         val v = app.bharosa.ui.EdgeToEdge.wrap(android.widget.ScrollView(this).apply { addView(col) })
         modelScreen = v; modelLine = line
@@ -388,7 +392,7 @@ class MainActivity : Activity() {
     private fun refreshModel(note: Say? = null) {
         val line = modelLine ?: return
         val m = model
-        val st = app.bharosa.core.model.ModelFile.state(engine = m != null, picked = picked.there, loading = modelLoading,
+        val st = app.bharosa.core.model.ModelFile.state(engine = m != null, picked = bundled || picked.there, loading = modelLoading,
             ready = m?.ready == true, failed = m != null && !m.ready && m.status.startsWith("failed"))
         val words = when (st) {
             app.bharosa.core.model.ModelFile.State.NO_ENGINE -> UiWords.MODEL_NO_ENGINE
@@ -396,9 +400,9 @@ class MainActivity : Activity() {
             app.bharosa.core.model.ModelFile.State.PICKED -> UiWords.MODEL_PICKED
             app.bharosa.core.model.ModelFile.State.LOADING -> UiWords.MODEL_LOADING
             app.bharosa.core.model.ModelFile.State.READY -> UiWords.MODEL_READY
-            app.bharosa.core.model.ModelFile.State.FAILED -> UiWords.MODEL_FAILED
+            app.bharosa.core.model.ModelFile.State.FAILED -> if (bundled) app.bharosa.ui.BundleWords.FAILED else UiWords.MODEL_FAILED
         }
-        val detail = listOfNotNull(picked.name, m?.status).joinToString(" · ")
+        val detail = listOfNotNull(if (bundled) "built in" else picked.name, m?.status).joinToString(" · ")
         line.text = listOfNotNull(note?.let(::say), say(words), detail.takeIf { it.isNotEmpty() }).joinToString("\n\n")
     }
 
@@ -745,7 +749,7 @@ class MainActivity : Activity() {
             menu.add(0, MENU_DETAILS, 0, say(UiWords.DETAILS)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             menu.add(0, MENU_PERMISSIONS, 1, say(UiWords.PERMISSIONS)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             menu.add(0, MENU_LANGUAGES, 2, say(UiWords.LANGUAGES)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
-            menu.add(0, MENU_MODEL, 3, say(UiWords.MODEL)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
+            menu.add(0, MENU_MODEL, 3, say(if (bundled) app.bharosa.ui.BundleWords.MENU else UiWords.MODEL)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_DETAILS -> { toggleDetails(); true }

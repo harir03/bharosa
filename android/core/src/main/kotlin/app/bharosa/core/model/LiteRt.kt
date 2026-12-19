@@ -99,6 +99,31 @@ object ModelFile {
         else -> Verdict.OK
     }
 
+    /**
+     * The model packed into a "full" APK (tools/apk-nosdk/build.sh with a
+     * model path, or the Gradle build with -Pfull): the .litertlm file stored
+     * as lib/arm64-v8a/[BUNDLED_LIB], which the installer writes out as a
+     * plain file in the app's nativeLibraryDir (extractNativeLibs="true").
+     * The name must start with "lib" and end with ".so", or the installer
+     * skips it (frameworks/base libs/androidfw/ApkParsing.cpp).
+     */
+    const val BUNDLED_LIB = "libgemma4e2b.so"
+
+    /** Where the engine reads the model from, in the order it looks. */
+    enum class Source { BUNDLED, PICKED, PUSHED, NONE }
+
+    /**
+     * The built-in model first (nothing to do for the person), then the file
+     * they picked, then a file pushed with adb. A bundled file below
+     * [MIN_BYTES] is not the model (a test build) and is passed over.
+     */
+    fun source(bundledBytes: Long?, picked: Boolean, pushed: Boolean): Source = when {
+        bundledBytes != null && bundledBytes >= MIN_BYTES -> Source.BUNDLED
+        picked -> Source.PICKED
+        pushed -> Source.PUSHED
+        else -> Source.NONE
+    }
+
     /** What the model screen shows. */
     enum class State { NO_ENGINE, NO_FILE, PICKED, LOADING, READY, FAILED }
 

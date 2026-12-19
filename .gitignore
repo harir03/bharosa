@@ -12,3 +12,6 @@ android/*/build/
 android/local.properties
 android/.idea/
 *.apk
+# Model files for the "full" APK (Gemma 4 E2B, multilingual-e5-small): too big for git, downloaded on the laptop
+android/model/*
+!android/model/README.md

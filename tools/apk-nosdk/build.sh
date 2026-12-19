@@ -4,6 +4,13 @@
 # apksigner, plus Robolectric's android-all jars from Maven Central.
 #   sudo apt-get install aapt dalvik-exchange zipalign apksigner
 #   tools/apk-nosdk/build.sh [keystore]     -> tools/apk-nosdk/out/bharosa-debug.apk
+#   tools/apk-nosdk/build.sh keystore gemma-4-E2B-it.litertlm   (or BHAROSA_MODEL=path)
+#                                           -> tools/apk-nosdk/out/bharosa-full.apk
+# The full APK carries the Gemma model file itself as lib/arm64-v8a/libgemma4e2b.so,
+# stored (not compressed). With extractNativeLibs="true" the installer writes it
+# out as a plain file in the app's nativeLibraryDir, where both engines read it
+# by path (app/model/BundledModel.kt): no picker, no copy code, no download.
+# See docs/BUNDLED_MODEL.md for why this route and what is and isn't verified.
 # Same Kotlin sources as android/app; differences from a Gradle/AGP build:
 # dx instead of d8 (Java 8 bytecode, lambdas as classes), resources linked
 # against API 31 (aapt2 2.19 can't read the API 35 table), no sherpa .so files
@@ -17,6 +24,14 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; app="$here/../../android/app/src/main"; out="$here/out"
 ks="${1:-$HOME/.android/debug.keystore}"
+model="${BHAROSA_MODEL:-${2:-}}"
+bundled=libgemma4e2b.so   # core/model/LiteRt.kt ModelFile.BUNDLED_LIB
+apk_name=bharosa-debug.apk
+if [ -n "$model" ]; then
+  [ -f "$model" ] || { echo "model file not found: $model" >&2; exit 1; }
+  model="$(realpath "$model")"; apk_name=bharosa-full.apk
+  echo "Packing the model into the APK: $model ($(stat -c %s "$model") bytes)"
+fi
 aa31_url=https://repo1.maven.org/maven2/org/robolectric/android-all/12-robolectric-7732740/android-all-12-robolectric-7732740.jar
 # LiteRT-LM v0.21.0 C API 1.2.0 (Apache-2.0, Google): lib/android_arm64/liblitert-lm.so, plain C exports.
 litert_url=https://github.com/google-ai-edge/LiteRT-LM/releases/download/v0.21.0/litert_lm_c_api-1.2.0.zip
@@ -65,12 +80,21 @@ aapt2 compile --dir "$app/res" -o "$out/res.zip"
 aapt2 link -I "$here/build/aa31.jar" --manifest "$out/AndroidManifest.xml" -o "$out/unsigned.apk" "$out/res.zip" --min-sdk-version 29 --target-sdk-version 36
 (cd "$out" && zip -q -0 unsigned.apk classes.dex)
 mkdir -p "$out/apk/lib/arm64-v8a"; cp "$nat/liblitert-lm.so" "$nat/libjnidispatch.so" "$out/apk/lib/arm64-v8a/"
+# The model goes in by symlink (zip stores the file it points to), so the multi-GB file is not copied here.
+[ -z "$model" ] || ln -s "$model" "$out/apk/lib/arm64-v8a/$bundled"
 (cd "$out/apk" && zip -q -0 -r ../unsigned.apk lib)   # stored, so zipalign -p can page-align them
 if [ ! -f "$ks" ]; then mkdir -p "$(dirname "$ks")"; keytool -genkeypair -keystore "$ks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"; fi
 zipalign -f -p 4 "$out/unsigned.apk" "$out/aligned.apk"
-apksigner sign --ks "$ks" --ks-pass pass:android --key-pass pass:android --v2-signing-enabled true --v3-signing-enabled true --out "$out/bharosa-debug.apk" "$out/aligned.apk"
-apksigner verify "$out/bharosa-debug.apk"
-if aapt2 dump permissions "$out/bharosa-debug.apk" | grep -q android.permission.INTERNET; then echo "INTERNET permission found" >&2; exit 1; fi
-zipalign -c -p 4 "$out/bharosa-debug.apk"
-for so in liblitert-lm.so libjnidispatch.so; do unzip -l "$out/bharosa-debug.apk" "lib/arm64-v8a/$so" >/dev/null || { echo "lib/arm64-v8a/$so missing" >&2; exit 1; }; done
-sha256sum "$out/bharosa-debug.apk"
+rm -f "$out/unsigned.apk"
+apk="$out/$apk_name"
+apksigner sign --ks "$ks" --ks-pass pass:android --key-pass pass:android --v2-signing-enabled true --v3-signing-enabled true --out "$apk" "$out/aligned.apk"
+rm -f "$out/aligned.apk"
+apksigner verify "$apk"
+if aapt2 dump permissions "$apk" | grep -q android.permission.INTERNET; then echo "INTERNET permission found" >&2; exit 1; fi
+zipalign -c -p 4 "$apk"
+libs="liblitert-lm.so libjnidispatch.so"; [ -z "$model" ] || libs="$libs $bundled"
+for so in $libs; do unzip -l "$apk" "lib/arm64-v8a/$so" >/dev/null || { echo "lib/arm64-v8a/$so missing" >&2; exit 1; }; done
+# Android 10 and 11 open no zip of 4 GiB or more and read no zip64 records: the APK must stay a plain zip.
+python3 -I "$here/check_zip.py" "$apk" ${model:+"lib/arm64-v8a/$bundled"} ${model:+"$(stat -c %s "$model")"}
+ls -l "$apk"
+sha256sum "$apk"
