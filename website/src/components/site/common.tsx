@@ -56,10 +56,12 @@ export function Section({
   className?: string
 }) {
   return (
-    <section id={id} className={cn("border-t", className)}>
-      <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-24">
-        <SheetHead no={no} eyebrow={eyebrow} title={title} lead={lead} />
-        <div className="mt-10 sm:mt-14">{children}</div>
+    <section id={id} className={cn("scroll-mt-16", className)}>
+      <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
+        <div className="glass px-5 py-12 sm:px-10 sm:py-16">
+          <SheetHead no={no} eyebrow={eyebrow} title={title} lead={lead} />
+          <div className="mt-10 sm:mt-14">{children}</div>
+        </div>
       </div>
     </section>
   )

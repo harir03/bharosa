@@ -51,7 +51,8 @@ export function Nav() {
 export function Hero() {
   return (
     <section id="top" className="relative">
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-28 pb-16 sm:px-8 lg:min-h-[100svh] lg:grid-cols-[1.1fr_0.9fr] lg:pt-20 lg:pb-14">
+      <div className="mx-auto max-w-6xl px-3 pt-20 pb-4 sm:px-6 sm:pb-6">
+      <div className="glass grid items-center gap-12 px-5 py-12 sm:px-10 lg:min-h-[calc(100svh-7rem)] lg:grid-cols-[1.1fr_0.9fr] lg:py-14">
         <div className="hero-in">
           <p className="spec text-cyan">iQOO Builders Cup 2026 · Smart Living · Round 2 prototype</p>
           <h1 className="mt-5 text-[2.6rem] leading-[1.05] font-semibold tracking-tight text-balance sm:text-6xl">
@@ -91,10 +92,11 @@ export function Hero() {
           </dl>
         </div>
         <PhoneMock />
+        <a href="#download" className="absolute bottom-4 left-1/2 hidden -translate-x-1/2 text-muted-foreground transition-colors hover:text-cyan lg:block" aria-label="Scroll to download">
+          <ArrowDown className="size-5 animate-bounce" />
+        </a>
       </div>
-      <a href="#download" className="absolute bottom-5 left-1/2 hidden -translate-x-1/2 text-muted-foreground transition-colors hover:text-cyan lg:block" aria-label="Scroll to download">
-        <ArrowDown className="size-5 animate-bounce" />
-      </a>
+      </div>
     </section>
   )
 }
@@ -212,8 +214,8 @@ function PhoneMock() {
 function Callout({ n }: { n: string }) {
   return (
     <span aria-hidden className="pointer-events-none absolute top-1/2 -right-[66px] flex -translate-y-1/2 items-center">
-      <span className="h-px w-11 bg-[#8fd3ff]" />
-      <span className="grid size-[22px] place-items-center rounded-full border border-[#8fd3ff] bg-[#0b3577] font-mono text-[10px] font-semibold text-[#8fd3ff]">{n}</span>
+      <span className="h-px w-11 bg-cyan" />
+      <span className="grid size-[22px] place-items-center rounded-full border border-cyan bg-background font-mono text-[10px] font-semibold text-cyan">{n}</span>
     </span>
   )
 }

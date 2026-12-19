@@ -23,8 +23,9 @@ export function DownloadSection() {
     ["Ask", "Open Bharosa, tap the big mic, and say what's wrong in Telugu, Hindi or English."],
   ]
   return (
-    <section id="download" className="border-t bg-[#0a3170]/70">
-      <div className="mx-auto grid max-w-6xl gap-12 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
+    <section id="download" className="scroll-mt-16">
+      <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
+      <div className="glass grid gap-12 px-5 py-12 sm:px-10 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
         <div>
           <SheetHead
             no="01"
@@ -86,6 +87,7 @@ export function DownloadSection() {
             </span>
           </p>
         </Reveal>
+      </div>
       </div>
     </section>
   )
@@ -186,8 +188,9 @@ export function Footer() {
     ["Rev", "E · 19 Dec 2026"],
   ]
   return (
-    <footer className="border-t">
-      <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
+    <footer>
+      <div className="mx-auto max-w-6xl px-3 pt-4 pb-10 sm:px-6 sm:pt-6">
+      <div className="glass px-5 py-12 sm:px-10">
         <div className="grid gap-10 md:grid-cols-[1fr_auto] md:items-end">
           <div>
             <p className="flex items-center gap-3 text-2xl font-semibold tracking-tight">
@@ -222,6 +225,7 @@ export function Footer() {
         <p className="mt-6 text-xs text-muted-foreground">
           Illustrations are designs, not photos of a device. Figures marked as targets are not measured yet. {TEAM.contact}
         </p>
+      </div>
       </div>
     </footer>
   )

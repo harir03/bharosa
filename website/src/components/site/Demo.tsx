@@ -226,7 +226,7 @@ function TestVideo() {
           <video className="aspect-video w-full bg-black" src={url} controls preload="metadata" />
         )
       ) : (
-        <div className="grid aspect-video place-items-center bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.05)_0_12px,transparent_12px_24px)] p-6 text-center">
+        <div className="grid aspect-video place-items-center bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--ink)_6%,transparent)_0_12px,transparent_12px_24px)] p-6 text-center">
           <div>
             <Video className="mx-auto size-10 text-cyan" aria-hidden />
             <p className="mt-3 font-semibold">Test run on an Android emulator</p>

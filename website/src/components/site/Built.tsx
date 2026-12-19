@@ -72,9 +72,9 @@ export function Built() {
   const [ref, inView] = useInView<HTMLDivElement>()
   const parts: { s: Status; n: number; c: string }[] = [
     { s: "tested", n: CHECKLIST.tested, c: "bg-primary" },
-    { s: "phone", n: CHECKLIST.phoneOnly, c: "bg-[repeating-linear-gradient(135deg,#ffffff_0_3px,#5b80bd_3px_7px)]" },
+    { s: "phone", n: CHECKLIST.phoneOnly, c: "bg-[repeating-linear-gradient(135deg,var(--ink)_0_3px,var(--stripe)_3px_7px)]" },
     { s: "notbuilt", n: CHECKLIST.notBuilt, c: "bg-(--grey)" },
-    { s: "plan", n: CHECKLIST.claim, c: "bg-[repeating-linear-gradient(90deg,#3d66a6_0_2px,transparent_2px_5px)]" },
+    { s: "plan", n: CHECKLIST.claim, c: "bg-[repeating-linear-gradient(90deg,var(--grey)_0_2px,transparent_2px_5px)]" },
   ]
   return (
     <Section

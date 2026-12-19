@@ -32,6 +32,9 @@
   --cyan: #8fd3ff;
   --ink-2: #dbe8ff;
   --grey: #7f9bcc;
+  --ink: #ffffff;
+  --stripe: #5b80bd;
+  --frame-bg: rgba(11, 53, 119, 0.72);
   --grid-minor: rgba(255, 255, 255, 0.045);
   --grid-major: rgba(255, 255, 255, 0.09);
   --grid-dot: rgba(255, 255, 255, 0.13);
@@ -125,18 +128,18 @@
 .dg .s { font-size: 12.5px; fill: var(--muted-foreground); }
 .dg .xs { font-family: var(--font-mono); font-size: 10.5px; fill: var(--cyan); letter-spacing: .08em; text-transform: uppercase; }
 .dg .lbl { font-family: var(--font-mono); font-size: 11px; fill: var(--cyan); font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
-.dg .box { fill: rgba(255, 255, 255, 0.045); stroke: #fff; stroke-width: 1.4; }
+.dg .box { fill: color-mix(in srgb, var(--ink) 5%, transparent); stroke: var(--ink); stroke-width: 1.4; }
 .dg .box.phone { stroke-dasharray: 6 4; }
 .dg .box.no { stroke: var(--grey); fill: none; }
 .dg .box.plan { stroke: var(--grey); stroke-dasharray: 2 4; fill: none; }
-.dg .box.key { fill: #fff; }
+.dg .box.key { fill: var(--ink); }
 .dg .key-t { fill: var(--primary-foreground) !important; }
-.dg .zone { fill: rgba(255, 255, 255, 0.035); stroke: rgba(255, 255, 255, 0.28); stroke-dasharray: 3 5; }
-.dg .ln { fill: none; stroke: #fff; stroke-width: 1.4; }
+.dg .zone { fill: color-mix(in srgb, var(--ink) 4%, transparent); stroke: color-mix(in srgb, var(--ink) 30%, transparent); stroke-dasharray: 3 5; }
+.dg .ln { fill: none; stroke: var(--ink); stroke-width: 1.4; }
 .dg .ln.soft { stroke: var(--grey); stroke-dasharray: 4 4; }
 .dg .ln.red { stroke: var(--destructive); }
 .dg .dim { fill: none; stroke: var(--cyan); stroke-width: 1; }
-.dg .arrowhead { fill: #fff; }
+.dg .arrowhead { fill: var(--ink); }
 .dg .arrowhead.grey { fill: var(--grey); }
 .dg .arrowhead.red { fill: var(--destructive); }
 .dg .arrowhead.cyan { fill: var(--cyan); }
@@ -172,7 +175,7 @@
 /* Blueprint pieces. */
 /* Corner marks on a frame: eight short strokes drawn with gradients. */
 .bp-frame {
-  --c: rgba(255, 255, 255, 0.85);
+  --c: color-mix(in srgb, var(--ink) 85%, transparent);
   --l: 14px;
   --w: 1.5px;
   border: 1px solid var(--border);
@@ -185,7 +188,7 @@
     linear-gradient(var(--c), var(--c)) bottom left / var(--w) var(--l) no-repeat,
     linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--w) no-repeat,
     linear-gradient(var(--c), var(--c)) bottom right / var(--w) var(--l) no-repeat,
-    rgba(11, 53, 119, 0.72);
+    var(--frame-bg);
 }
 /* A dimension line: a thin rule with end ticks and arrowheads. */
 .bp-dim { position: relative; height: 9px; color: var(--cyan); }
@@ -199,3 +202,44 @@
 /* Faint drafting drawings behind the page (Backdrop.tsx). */
 .bp-backdrop > div { opacity: 0.16; }
 @media (max-width: 767px) { .bp-backdrop > div { opacity: 0.1; } }
+
+/* Frosted glass sheet (Hari, 19 Dec): a white, translucent, glossy layer
+   behind each section's content, over the blueprint grid, so text reads
+   dark on light. It switches the palette the same way .paper does. */
+.glass {
+  --background: #eef3fb;
+  --foreground: #0b1b33;
+  --card: #ffffff;
+  --card-foreground: #0b1b33;
+  --popover: #ffffff;
+  --popover-foreground: #0b1b33;
+  --primary: #0b3577;
+  --primary-foreground: #ffffff;
+  --secondary: #e3ebf8;
+  --secondary-foreground: #163f99;
+  --muted: #eef3fb;
+  --muted-foreground: #3a4a66;
+  --accent: #dfe8f7;
+  --accent-foreground: #0b3577;
+  --destructive: #c2412d;
+  --border: rgba(11, 53, 119, 0.22);
+  --input: rgba(11, 53, 119, 0.3);
+  --ring: #1d5bd8;
+  --cyan: #1747a6;
+  --ink-2: #26375a;
+  --grey: #6f7f9c;
+  --ink: #0b3577;
+  --stripe: #a9bcdc;
+  --frame-bg: rgba(255, 255, 255, 0.55);
+  color: var(--foreground);
+  position: relative;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 32%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.8) 50%, rgba(236, 243, 255, 0.76) 100%);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(11, 53, 119, 0.06), 0 24px 60px -28px rgba(2, 16, 48, 0.6);
+}
+.glass ::selection { background: #1d5bd833; }
