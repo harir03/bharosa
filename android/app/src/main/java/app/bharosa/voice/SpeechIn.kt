@@ -2,6 +2,7 @@ package app.bharosa.voice
 
 import app.bharosa.Lang
 import app.bharosa.core.voice.ListenTiming
+import app.bharosa.core.voice.VoiceProblem
 
 /**
  * Speech in: listens for one utterance in [Lang] (capped at about 10 s, see
@@ -29,11 +30,20 @@ interface SpeechIn {
 
     /** Timings of the last finished listen, or null before the first. */
     val lastTiming: ListenTiming?
+
+    /** Why the last listen gave no text, when it failed for a reason the person should hear. Null after a good listen. */
+    val lastProblem: VoiceProblem? get() = null
 }
 
 /** Speech out: says [text] in [lang], then calls `then` on the main thread (at once if it cannot speak). */
 interface SpeechOut {
     fun say(lang: Lang, text: String, then: () -> Unit = {})
+
+    /** True once the engine started, false if it failed, null while it starts. */
+    val ready: Boolean? get() = null
+
+    /** True if a voice for [lang] is installed, false if not, null when it can't tell yet. */
+    fun hasVoice(lang: Lang): Boolean? = null
 
     fun shutdown()
 }

@@ -14,6 +14,8 @@ import android.os.Looper
 import android.os.SystemClock
 import app.bharosa.core.voice.Engine
 import app.bharosa.core.voice.ListenTiming
+import app.bharosa.core.voice.VoiceHelp
+import app.bharosa.core.voice.VoiceProblem
 import app.bharosa.voice.SpeechIn
 import app.bharosa.voice.SpeechOut
 import java.util.Locale
@@ -43,12 +45,20 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
     override var lastTiming: ListenTiming? = null
         private set
 
+    override var lastProblem: VoiceProblem? = null
+        private set
+
+    fun onDevice(): Boolean = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)
+
     override fun engineFor(lang: Lang): String {
-        val onDevice = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)
+        val onDevice = onDevice()
         return "${Engine.ANDROID.label} (${if (onDevice) "on-device, system one as retry" else "system, offline preferred"}, ${lang.tag})"
     }
 
-    override fun listen(lang: Lang, onText: (String?) -> Unit) = start(lang, preferOnDevice = true, ++session, onText)
+    override fun listen(lang: Lang, onText: (String?) -> Unit) {
+        lastProblem = null
+        start(lang, preferOnDevice = true, ++session, onText)
+    }
 
     private fun start(lang: Lang, preferOnDevice: Boolean, mySession: Int, onText: (String?) -> Unit) {
         if (mySession != session) return
@@ -75,7 +85,9 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
                     log("On-device recognizer error $error, trying the system recognizer")
                     main.post { start(lang, preferOnDevice = false, mySession, onText) }
                 } else {
-                    log("Speech error $error")
+                    val p = VoiceHelp.fromError(error)
+                    lastProblem = p.takeIf { VoiceHelp.tellsPerson(it) }
+                    log("Speech error $error: ${p.readout}")
                     onText(null)
                 }
             }
@@ -104,9 +116,16 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
  * QUEUE_FLUSH calls back through onStop (it used to stay in [pending]).
  * Phone-only, untested.
  */
-class Mouth(ctx: Context, private val log: (String) -> Unit) : SpeechOut {
+class Mouth(
+    ctx: Context,
+    private val log: (String) -> Unit,
+    /** Called once per problem and language (no engine, no voice for a language), on the main thread. */
+    private val onProblem: (VoiceProblem, Lang) -> Unit = { _, _ -> },
+) : SpeechOut {
+    private val told = mutableSetOf<Pair<VoiceProblem, Lang>>()
+    private fun tell(p: VoiceProblem, lang: Lang) { if (told.add(p to lang)) onProblem(p, lang) }
     private val main = Handler(Looper.getMainLooper())
-    private var ready = false
+    private var ready_ = false
     /** False until TextToSpeech's init callback has run, with or without success. */
     private var initDone = false
     private val pending = mutableMapOf<String, () -> Unit>()
@@ -116,9 +135,9 @@ class Mouth(ctx: Context, private val log: (String) -> Unit) : SpeechOut {
     private var n = 0
     private val tts: TextToSpeech = TextToSpeech(ctx) { status ->
         main.post {
-            ready = status == TextToSpeech.SUCCESS
+            ready_ = status == TextToSpeech.SUCCESS
             initDone = true
-            log("Text to speech " + if (ready) "ready" else "FAILED ($status)")
+            log("Text to speech " + if (ready_) "ready" else "FAILED ($status)")
             val waiting = early.toList()
             early.clear()
             for ((lang, text, then) in waiting) speak(lang, text, then, TextToSpeech.QUEUE_ADD)
@@ -153,14 +172,29 @@ class Mouth(ctx: Context, private val log: (String) -> Unit) : SpeechOut {
         speak(lang, text, then, TextToSpeech.QUEUE_FLUSH)
     }
 
+    override val ready: Boolean? get() = if (!initDone) null else readyFlag()
+    private fun readyFlag() = ready_
+
+    override fun hasVoice(lang: Lang): Boolean? {
+        if (!initDone || !ready_) return null
+        return try {
+            tts.isLanguageAvailable(lang.locale) >= TextToSpeech.LANG_AVAILABLE
+        } catch (_: RuntimeException) { null }
+    }
+
     private fun speak(lang: Lang, text: String, then: () -> Unit, mode: Int) {
-        if (!ready || shut) {
+        if (!ready_ || shut) {
             log("Text to speech not ready; not spoken (caption only): $text")
+            if (initDone && !shut) tell(VoiceProblem.NO_TTS, lang)
             main.post(then); return
         }
         val r = tts.setLanguage(lang.locale)
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-            log("No ${lang.tag} voice installed on this phone; speaking in the default voice")
+            // Before 19 Dec this spoke anyway in the default voice, which reads Telugu or
+            // Devanagari as silence or noise. Now the line stays on screen and the person is told once.
+            log("No ${lang.tag} voice installed on this phone; caption only: $text")
+            tell(VoiceProblem.NO_VOICE_FOR_LANGUAGE, lang)
+            main.post(then); return
         }
         val id = "u${n++}"
         synchronized(pending) { pending[id] = then }

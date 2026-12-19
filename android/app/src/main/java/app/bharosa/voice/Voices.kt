@@ -8,6 +8,7 @@ import app.bharosa.core.voice.Engine
 import app.bharosa.core.voice.EngineChoice
 import app.bharosa.core.voice.ListenTiming
 import app.bharosa.core.voice.ModelLayout
+import app.bharosa.core.voice.VoiceProblem
 import dalvik.system.BaseDexClassLoader
 import java.io.File
 
@@ -49,13 +50,17 @@ object Voices {
         false
     }
 
-    fun create(ctx: Context, log: (String) -> Unit): VoiceSet {
-        val input = AutoSpeechIn(Ear(ctx, log), SherpaSpeechIn(ctx, log), log)
-        return VoiceSet(input, Mouth(ctx, log))
+    fun create(ctx: Context, log: (String) -> Unit, onProblem: (VoiceProblem, Lang) -> Unit = { _, _ -> }): VoiceSet {
+        val ear = Ear(ctx, log)
+        val input = AutoSpeechIn(ear, SherpaSpeechIn(ctx, log), log)
+        return VoiceSet(input, Mouth(ctx, log, onProblem), ear)
     }
 }
 
-class VoiceSet(val input: AutoSpeechIn, val output: SpeechOut) {
+class VoiceSet(val input: AutoSpeechIn, val output: SpeechOut, private val ear: Ear? = null) {
+    /** For the voice check line: is there any recognizer, and an on-device one? */
+    fun recognizer(): Pair<Boolean, Boolean> = (ear?.available ?: input.available) to (ear?.onDevice() ?: false)
+
     fun release() {
         input.release()
         output.shutdown()
@@ -108,6 +113,8 @@ class AutoSpeechIn(
     }
 
     override val lastTiming: ListenTiming? get() = current?.lastTiming
+
+    override val lastProblem: VoiceProblem? get() = current?.lastProblem
 
     fun release() {
         android.stop()

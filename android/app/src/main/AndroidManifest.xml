@@ -33,6 +33,10 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- A voice-typing screen to fall back on when the phone has no speech recognition service. -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
         <!-- Every package the matcher can put in the "package" slot (Matcher.appNames;
              AppNotif.DEFAULT_PACKAGE is com.whatsapp), so APP_NOTIFICATIONS can read
              whether the app is installed and its notification state on Android 11+. -->

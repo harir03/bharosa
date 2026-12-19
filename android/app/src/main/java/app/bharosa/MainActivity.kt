@@ -42,6 +42,9 @@ import app.bharosa.core.flow.VoiceClaims
 import app.bharosa.core.model.GemmaPrompt
 import app.bharosa.core.model.ModelPicker
 import app.bharosa.core.voice.Engine
+import app.bharosa.core.voice.VoiceHelp
+import app.bharosa.core.voice.VoiceProblem
+import app.bharosa.core.access.pick
 import app.bharosa.ui.FirstRun
 import app.bharosa.ui.Kit
 import app.bharosa.ui.UiWords
@@ -99,6 +102,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var meterLine: TextView
     private lateinit var caption: TextView
+    private lateinit var hint: TextView
     private lateinit var readout: TextView
     private lateinit var buttonsTitle: TextView
     private lateinit var yesNo: LinearLayout
@@ -121,7 +125,8 @@ class MainActivity : Activity() {
         phone = PhoneMeter(this)
         model = ModelEngine.create(this)
         flow = Flow(port, Ladder(listOf(ModelPicker { modelAnswers[it.trim()] }, KeywordPicker()))) { hot() }
-        voices = Voices.create(this, ::line)
+        lang = savedLang()
+        voices = Voices.create(this, ::line) { p, l -> runOnUiThread { tellVoice(p, l) } }
         app.bharosa.access.BharosaAccess.lang = lang.tag
         voices.input.prepare(lang)
         readEngine()
@@ -131,7 +136,69 @@ class MainActivity : Activity() {
         flow.note("Bharosa $version. No internet permission. Log: ${log.file.path}")
         flow.note("Voice in (${lang.tag}): ${VoiceClaims.voiceIn(engineKind)}. $engine")
         loadModel()
+        main.postDelayed({ voiceCheck() }, 1500)   // text to speech needs a moment to start
         listenIfAsked(intent)
+    }
+
+    // ---- voice problems, said where the person can see them (19 Dec) ------
+
+    /** The saved language, else the phone's own when it is te, hi or en, else Telugu. */
+    private fun savedLang(): Lang {
+        val tag = VoiceHelp.startTag(getSharedPreferences("ui", MODE_PRIVATE).getString("lang", null), java.util.Locale.getDefault().language)
+        return Lang.entries.first { it.tag.startsWith(tag) }
+    }
+
+    /** One readout line on what voice will work, and a hint on screen when something is missing. */
+    private fun voiceCheck() {
+        if (destroyed) return
+        val (rec, onDevice) = voices.recognizer()
+        val out = voices.output
+        flow.note(VoiceHelp.checkLine(rec, onDevice, out.ready, out.hasVoice(lang), lang.tag))
+        when {
+            !rec -> tellVoice(VoiceProblem.NO_RECOGNIZER, lang, speak = false)
+            out.ready == false -> tellVoice(VoiceProblem.NO_TTS, lang)
+            out.hasVoice(lang) == false -> tellVoice(VoiceProblem.NO_VOICE_FOR_LANGUAGE, lang)
+            else -> hint.visibility = View.GONE
+        }
+    }
+
+    /**
+     * Shows the problem under the caption and, for a problem with hearing,
+     * says it too (if the phone can speak). Before 19 Dec these went only to
+     * the step readout, so the mic looked dead.
+     */
+    private fun tellVoice(p: VoiceProblem, l: Lang, speak: Boolean = true) {
+        if (destroyed) return
+        val words = VoiceHelp.words(p, l.label).pick(l.tag)
+        hint.text = words
+        hint.visibility = View.VISIBLE
+        flow.note("Voice: ${p.readout} (${l.tag})")
+        val outputProblem = p == VoiceProblem.NO_TTS || p == VoiceProblem.NO_VOICE_FOR_LANGUAGE
+        if (speak && !outputProblem) voices.output.say(lang, words)
+        if (p == VoiceProblem.NO_RECOGNIZER && onHome) scroll.post { scroll.smoothScrollTo(0, typed.top) }
+    }
+
+    /** No recognition service: some phones still have an app that answers the speech intent (a voice-typing screen). */
+    private fun speechApp(): Boolean {
+        val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, lang.tag)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        if (i.resolveActivity(packageManager) == null) return false
+        return try {
+            @Suppress("DEPRECATION") startActivityForResult(i, REQ_SPEECH_APP)
+            flow.note("No speech service; opened the phone's voice-typing screen")
+            true
+        } catch (_: android.content.ActivityNotFoundException) { false }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_SPEECH_APP) return
+        val text = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (resultCode == RESULT_OK && !text.isNullOrBlank()) hear(text, "voice", null, "the phone's voice-typing screen")
+        else flow.note("Voice-typing screen closed with no text")
     }
 
     /** Opened again from the side key (assistant), the Quick Settings tile or the launcher. */
@@ -220,8 +287,12 @@ class MainActivity : Activity() {
         val captionText = caption.text
         val typedText = typed.text.toString()
         val yesNoShown = yesNo.visibility
+        val hintText = hint.text
+        val hintShown = hint.visibility
         home = buildHome()
         caption.text = captionText
+        hint.text = hintText
+        hint.visibility = hintShown
         typed.setText(typedText)
         yesNo.visibility = yesNoShown
         if (firstRun != null) showFirstRun() else showHome()
@@ -357,7 +428,7 @@ class MainActivity : Activity() {
     private fun mic() {
         if (!hasMic()) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC); return }
         val ear = voices.input
-        if (!ear.available) { flow.note("No speech recognizer on this phone; type or tap instead"); return }
+        if (!ear.available) { if (!speechApp()) tellVoice(VoiceProblem.NO_RECOGNIZER, lang); return }
         val t0 = System.nanoTime()
         val before = ear.lastTiming
         val chosen = ear.choice(lang).engine
@@ -369,6 +440,9 @@ class MainActivity : Activity() {
             engine = ear.engineFor(lang)
             // Review B4: the engine that actually produced this text, so the readout says where the audio went.
             engineKind = t?.engine ?: chosen
+            val problem = ear.lastProblem
+            if (text.isNullOrBlank() && problem != null) { tellVoice(problem, lang); return@listen }
+            hint.visibility = View.GONE
             hear(text, "voice", ms, VoiceClaims.heardDetail(engineKind, t?.line()))
         }
     }
@@ -376,7 +450,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         when (requestCode) {
             FirstRun.REQ_MIC, FirstRun.REQ_CALENDAR -> firstRun?.refresh()
-            REQ_MIC -> if (hasMic()) mic() else flow.note("Microphone permission refused; type or tap instead")
+            REQ_MIC -> if (hasMic()) mic() else tellVoice(VoiceProblem.MIC_REFUSED, lang)
         }
     }
 
@@ -493,6 +567,13 @@ class MainActivity : Activity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         talk.addView(caption)
+        // Why voice is not working, when it isn't (VoiceHelp). Hidden otherwise.
+        hint = k.text("", 18f, color = k.onContainer).apply {
+            visibility = View.GONE
+            setPadding(0, k.dp(10), 0, 0)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        talk.addView(hint)
         col.addView(talk, k.matchWrap(16))
 
         // Yes and No, right under the question while Bharosa asks.
@@ -599,11 +680,13 @@ class MainActivity : Activity() {
 
     private fun chooseLang(l: Lang) {
         lang = l
+        getSharedPreferences("ui", MODE_PRIVATE).edit().putString("lang", l.tag).apply()
         app.bharosa.access.BharosaAccess.lang = l.tag
         voices.input.prepare(l)          // load the speech model for this language early, if there is one
         readEngine()
         redrawHome()
         flow.note("Language: ${l.tag}. Voice in: ${VoiceClaims.voiceIn(engineKind)}. $engine")
+        voiceCheck()
     }
 
     companion object {
@@ -612,6 +695,7 @@ class MainActivity : Activity() {
         /** Shown while the model reads the sentence (Hindi and Telugu need a native check, like the other lines). */
         private val THINKING = app.bharosa.core.flow.Words("One moment…", "एक पल…", "ఒక్క క్షణం…")
         private const val REQ_MIC = 1
+        private const val REQ_SPEECH_APP = 2
         /** Intent extra: open already listening (the Ask Bharosa tile). */
         const val EXTRA_LISTEN = "app.bharosa.LISTEN"
         private const val MAX_LINES = 300
