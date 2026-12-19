@@ -1,0 +1,46 @@
+# Recording the Round 2 demo video
+
+For the laptop (or Hari's phone) on 19 and 20 Dec. The Round 2 demo-video link is due on the portal with the other four by **20 Dec, 23:59 IST** (our own target is 8 PM). Nothing here has been run yet: the cloud computer has no emulator or phone.
+
+## 1. Set up once
+
+1. Use the newest commit on `build/prototype-1` (see `git log -1`). Either build with Gradle on the laptop (`android/README.md`), which includes the Gemma engine, or install the cloud-built APK from the project files (`bharosa-build/bharosa-debug.apk`, keywords only, no model).
+2. Use an Android 16 emulator (API 36, Google APIs image) or a real phone with USB debugging on, then:
+   ```
+   adb install -r bharosa-debug.apk
+   adb shell pm grant app.bharosa android.permission.RECORD_AUDIO
+   adb shell pm grant app.bharosa android.permission.READ_CALENDAR
+   adb shell cmd notification allow_dnd app.bharosa
+   adb shell appops set app.bharosa WRITE_SETTINGS allow
+   ```
+3. Guided mode and the switch presses need Bharosa's accessibility service. On a phone, turn it on in Settings > Accessibility (a sideloaded app first needs App info > three dots > Allow restricted settings). On the emulator, adb can turn it on, but the first command **replaces** any other enabled services:
+   ```
+   adb shell settings put secure enabled_accessibility_services app.bharosa/app.bharosa.access.BharosaAccess
+   adb shell settings put secure accessibility_enabled 1
+   ```
+4. For the Gemma model (Gradle build only), push the model file as `android/README.md` says. Without it, the status line reads "keyword matcher (no model loaded)", and that is fine to show.
+5. Run `.\tools\test\faults.ps1 save` before the first fault and `.\tools\test\faults.ps1 restore` at the end.
+
+## 2. Shot list (about 3 minutes)
+
+Record with `scrcpy --record demo.mp4` (mirrors to the laptop too), or `adb shell screenrecord --time-limit 180 /sdcard/demo.mp4` and then `adb pull /sdcard/demo.mp4`. Typed requests are more reliable than voice on an emulator: Maestro and the emulator keyboard can type English and Roman Hindi only, so say the Telugu lines on a real phone.
+
+| # | Show | Set up | Say or type | Proves (Round 2 scoring) |
+|---|---|---|---|---|
+| 1 | Home screen, Details card open, "Bharosa network calls: 0" | Airplane mode on (`adb shell cmd connectivity airplane-mode enable`) and Wi-Fi off | none | runs offline: technical merit, phone readiness |
+| 2 | Calls silent, fixed after a yes | `faults.ps1 dnd-on` | "calls are not ringing", then Yes | Fix, yes before acting |
+| 3 | Undo | right after 2 | tap Undo | every change can be undone |
+| 4 | Text too small, fixed | `faults.ps1 font-small` | "letters are too small", then Yes | Fix through settings writes |
+| 5 | Data Saver, guided mode | airplane mode off, `faults.ps1 datasaver-on`, accessibility service on | "internet is not working", then Yes | the yellow ring and arrow on the switch, the spoken step, then "Done" and the check |
+| 6 | One sentence, two tasks | none | "remind me to take my BP tablet at 8 every night and add my eye doctor on Friday" | Do, compound request, "What time on Friday?" only if the time is missing |
+| 7 | A No is respected | `faults.ps1 dnd-on` | "calls are not ringing", then No | nothing changes without a yes |
+| 8 | Hot phone skips the model | `faults.ps1 hot`, then `faults.ps1 cool` | any request | fallback ladder (readout shows the keyword rung) |
+| 9 | Dark mode | system dark theme on | none | the new look follows the phone |
+
+Keep each take short and leave the step readout in view, so judges can read each step and its time in milliseconds.
+
+## 3. Not checked
+
+- The slow-network check (2G-only) on an emulator: `adb emu network speed gsm` slows the emulator's link, but whether Android's bandwidth estimate drops with it is not known. Leave it out of the video unless it works on the day.
+- The accessibility-service adb lines on a real phone: OriginOS may refuse them or turn the service off again. Use Settings there.
+- `screenrecord` caps a recording at 3 minutes. scrcpy has no such cap.

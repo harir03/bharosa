@@ -384,6 +384,9 @@ class MainActivity : Activity() {
     private fun go() {
         val t = TypedInput.text(typed.text.toString()) ?: return
         typed.setText("")
+        // While Bharosa is asking ("Shall I…?", "What time on Friday?"), the typed words are the
+        // answer, as if spoken. Before 19 Dec they started a new request and dropped the old one.
+        if (awaiting != null) { deliver(Reply.Spoken(t, "typed")); return }
         hear(t, "typed")
     }
 

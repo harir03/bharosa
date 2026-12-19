@@ -42,6 +42,8 @@ class MaestroFlowTextTest {
         "undo_button.yaml" to listOf(listOf(CALLS_SILENT)),
     )
 
+    private val ANSWERS = setOf("10 in the morning")
+
     private val allFlows by lazy { dir("tools/test/maestro").listFiles()!!.filter { it.name.endsWith(".yaml") } }
 
     private fun values(f: File, key: String) = f.readLines().map { it.trim() }
@@ -57,7 +59,8 @@ class MaestroFlowTextTest {
 
     @Test fun typedRequestsPickTheFlowsRecipe() {
         for (f in flows) {
-            val typed = values(f, "inputText")
+            // Answers typed to "What time on Friday?" are not requests (MainActivity.go delivers them as the answer).
+            val typed = values(f, "inputText").filter { it !in ANSWERS }
             val want = expected.getValue(f.name)
             assertEquals(want.size, typed.size, "${f.name}: inputText count")
             for ((t, w) in typed.zip(want)) assertEquals(w, Matcher.matchAll(t).map { it.recipe }, "${f.name}: '$t'")

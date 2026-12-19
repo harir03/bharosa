@@ -60,8 +60,12 @@ data class Did(val done: Boolean, val readout: String, val say: Words, val opene
 
 /** How the person answered "shall I?". The flow decides what it means. */
 sealed interface Reply {
-    /** What the recognizer heard; null when it heard nothing. Read with Confirm.read. */
-    data class Spoken(val text: String?) : Reply
+    /**
+     * What the recognizer heard (null when it heard nothing), or what the
+     * person typed in the request box while Bharosa was asking ([source]
+     * "typed"). Read with Confirm.read, so a typed "yes" counts like a spoken one.
+     */
+    data class Spoken(val text: String?, val source: String = "voice") : Reply
     /** The on-screen Yes or No button. */
     data class Tapped(val answer: Confirm.Answer) : Reply
 }
@@ -379,7 +383,7 @@ class Flow internal constructor(
                 val text = (reply as? Reply.Spoken)?.text.orEmpty()
                 val filled = if (reply is Reply.Spoken) app.bharosa.core.fix.FollowUp.fill(p.recipe, p.slots, text) else null
                 val said = when (reply) {
-                    is Reply.Spoken -> if (text.isBlank()) "voice, nothing heard" else "voice \"$text\""
+                    is Reply.Spoken -> if (text.isBlank()) "${reply.source}, nothing heard" else "${reply.source} \"$text\""
                     is Reply.Tapped -> "tap ${reply.answer}"
                 }
                 when {
@@ -430,7 +434,7 @@ class Flow internal constructor(
             record(r, Stage.ASK, "Waited for a yes", ms(t))
             val lateNote = when (late) {
                 null -> ""
-                is Reply.Spoken -> "; a late voice answer was ignored"
+                is Reply.Spoken -> "; a late ${late.source} answer was ignored"
                 is Reply.Tapped -> "; a late tap was ignored"
             }
             record(r, Stage.ANSWER, "UNCLEAR (no answer within ${ASK_LIMIT_MS / 1000} s$lateNote)", null)
@@ -454,7 +458,7 @@ class Flow internal constructor(
                 is Reply.Tapped -> reply.answer
             }
             val how = when (reply) {
-                is Reply.Spoken -> if (reply.text.isNullOrBlank()) "voice, nothing heard" else "voice \"${reply.text}\""
+                is Reply.Spoken -> if (reply.text.isNullOrBlank()) "${reply.source}, nothing heard" else "${reply.source} \"${reply.text}\""
                 is Reply.Tapped -> "tap"
             }
             record(r, Stage.ANSWER, "$answer ($how)", null)

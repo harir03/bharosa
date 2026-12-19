@@ -1,7 +1,7 @@
 # tools/test
 
 - `faults.ps1`: switches common faults on and off over adb (Data Saver, DND, font size, brightness, screen timeout, thermal override). Run `save` first and `restore` after. Not run yet.
-- `maestro/`: one Maestro flow per Fix and Do recipe, plus the slide-9 compound request, a "no" refusal, an unclear request, and spoken and button undo. **None has run: the cloud computer has no Android SDK, emulator or phone.** Written by the tester on 17 Dec 2026 against candidate/1; updated for 01b4722 (header "Bharosa network calls: 0", spoken undo asks a yes).
+- `maestro/`: one Maestro flow per Fix and Do recipe, plus the slide-9 compound request, a "no" refusal, an unclear request, and spoken and button undo. **None has run: the cloud computer has no Android SDK, emulator or phone.** Written by the tester on 17 Dec 2026 against candidate/1; updated for 01b4722 (header "Bharosa network calls: 0", spoken undo asks a yes) and for the new home screen on 19 Dec (English labels after tapping English; the numbers line is in the Details card, so flows scroll to it). Guided mode changes some captions when the accessibility service is on; the flows assume it is off.
 
 See docs/TESTING_TOOLS.md for what each tool can and can't tell you, and which recipes need a real vivo or iQOO phone.
 

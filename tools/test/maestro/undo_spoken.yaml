@@ -21,7 +21,7 @@ name: "Undo by voice: asks a yes, No keeps the fix, Yes puts it back"
 - inputText: "calls are not ringing"
 - tapOn: "Go"
 - assertVisible: "Do Not Disturb is on, so calls are not ringing\\. Shall I turn it off\\?"
-- tapOn: "అవును · हाँ · Yes"
+- tapOn: "Yes"
 - assertVisible: "Done\\. Calls will ring now\\."
 # First undo: answered No, nothing is put back.
 - tapOn: "Or type what's wrong"
@@ -30,7 +30,7 @@ name: "Undo by voice: asks a yes, No keeps the fix, Yes puts it back"
 - tapOn: "Go"
 - assertVisible: "Shall I undo my last change \\(Call ringing\\)\\? Then calls will be silent again\\."
 - assertNotVisible: "I have put it back the way it was\\."
-- tapOn: "వద్దు · नहीं · No"
+- tapOn: "No"
 - assertVisible: "Okay, I won't change anything\\."
 # Second undo: answered Yes, Do Not Disturb goes back on.
 - tapOn: "Or type what's wrong"
@@ -38,6 +38,11 @@ name: "Undo by voice: asks a yes, No keeps the fix, Yes puts it back"
 - inputText: "undo"
 - tapOn: "Go"
 - assertVisible: "Shall I undo my last change \\(Call ringing\\)\\? Then calls will be silent again\\."
-- tapOn: "అవును · हाँ · Yes"
+- tapOn: "Yes"
 - assertVisible: "I have put it back the way it was\\."
-- assertVisible: "Bharosa network calls: 0.*"
+- scrollUntilVisible:            # the numbers sit in the Details card at the end of the home screen
+    element: "Bharosa network calls: 0.*"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Speak"
+    direction: UP
