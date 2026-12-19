@@ -5,7 +5,7 @@ import path from "node:path"
 import fs from "node:fs"
 import crypto from "node:crypto"
 
-// The APK is not committed (the repo is public). If public/bharosa-debug.apk
+// The debug APK sits in public/ on the site branch. If public/bharosa-debug.apk
 // is present at build time, the download section links to it and shows its
 // size and SHA-256. VITE_APK_URL (for example a GitHub Release asset) wins.
 const apkPath = path.resolve(__dirname, "public/bharosa-debug.apk")
