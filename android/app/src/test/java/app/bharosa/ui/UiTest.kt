@@ -84,7 +84,9 @@ class UiTest {
         shadowOf(Looper.getMainLooper()).idle()
         val root = a.window.decorView
         all(root).filterIsInstance<EditText>().single().setText("torch")
-        button(root, "Go").performClick()
+        // Since 90f6e8a the Go button shows only the screen's language (Telugu first), so match any of the three.
+        val go = UiWords.GO
+        all(root).filterIsInstance<Button>().first { it.text.toString() in listOf(go.en, go.hi, go.te) }.performClick()
         shadowOf(Looper.getMainLooper()).idle()
         // Since cfa75dc every recipe waits for a yes; the torch asks "shall I turn on the torch?".
         val yes = button(root, "Yes")
