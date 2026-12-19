@@ -80,7 +80,7 @@ export function SheetHead({ no, eyebrow, title, lead }: { no?: string; eyebrow: 
   )
 }
 
-export const SHEETS = "08"
+export const SHEETS = "07"
 
 /** A small square drawn the same way the diagrams draw each status. */
 export function Swatch({ s, className }: { s: Status; className?: string }) {

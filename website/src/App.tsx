@@ -3,7 +3,7 @@ import { Problem, HowItWorks } from "@/components/site/Story"
 import { Demo } from "@/components/site/Demo"
 import { Built } from "@/components/site/Built"
 import { Backdrop } from "@/components/site/Backdrop"
-import { DownloadSection, Safety, Business, Team, Footer } from "@/components/site/Rest"
+import { DownloadSection, Safety, Business, Footer } from "@/components/site/Rest"
 
 export default function App() {
   return (
@@ -19,7 +19,6 @@ export default function App() {
         <Built />
         <Safety />
         <Business />
-        <Team />
       </main>
       <Footer />
     </div>
