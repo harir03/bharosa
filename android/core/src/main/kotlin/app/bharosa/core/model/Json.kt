@@ -9,8 +9,9 @@ package app.bharosa.core.model
 object Json {
     private const val MAX_DEPTH = 8
 
-    fun parse(text: String): Any? {
-        val r = Reader(text)
+    /** [maxDepth] above the default only for trusted, library-made JSON (LiteRt.kt reads LiteRT-LM's reply with it). */
+    fun parse(text: String, maxDepth: Int = MAX_DEPTH): Any? {
+        val r = Reader(text, maxDepth)
         r.ws()
         val v = r.value(0)
         r.ws()
@@ -35,11 +36,11 @@ object Json {
         return null
     }
 
-    private class Reader(val s: String) {
+    private class Reader(val s: String, val maxDepth: Int) {
         var i = 0
         fun ws() { while (i < s.length && s[i].isWhitespace()) i++ }
         fun value(d: Int): Any? {
-            require(d <= MAX_DEPTH) { "too deep" }
+            require(d <= maxDepth) { "too deep" }
             require(i < s.length) { "end of text" }
             return when (val c = s[i]) {
                 '{' -> obj(d)

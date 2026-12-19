@@ -4,10 +4,11 @@ import android.content.Context
 
 /**
  * The on-phone model behind ladder rung 1 (core/model/Gemma.kt). The
- * Gradle build includes GemmaEngine (LiteRT-LM from Google's Maven); the
- * cloud fallback APK (tools/apk-nosdk) cannot fetch LiteRT-LM, leaves that
- * one file out, and runs keywords only. So the app finds the engine by name
- * and works the same without it.
+ * Gradle build includes GemmaEngine (LiteRT-LM's Kotlin AAR from Google's
+ * Maven). The cloud fallback APK (tools/apk-nosdk) cannot fetch that AAR and
+ * leaves GemmaEngine out; it packs LiteRT-LM's C library and JNA instead and
+ * runs NativeGemmaEngine. With neither (or no model file) the app runs on
+ * keywords, the same as before. So the app finds the engine by name.
  */
 interface ModelEngine {
     /** "not loaded", "no model file at …", "loading", "ready (GPU)", "failed: …". */
@@ -41,8 +42,12 @@ interface ModelEngine {
         /** The engine MainActivity loaded, shared with the accessibility service (same process). */
         @Volatile var shared: ModelEngine? = null
 
-        fun create(ctx: Context): ModelEngine? = try {
-            Class.forName("app.bharosa.model.GemmaEngine").getConstructor(Context::class.java).newInstance(ctx) as ModelEngine
+        /** GemmaEngine when it is compiled in, else NativeGemmaEngine when its libraries are in the APK, else null. */
+        fun create(ctx: Context): ModelEngine? = byName("app.bharosa.model.GemmaEngine", ctx)
+            ?: if (NativeGemmaEngine.present(ctx)) byName("app.bharosa.model.NativeGemmaEngine", ctx) else null
+
+        private fun byName(cls: String, ctx: Context): ModelEngine? = try {
+            Class.forName(cls).getConstructor(Context::class.java).newInstance(ctx) as ModelEngine
         } catch (_: ReflectiveOperationException) { null } catch (_: LinkageError) { null }
     }
 }

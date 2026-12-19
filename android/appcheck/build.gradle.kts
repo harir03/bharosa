@@ -27,4 +27,6 @@ sourceSets {
 dependencies {
     implementation(project(":core"))
     compileOnly("org.robolectric:android-all:16-robolectric-13921718-2") // API 36 (Android 16), matches compileSdk
+    // JNA for model/NativeGemmaEngine.kt (LiteRT-LM's C API). Maven Central; the same classes as the Android AAR.
+    compileOnly("net.java.dev.jna:jna:5.19.1")
 }

@@ -98,6 +98,12 @@ class MainActivity : Activity() {
     private var firstRun: FirstRun? = null
     /** The Languages screen from the menu (null when it isn't showing). */
     private var languageCard: app.bharosa.ui.LanguageCard? = null
+    /** The "Gemma model" screen from the menu (null when it isn't showing) and its state line. */
+    private var modelScreen: View? = null
+    private var modelLine: TextView? = null
+    /** True while the model thread is loading the model. */
+    @Volatile private var modelLoading = false
+    private val picked by lazy { app.bharosa.model.PickedModel(this) }
     /** "What should I do here?" with the camera: the photo goes to Gemma, the answer is spoken. */
     private val cam by lazy { app.bharosa.explain.CameraExplain(this) { lang.tag } }
     private var home: View? = null
@@ -120,7 +126,7 @@ class MainActivity : Activity() {
     private var atStart = PhoneMeter.Reading(null, null, null)
     private var lastTotalMs: Double? = null
 
-    private val onHome get() = home != null && firstRun == null && languageCard == null
+    private val onHome get() = home != null && firstRun == null && languageCard == null && modelScreen == null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -211,6 +217,7 @@ class MainActivity : Activity() {
             cam.onResult(resultCode == RESULT_OK) { said -> runOnUiThread { if (!destroyed) { caption.text = said; voices.output.say(lang, said) } } }
             return
         }
+        if (requestCode == REQ_PICK_MODEL) { onModelPicked(if (resultCode == RESULT_OK) data?.data else null); return }
         if (requestCode != REQ_SPEECH_APP) return
         val text = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (resultCode == RESULT_OK && !text.isNullOrBlank()) hear(text, "voice", null, "the phone's voice-typing screen")
@@ -348,8 +355,83 @@ class MainActivity : Activity() {
         showHome()
     }
 
+    /**
+     * The "Gemma model" screen: what the model is doing now, how to get the
+     * file (the browser downloads it; Bharosa has no internet permission),
+     * and the system file picker to choose it. Keywords keep working without it.
+     */
+    private fun showModel() {
+        val k = Kit(this)
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = k.grid()
+            setPadding(k.dp(16), k.dp(8), k.dp(16), k.dp(24))
+        }
+        col.addView(android.widget.Toolbar(this).apply { title = say(UiWords.MODEL); setTitleTextColor(k.onSurface) })
+        val card = k.card(k.card, 20)
+        val line = k.text("", 22f, bold = true, color = k.onContainer).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        card.addView(line)
+        col.addView(card, k.matchWrap(8))
+        col.addView(k.text(say(UiWords.MODEL_STEPS), 20f).apply { setPadding(0, k.dp(16), 0, k.dp(8)) })
+        col.addView(k.button(say(UiWords.MODEL_GET), Kit.Style.FILLED) { openModelPage() }, k.matchWrap(8))
+        col.addView(k.button(say(UiWords.MODEL_PICK), Kit.Style.TONAL) { pickModel() }, k.matchWrap(12))
+        col.addView(k.button(say(UiWords.BACK), Kit.Style.OUTLINED) { closeModel() }, k.matchWrap(24))
+        val v = app.bharosa.ui.EdgeToEdge.wrap(android.widget.ScrollView(this).apply { addView(col) })
+        modelScreen = v; modelLine = line
+        refreshModel()
+        setContentView(v)
+    }
+
+    private fun closeModel() { modelScreen = null; modelLine = null; showHome() }
+
+    /** The state line on the model screen, with the engine's own status under it for a helper. */
+    private fun refreshModel(note: Say? = null) {
+        val line = modelLine ?: return
+        val m = model
+        val st = app.bharosa.core.model.ModelFile.state(engine = m != null, picked = picked.there, loading = modelLoading,
+            ready = m?.ready == true, failed = m != null && !m.ready && m.status.startsWith("failed"))
+        val words = when (st) {
+            app.bharosa.core.model.ModelFile.State.NO_ENGINE -> UiWords.MODEL_NO_ENGINE
+            app.bharosa.core.model.ModelFile.State.NO_FILE -> UiWords.MODEL_NO_FILE
+            app.bharosa.core.model.ModelFile.State.PICKED -> UiWords.MODEL_PICKED
+            app.bharosa.core.model.ModelFile.State.LOADING -> UiWords.MODEL_LOADING
+            app.bharosa.core.model.ModelFile.State.READY -> UiWords.MODEL_READY
+            app.bharosa.core.model.ModelFile.State.FAILED -> UiWords.MODEL_FAILED
+        }
+        val detail = listOfNotNull(picked.name, m?.status).joinToString(" · ")
+        line.text = listOfNotNull(note?.let(::say), say(words), detail.takeIf { it.isNotEmpty() }).joinToString("\n\n")
+    }
+
+    private fun openModelPage() {
+        try {
+            startActivity(picked.browserIntent())
+            flow.note("Model: opened ${app.bharosa.core.model.ModelFile.PAGE} in the browser (Bharosa itself has no internet permission)")
+        } catch (_: android.content.ActivityNotFoundException) { refreshModel(UiWords.MODEL_NO_BROWSER) }
+    }
+
+    private fun pickModel() {
+        try {
+            @Suppress("DEPRECATION") startActivityForResult(picked.pickIntent(), REQ_PICK_MODEL)
+        } catch (_: android.content.ActivityNotFoundException) { refreshModel(UiWords.MODEL_FAILED) }
+    }
+
+    /** The picker's answer: keep the file if it looks right, then start the model again with it. */
+    private fun onModelPicked(uri: android.net.Uri?) {
+        if (uri == null) { refreshModel(); return }
+        when (picked.accept(uri)) {
+            app.bharosa.core.model.ModelFile.Verdict.WRONG_KIND -> { flow.note("Model: the picked file is not a .litertlm file"); refreshModel(UiWords.MODEL_WRONG_KIND) }
+            app.bharosa.core.model.ModelFile.Verdict.TOO_SMALL -> { flow.note("Model: the picked file is too small to be the model"); refreshModel(UiWords.MODEL_TOO_SMALL) }
+            app.bharosa.core.model.ModelFile.Verdict.OK -> {
+                flow.note("Model: picked ${picked.name}; the file stays where it is and is read in place")
+                model?.let { m -> modelLoading = true; modelThread.execute { m.close() } }
+                loadModel()
+            }
+        }
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (modelScreen != null) { closeModel(); return }
         if (languageCard != null) { closeLanguages(); return }
         @Suppress("DEPRECATION") super.onBackPressed()
     }
@@ -587,12 +669,15 @@ class MainActivity : Activity() {
     private fun loadModel() {
         val m = model
         if (m == null) { flow.note("Model: none in this build; keywords pick (rung 3)"); return }
+        modelLoading = true
+        refreshModel()
         modelThread.execute {
             val t0 = System.nanoTime()
-            val ok = m.load()
+            val ok = try { m.load() } finally { modelLoading = false }
             val ms = (System.nanoTime() - t0) / 1e6
             main.post {
                 if (destroyed) return@post
+                refreshModel()
                 flow.note(if (ok) "Model: ${GemmaPrompt.MODEL} ${m.status}, loaded in ${"%.0f".format(ms)} ms, on this phone"
                     else "Model: ${GemmaPrompt.MODEL} ${m.status}; keywords pick (rung 3)")
             }
@@ -660,11 +745,13 @@ class MainActivity : Activity() {
             menu.add(0, MENU_DETAILS, 0, say(UiWords.DETAILS)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             menu.add(0, MENU_PERMISSIONS, 1, say(UiWords.PERMISSIONS)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             menu.add(0, MENU_LANGUAGES, 2, say(UiWords.LANGUAGES)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
+            menu.add(0, MENU_MODEL, 3, say(UiWords.MODEL)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_DETAILS -> { toggleDetails(); true }
                     MENU_PERMISSIONS -> { showFirstRun(); true }
                     MENU_LANGUAGES -> { showLanguages(); true }
+                    MENU_MODEL -> { showModel(); true }
                     else -> false
                 }
             }
@@ -832,5 +919,7 @@ class MainActivity : Activity() {
         private const val MENU_DETAILS = 1
         private const val MENU_PERMISSIONS = 2
         private const val MENU_LANGUAGES = 3
+        private const val MENU_MODEL = 4
+        private const val REQ_PICK_MODEL = 41
     }
 }
