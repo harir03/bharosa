@@ -1,0 +1,201 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Bharosa palette (18 Dec, blueprint): blueprint-blue paper with a grid,
+   white ink, cyan for spec labels. Status in diagrams: solid white = built
+   and tested, dashed white = built, needs a phone, dim = not built, dotted
+   dim = plan or target. ".paper" switches a block back to the light
+   palette, for the phone screens and the QR code. */
+:root {
+  --radius: 0.375rem;
+  --background: #0b3577;
+  --foreground: #f3f7ff;
+  --card: #0e3c84;
+  --card-foreground: #f3f7ff;
+  --popover: #0e3c84;
+  --popover-foreground: #f3f7ff;
+  --primary: #ffffff;
+  --primary-foreground: #0b3577;
+  --secondary: #11438e;
+  --secondary-foreground: #dbe8ff;
+  --muted: #0f3e87;
+  --muted-foreground: #b4c8ec;
+  --accent: #134894;
+  --accent-foreground: #ffffff;
+  --destructive: #ff9b8a;
+  --border: #3d66a6;
+  --input: #3d66a6;
+  --ring: #8fd3ff;
+  --saffron: #ffffff;
+  --cyan: #8fd3ff;
+  --ink-2: #dbe8ff;
+  --grey: #7f9bcc;
+  --grid-minor: rgba(255, 255, 255, 0.045);
+  --grid-major: rgba(255, 255, 255, 0.09);
+  --grid-dot: rgba(255, 255, 255, 0.13);
+  --grid-dot-major: rgba(143, 211, 255, 0.55);
+}
+.paper {
+  --background: #ffffff;
+  --foreground: #0b1b33;
+  --card: #ffffff;
+  --card-foreground: #0b1b33;
+  --primary: #1d5bd8;
+  --primary-foreground: #ffffff;
+  --secondary: #eef4ff;
+  --secondary-foreground: #163f99;
+  --muted: #f5f8fd;
+  --muted-foreground: #52607a;
+  --accent: #eef4ff;
+  --accent-foreground: #163f99;
+  --border: #dfe6f2;
+  --input: #dfe6f2;
+  --ring: #1d5bd8;
+  --ink-2: #3a4a66;
+  --grey: #9aa7bd;
+  color: var(--foreground);
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", "Noto Sans Devanagari", "Noto Sans Telugu", ui-sans-serif, system-ui, sans-serif;
+  --font-indic: "Noto Sans Telugu", "Noto Sans Devanagari", "Inter Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-cyan: var(--cyan);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-saffron: var(--saffron);
+  --color-ink-2: var(--ink-2);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "ss01", "cv11";
+    /* Grid paper: a 16 px grid with a heavier line every 80 px, a dot on
+       every crossing and a brighter dot where the heavy lines cross. */
+    background-image:
+      radial-gradient(circle, var(--grid-dot-major) 1.6px, transparent 2.2px),
+      radial-gradient(circle, var(--grid-dot) 0.9px, transparent 1.4px),
+      linear-gradient(var(--grid-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+      linear-gradient(var(--grid-minor) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
+    background-size: 80px 80px, 16px 16px, 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+    background-position: -40.5px -40.5px, -8.5px -8.5px, -1px -1px, -1px -1px, -1px -1px, -1px -1px;
+  }
+  ::selection { background: #8fd3ff55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* Diagrams: drawn with inline SVG in white ink on the blueprint. Lines draw
+   in and boxes fade in once the figure scrolls into view (the "in" class
+   comes from useInView). */
+.dg { width: 100%; height: auto; display: block; color: var(--foreground); overflow: visible; }
+.dg text { font-family: var(--font-sans); fill: currentColor; }
+.dg .t { font-size: 15px; font-weight: 600; }
+.dg .s { font-size: 12.5px; fill: var(--muted-foreground); }
+.dg .xs { font-family: var(--font-mono); font-size: 10.5px; fill: var(--cyan); letter-spacing: .08em; text-transform: uppercase; }
+.dg .lbl { font-family: var(--font-mono); font-size: 11px; fill: var(--cyan); font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+.dg .box { fill: rgba(255, 255, 255, 0.045); stroke: #fff; stroke-width: 1.4; }
+.dg .box.phone { stroke-dasharray: 6 4; }
+.dg .box.no { stroke: var(--grey); fill: none; }
+.dg .box.plan { stroke: var(--grey); stroke-dasharray: 2 4; fill: none; }
+.dg .box.key { fill: #fff; }
+.dg .key-t { fill: var(--primary-foreground) !important; }
+.dg .zone { fill: rgba(255, 255, 255, 0.035); stroke: rgba(255, 255, 255, 0.28); stroke-dasharray: 3 5; }
+.dg .ln { fill: none; stroke: #fff; stroke-width: 1.4; }
+.dg .ln.soft { stroke: var(--grey); stroke-dasharray: 4 4; }
+.dg .ln.red { stroke: var(--destructive); }
+.dg .dim { fill: none; stroke: var(--cyan); stroke-width: 1; }
+.dg .arrowhead { fill: #fff; }
+.dg .arrowhead.grey { fill: var(--grey); }
+.dg .arrowhead.red { fill: var(--destructive); }
+.dg .arrowhead.cyan { fill: var(--cyan); }
+.dg .draw { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 900ms cubic-bezier(.4,0,.2,1); transition-delay: calc(var(--i, 0) * 90ms + 150ms); }
+.dg .pop { opacity: 0; transform: translateY(6px); transition: opacity 500ms ease, transform 500ms ease; transition-delay: calc(var(--i, 0) * 90ms); transform-box: fill-box; }
+.in .dg .draw { stroke-dashoffset: 0; }
+.in .dg .pop { opacity: 1; transform: none; }
+.reveal { opacity: 0; transform: translateY(12px); transition: opacity 600ms ease, transform 600ms ease; }
+.reveal.in { opacity: 1; transform: none; }
+
+@keyframes flow { to { stroke-dashoffset: -20; } }
+.in .dg .ln.flow { animation: flow 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .dg .draw, .dg .pop, .reveal { transition-delay: 0s !important; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .in .dg .ln.flow { animation: none; }
+}
+/* Arrowheads wait for their lines. */
+.dg marker path { opacity: 0; transition: opacity 300ms ease 700ms; }
+.in .dg marker path { opacity: 1; }
+
+/* Hero content rises in once the loading screen has gone. */
+@keyframes hero-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.hero-in { opacity: 0; }
+.ready .hero-in { animation: hero-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-in { opacity: 1; animation: none; }
+}
+
+/* Blueprint pieces. */
+/* Corner marks on a frame: eight short strokes drawn with gradients. */
+.bp-frame {
+  --c: rgba(255, 255, 255, 0.85);
+  --l: 14px;
+  --w: 1.5px;
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--c), var(--c)) top left / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / var(--w) var(--l) no-repeat,
+    rgba(11, 53, 119, 0.72);
+}
+/* A dimension line: a thin rule with end ticks and arrowheads. */
+.bp-dim { position: relative; height: 9px; color: var(--cyan); }
+.bp-dim::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; border-top: 1px solid currentColor; }
+.bp-dim::after { content: ""; position: absolute; inset: 0; border-left: 1px solid currentColor; border-right: 1px solid currentColor; }
+.bp-dim.draw-x::before { transform: scaleX(0); transform-origin: left; transition: transform 900ms cubic-bezier(.4,0,.2,1) 200ms; }
+.in .bp-dim.draw-x::before, .in.bp-dim.draw-x::before { transform: none; }
+/* Spec labels: mono, spaced capitals. */
+.spec { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; }
+
+/* Faint drafting drawings behind the page (Backdrop.tsx). */
+.bp-backdrop > div { opacity: 0.16; }
+@media (max-width: 767px) { .bp-backdrop > div { opacity: 0.1; } }

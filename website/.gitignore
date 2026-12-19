@@ -1,0 +1,4 @@
+node_modules
+dist
+# The debug APK in public/ is committed on site/* branches so Vercel can serve it (Hari, 19 Dec: put it live).
+.vercel
