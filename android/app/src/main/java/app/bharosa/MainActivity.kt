@@ -96,6 +96,10 @@ class MainActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
 
     private var firstRun: FirstRun? = null
+    /** The Languages screen from the menu (null when it isn't showing). */
+    private var languageCard: app.bharosa.ui.LanguageCard? = null
+    /** "What should I do here?" with the camera: the photo goes to Gemma, the answer is spoken. */
+    private val cam by lazy { app.bharosa.explain.CameraExplain(this) { lang.tag } }
     private var home: View? = null
     private lateinit var scroll: ScrollView
     private lateinit var header: TextView
@@ -116,10 +120,11 @@ class MainActivity : Activity() {
     private var atStart = PhoneMeter.Reading(null, null, null)
     private var lastTotalMs: Double? = null
 
-    private val onHome get() = home != null && firstRun == null
+    private val onHome get() = home != null && firstRun == null && languageCard == null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        cam.restore(savedInstanceState)
         log = StepLog(File(filesDir, "steps.jsonl"))
         bridge = RecipeBridge(this)
         phone = PhoneMeter(this)
@@ -193,9 +198,19 @@ class MainActivity : Activity() {
         } catch (_: android.content.ActivityNotFoundException) { false }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        cam.save(outState)
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == app.bharosa.explain.CameraExplain.REQ_CAMERA_EXPLAIN) {
+            caption.text = THINKING.get(lang.tag)
+            cam.onResult(resultCode == RESULT_OK) { said -> runOnUiThread { if (!destroyed) { caption.text = said; voices.output.say(lang, said) } } }
+            return
+        }
         if (requestCode != REQ_SPEECH_APP) return
         val text = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (resultCode == RESULT_OK && !text.isNullOrBlank()) hear(text, "voice", null, "the phone's voice-typing screen")
@@ -252,6 +267,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         firstRun?.refresh()
+        languageCard?.refresh()
         // Back from a Settings page a fix opened: read it back and log a VERIFY step.
         flow.back()
         readEngine()
@@ -273,12 +289,15 @@ class MainActivity : Activity() {
         awaiting = null
         modelThread.execute { model?.close() }
         modelThread.shutdown()
+        languageCard?.destroy()
+        firstRun?.close()
         voices.release(); log.close()
         super.onDestroy()
     }
 
     private fun showFirstRun() {
-        val f = FirstRun(this) { firstRun = null; showHome() }
+        val f = FirstRun(this, lang = lang, onLang = ::chooseLang, voiceOut = voices.output, startAt = firstRun?.step) { firstRun = null; showHome() }
+        firstRun?.close()
         firstRun = f
         setContentView(app.bharosa.ui.EdgeToEdge.wrap(f.view()))
     }
@@ -296,7 +315,71 @@ class MainActivity : Activity() {
         hint.visibility = hintShown
         typed.setText(typedText)
         yesNo.visibility = yesNoShown
-        if (firstRun != null) showFirstRun() else showHome()
+        when {
+            firstRun != null -> showFirstRun()
+            languageCard != null -> showLanguages()
+            else -> showHome()
+        }
+    }
+
+    /** Menu → Languages: which languages can listen and speak on this phone, with a Download button for each. */
+    private fun showLanguages() {
+        languageCard?.destroy()
+        val k = Kit(this)
+        val card = app.bharosa.ui.LanguageCard(this, lang, voices.output)
+        languageCard = card
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = k.grid()
+            setPadding(k.dp(16), k.dp(8), k.dp(16), k.dp(24))
+        }
+        col.addView(android.widget.Toolbar(this).apply {
+            title = say(UiWords.LANGUAGES)
+            setTitleTextColor(k.onSurface)
+        })
+        col.addView(card.view())
+        col.addView(k.button(say(UiWords.BACK), Kit.Style.TONAL) { closeLanguages() })
+        setContentView(app.bharosa.ui.EdgeToEdge.wrap(android.widget.ScrollView(this).apply { addView(col) }))
+    }
+
+    private fun closeLanguages() {
+        languageCard?.destroy(); languageCard = null
+        voiceCheck()
+        showHome()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (languageCard != null) { closeLanguages(); return }
+        @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
+    /** "What is on this screen?" / "what should I do here?" → explain a page or look through the camera. */
+    private fun onExplain(said: String): Boolean {
+        val words = app.bharosa.core.explain.ExplainWords
+        if (words.wantsCamera(said)) { camera(); return true }
+        if (!words.wants(said)) return false
+        flow.note("Heard: \"$said\" · explain the screen, one control at a time")
+        if (app.bharosa.access.BharosaAccess.explain(lang.tag) { last -> runOnUiThread { if (!destroyed) flow.note("Explain: $last") } }) return true
+        caption.text = NEED_ACCESS.get(lang.tag)
+        voices.output.say(lang, NEED_ACCESS.get(lang.tag))
+        return true
+    }
+
+    private fun camera() {
+        cam.blocker()?.let { caption.text = it; voices.output.say(lang, it); return }
+        val i = cam.start() ?: run {
+            val no = app.bharosa.explain.CameraExplain.NO_CAMERA.let { t -> when (lang) { Lang.TE -> t.te; Lang.HI -> t.hi; Lang.EN -> t.en } }
+            caption.text = no; voices.output.say(lang, no); return
+        }
+        try {
+            @Suppress("DEPRECATION") startActivityForResult(i, app.bharosa.explain.CameraExplain.REQ_CAMERA_EXPLAIN)
+            flow.note("Camera opened: the photo goes to ${GemmaPrompt.MODEL} on this phone, then it is deleted")
+        } catch (_: android.content.ActivityNotFoundException) {
+            cam.cancel()
+            val no = app.bharosa.explain.CameraExplain.NO_CAMERA.let { t -> when (lang) { Lang.TE -> t.te; Lang.HI -> t.hi; Lang.EN -> t.en } }
+            caption.text = no; voices.output.say(lang, no)
+        }
     }
 
     private fun showHome() {
@@ -527,6 +610,8 @@ class MainActivity : Activity() {
         val m = model
         val said = text?.trim().orEmpty()
         val kw = if (said.isEmpty()) null else Matcher.read(said)
+        if (said.isNotEmpty()) app.bharosa.access.BharosaAccess.stopExplain()
+        if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onExplain(said)) return
         if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onScreenTask(said, source)) return
         if (m == null || !m.ready || kw == null || kw.refused.isNotEmpty() || kw.matches.size > 1 || hot()) {
             flow.heard(text, source, listenMs, detail); return
@@ -574,10 +659,12 @@ class MainActivity : Activity() {
             setTitleTextColor(k.onSurface); setSubtitleTextColor(k.muted)
             menu.add(0, MENU_DETAILS, 0, say(UiWords.DETAILS)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             menu.add(0, MENU_PERMISSIONS, 1, say(UiWords.PERMISSIONS)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
+            menu.add(0, MENU_LANGUAGES, 2, say(UiWords.LANGUAGES)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_DETAILS -> { toggleDetails(); true }
                     MENU_PERMISSIONS -> { showFirstRun(); true }
+                    MENU_LANGUAGES -> { showLanguages(); true }
                     else -> false
                 }
             }
@@ -744,5 +831,6 @@ class MainActivity : Activity() {
         private const val MAX_LINES = 300
         private const val MENU_DETAILS = 1
         private const val MENU_PERMISSIONS = 2
+        private const val MENU_LANGUAGES = 3
     }
 }

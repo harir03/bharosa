@@ -23,5 +23,7 @@ object UiWords {
     val TAP_PROBLEM = Say("Or tap your problem", "या अपनी दिक्कत दबाइए", "లేదా మీ సమస్య నొక్కండి")      // needs native check
     val UNDO = Say("Undo", "वापस", "వెనక్కి")                                                           // needs native check
     val PERMISSIONS = Say("Permissions", "अनुमतियाँ", "అనుమతులు")                                       // needs native check
+    val LANGUAGES = Say("Languages", "भाषाएँ", "భాషలు")                                                 // needs native check
+    val BACK = Say("Back", "वापस जाएँ", "వెనక్కి వెళ్ళు")                                               // needs native check
     val DETAILS = Say("Details", "जानकारी", "వివరాలు")                                                  // needs native check
 }

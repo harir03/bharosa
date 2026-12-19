@@ -42,6 +42,10 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <!-- The camera app, for "what should I do here?" with a photo (explain/CameraExplain). -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
         <!-- Every package the matcher can put in the "package" slot (Matcher.appNames;
              AppNotif.DEFAULT_PACKAGE is com.whatsapp), so APP_NOTIFICATIONS can read
              whether the app is installed and its notification state on Android 11+. -->
