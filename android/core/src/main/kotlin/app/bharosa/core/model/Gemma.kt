@@ -1,0 +1,181 @@
+package app.bharosa.core.model
+
+import app.bharosa.core.Matcher
+import app.bharosa.core.MultiPicker
+import app.bharosa.core.Pick
+import app.bharosa.core.RecipeId
+import app.bharosa.core.Rung
+
+/**
+ * The model rung (ladder rung 1): Gemma 4 E2B, run on the phone by
+ * LiteRT-LM (app/model/GemmaEngine.kt). The model only names one recipe
+ * from a fixed list and fills a few slots; it never acts. Whatever it
+ * returns still goes through the same read-back and spoken yes as the
+ * keyword matcher, and Risk.needsYes is true for every recipe.
+ *
+ * Model choice (18 Dec, Hari: "Instead of qwen we will use gemma models"):
+ * Gemma 4 E2B, Apache-2.0 (Hugging Face model card google/gemma-4-E2B, read
+ * 18 Dec), 35+ languages, native tool use, and LiteRT-LM supports it today
+ * (gemma-4-E2B-it.litertlm, 2.58 GB; S26 Ultra GPU 52 decode tk/s, 0.3 s to
+ * first token, 676 MB peak CPU memory, per developers.google.com/edge/litert-lm/models/gemma-4).
+ * FunctionGemma 270M is smaller but under the Gemma Terms of Use and
+ * English-only in its safety tests, so it is not the default.
+ *
+ * Pure Kotlin: the prompt, the JSON schema, the reply parser and the picker
+ * are tested on the JVM with written replies. The model itself is not run here.
+ */
+object GemmaPrompt {
+    const val MODEL = "Gemma 4 E2B"
+    const val FILE = "gemma-4-E2B-it.litertlm"
+    /** The reply is one short JSON object; more tokens than this means it is rambling. */
+    const val MAX_OUTPUT_TOKENS = 96
+
+    /** One line per recipe the model may name, in the order of RecipeId. */
+    val RECIPES: Map<RecipeId, String> = linkedMapOf(
+        RecipeId.CALLS_SILENT to "calls do not ring, phone is silent, Do Not Disturb is on",
+        RecipeId.APP_NOTIFICATIONS to "messages or notifications from one app (WhatsApp, Telegram, YouTube, PhonePe) do not come at all. slots: app",
+        RecipeId.MESSAGES_LATE to "messages from one app come late, only when the app is opened. slots: app",
+        RecipeId.DATA_SAVER to "internet or mobile data does not work, airplane mode, Data Saver",
+        RecipeId.TEXT_TOO_SMALL to "letters or text on screen are too small to read",
+        RecipeId.SCREEN_DIM to "screen is too dark or too dim, or turns off too fast",
+        RecipeId.PHONE_FULL to "phone storage is full, no space for photos or videos",
+        RecipeId.TORCH_ON to "turn on the torch or flashlight",
+        RecipeId.SET_ALARM to "set an alarm or a medicine reminder. slots: hour (0-23), minute, repeat (\"daily\"), label",
+        RecipeId.VOLUME_UP to "make the phone louder, raise the volume",
+        RecipeId.CALENDAR_ADD to "add a doctor's visit or appointment to the calendar. slots: day, hour (0-23), minute, title",
+        RecipeId.NAVIGATE to "the way, route or directions to a place. slots: destination",
+    )
+
+    val SYSTEM: String = buildString {
+        append("You help an elderly person in India with their Android phone. They speak Telugu, Hindi or English, sometimes mixed. ")
+        append("Read their request and name the one task below that fits. Answer only with JSON: ")
+        append("{\"recipe\": NAME or \"NONE\", \"slots\": {...}, \"confidence\": 0 to 1}. ")
+        append("Use NONE when no task fits, when the request asks for money, payments, messages to send, passwords or codes, or when you are unsure. ")
+        append("Never invent a task. Slots are optional; leave out what was not said. ")
+        append("day is one of MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY SATURDAY SUNDAY TODAY TOMORROW. Tasks:\n")
+        for ((id, line) in RECIPES) append(id.name).append(": ").append(line).append('\n')
+    }
+
+    /** JSON schema for LiteRT-LM's constrained decoding (ResponseFormat.json). */
+    val SCHEMA: String = buildString {
+        append("{\"type\":\"object\",\"properties\":{")
+        append("\"recipe\":{\"type\":\"string\",\"enum\":[")
+        append((RECIPES.keys.map { it.name } + "NONE").joinToString(",") { "\"$it\"" })
+        append("]},")
+        append("\"slots\":{\"type\":\"object\",\"properties\":{")
+        append(listOf("app", "day", "title", "label", "destination", "repeat").joinToString(",") { "\"$it\":{\"type\":\"string\"}" })
+        append(",\"hour\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":23},\"minute\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":59}")
+        append("},\"additionalProperties\":false},")
+        append("\"confidence\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1}")
+        append("},\"required\":[\"recipe\",\"confidence\"],\"additionalProperties\":false}")
+    }
+}
+
+/** What the model's reply said, after checking. `recipe` null means NONE. */
+data class ModelReply(val recipe: RecipeId?, val slots: Map<String, String>, val confidence: Double, val dropped: List<String>)
+
+object GemmaReply {
+    /** Below this the model's answer is ignored and the keyword matcher decides. */
+    const val MIN_CONFIDENCE = 0.6
+    private const val MAX_TEXT = 40
+    private val DAYS = setOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY", "TODAY", "TOMORROW")
+
+    /** Slots each recipe may take from the model. Anything else is dropped. */
+    private val ALLOWED: Map<RecipeId, Set<String>> = mapOf(
+        RecipeId.APP_NOTIFICATIONS to setOf("app"),
+        RecipeId.MESSAGES_LATE to setOf("app"),
+        RecipeId.SET_ALARM to setOf("hour", "minute", "repeat", "label"),
+        RecipeId.CALENDAR_ADD to setOf("day", "hour", "minute", "title"),
+        RecipeId.NAVIGATE to setOf("destination"),
+    )
+
+    /** Letters, marks and digits of any script, spaces, and . ' -; nothing that could be a link or a command. */
+    private fun cleanText(v: Any?): String? {
+        val s = (v as? String)?.trim() ?: return null
+        if (s.isEmpty() || s.length > MAX_TEXT) return null
+        if (s.contains("://") || s.contains("www.")) return null
+        if (!s.all { it.isLetterOrDigit() || it == ' ' || it == '.' || it == '\'' || it == '-' || Character.getType(it) == Character.NON_SPACING_MARK.toInt() || Character.getType(it) == Character.COMBINING_SPACING_MARK.toInt() }) return null
+        return s.replace(Regex("\\s+"), " ")
+    }
+
+    private fun int(v: Any?, max: Int): Int? {
+        val d = when (v) { is Double -> v; is String -> v.trim().toDoubleOrNull(); else -> null } ?: return null
+        if (d != Math.floor(d) || d < 0 || d > max) return null
+        return d.toInt()
+    }
+
+    /** Parses and checks one reply. Null when it is not a JSON object with a known recipe name or NONE. */
+    fun parse(raw: String?): ModelReply? {
+        if (raw.isNullOrBlank()) return null
+        val o = (runCatching { Json.parse(raw.trim()) }.getOrNull() as? Map<*, *>) ?: Json.firstObject(raw) ?: return null
+        val name = (o["recipe"] as? String)?.trim()?.uppercase() ?: return null
+        val conf = (o["confidence"] as? Double)?.coerceIn(0.0, 1.0) ?: 0.0
+        if (name == "NONE") return ModelReply(null, emptyMap(), conf, emptyList())
+        val id = GemmaPrompt.RECIPES.keys.firstOrNull { it.name == name } ?: return null
+        val given = (o["slots"] as? Map<*, *>) ?: emptyMap<Any, Any>()
+        val allowed = ALLOWED[id] ?: emptySet()
+        val out = LinkedHashMap<String, String>()
+        val dropped = mutableListOf<String>()
+        for ((k, v) in given) {
+            val key = k as? String ?: continue
+            val ok: String? = if (key !in allowed) null else when (key) {
+                "hour" -> int(v, 23)?.toString()
+                "minute" -> int(v, 59)?.toString()
+                "day" -> (v as? String)?.trim()?.uppercase()?.takeIf { it in DAYS }
+                "repeat" -> (v as? String)?.trim()?.lowercase()?.takeIf { it == "daily" }
+                "app" -> cleanText(v)?.let { Matcher.appPackage(it) }
+                else -> cleanText(v)
+            }
+            if (ok == null) dropped += key else out[if (key == "app") "package" else key] = ok
+        }
+        if ("minute" in out && "hour" !in out) { out.remove("minute"); dropped += "minute" }
+        return ModelReply(id, out, conf, dropped)
+    }
+}
+
+/**
+ * Ladder rung 1. `answer` returns the model's raw reply for a sentence, or
+ * null when the model is not loaded, timed out or failed; the app runs the
+ * model off the main thread and hands the reply in through this function.
+ *
+ * Rules that keep the tested keyword matcher in charge where it is strong:
+ * - a sentence with a "don't" (Matcher.read refused) or two requests goes to
+ *   the keywords, which handle both and are tested on tests/requests.csv;
+ * - when the keywords also found one recipe and the model names another,
+ *   the model is ignored (the keywords' pick wins on the next rung);
+ * - NONE, a low confidence, or a reply that is not valid JSON is no answer.
+ * When both agree, the keywords' slots stay and the model only adds the
+ * slots they missed.
+ */
+class ModelPicker(private val answer: (String) -> String?) : MultiPicker {
+    override val rung = Rung.MODEL
+
+    /** Why the last sentence got no model answer, for the readout. */
+    @Volatile var lastNote: String = ""; private set
+
+    override fun pick(text: String): Pick? {
+        val kw = Matcher.read(text)
+        if (kw.refused.isNotEmpty()) return none("has a 'don't': keywords decide")
+        if (kw.matches.size > 1) return none("two requests: keywords decide")
+        val raw = answer(text) ?: return none("$GEMMA gave no reply")
+        val r = GemmaReply.parse(raw) ?: return none("$GEMMA reply was not a known task")
+        val id = r.recipe ?: return none("$GEMMA said NONE")
+        if (r.confidence < GemmaReply.MIN_CONFIDENCE) return none("$GEMMA unsure (${"%.2f".format(r.confidence)})")
+        val k = kw.matches.singleOrNull()
+        if (k != null && k.recipe != id) return none("$GEMMA said $id, keywords said ${k.recipe}: keywords decide")
+        val slots = LinkedHashMap<String, String>()
+        k?.slots?.let { slots.putAll(it) }
+        for ((key, v) in r.slots) if (key !in slots) slots[key] = v
+        lastNote = ""
+        return Pick(id, slots, rung, r.confidence,
+            listOfNotNull("$GEMMA picked $id (${"%.2f".format(r.confidence)})",
+                if (k != null) "keywords agree" else "keywords found nothing",
+                r.dropped.takeIf { it.isNotEmpty() }?.let { "dropped slots: ${it.joinToString()}" }))
+    }
+
+    override fun pickAll(text: String): List<Pick> = listOfNotNull(pick(text))
+
+    private fun none(why: String): Pick? { lastNote = why; return null }
+
+    private companion object { const val GEMMA = GemmaPrompt.MODEL }
+}

@@ -1,0 +1,27 @@
+# NOT RUN HERE: NO DEVICE. Written by the tester on 2026-12-17 against candidate/1 (commit 01b4722).
+# There is no Android SDK, emulator or phone on the cloud computer, so this flow has never run.
+# App: app.bharosa (applicationId in android/app/build.gradle.kts).
+#
+# Before (from the repo root, Windows PowerShell; see tools/test/README.md):
+#   .\tools\test\faults.ps1 save
+#   adb shell cmd notification allow_dnd app.bharosa      # Do Not Disturb access, so the fix can run
+#   .\tools\test\faults.ps1 dnd-on
+# Run:   maestro test tools/test/maestro/undo_button.yaml
+# Check, before restore:
+#   adb shell settings get global zen_mode   # expect 1 again (DND back on)
+# After: .\tools\test\faults.ps1 restore
+# The Undo button stays one tap (no yes asked), unlike the spoken undo. Button label from MainActivity.kt;
+# lines from core/fix/Common.kt (UNDONE) and core/flow/Flow.kt (undoQuestion, which must NOT show).
+appId: app.bharosa
+name: "Undo button: one tap puts the last fix back"
+---
+- runFlow: _start.yaml
+- tapOn: "Or type what's wrong"     # hint of the typed request box (no id or contentDescription yet)
+- inputText: "calls are not ringing"
+- tapOn: "Go"
+- assertVisible: "Do Not Disturb is on, so calls are not ringing\\. Shall I turn it off\\?"
+- tapOn: "Yes"
+- assertVisible: "Done\\. Calls will ring now\\."
+- tapOn: "↩ +Undo"
+- assertVisible: "I have put it back the way it was\\."
+- assertNotVisible: "Shall I undo my last change.*"

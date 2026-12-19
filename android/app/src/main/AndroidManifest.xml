@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  No INTERNET permission, on purpose: a judge can check that Bharosa cannot
+  send anything off the phone (aapt dump permissions, or App info).
+  No backup either: allowBackup="false" covers Android 11 and older; on
+  Android 12+ device-to-device transfer ignores it, so dataExtractionRules
+  (res/xml/data_extraction_rules.xml) excludes everything from cloud backup
+  and device transfer. The step log (files/steps.jsonl) never leaves the phone.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Libraries (LiteRT-LM has a model downloader) may ask for INTERNET; the merged manifest drops it. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- PHONE_FULL: count old videos before asking to move them to the bin. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Optional: read back that a calendar event was saved (CALENDAR_ADD verify). Never writes. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Granted by the user on a Settings page (font size, brightness, timeout). -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- Every package the matcher can put in the "package" slot (Matcher.appNames;
+             AppNotif.DEFAULT_PACKAGE is com.whatsapp), so APP_NOTIFICATIONS can read
+             whether the app is installed and its notification state on Android 11+. -->
+        <package android:name="com.whatsapp" />
+        <package android:name="com.phonepe.app" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="org.telegram.messenger" />
+        <!-- NAVIGATE's second choice targets Google Maps (google.navigation: with setPackage). -->
+        <package android:name="com.google.android.apps.maps" />
+    </queries>
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@drawable/ic_launcher"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:supportsRtl="true"
+        android:theme="@style/Bharosa"
+        tools:targetApi="31">
+        <!-- configChanges (review B3): the TEXT_TOO_SMALL fix writes FONT_SCALE, which
+             would otherwise destroy and recreate this Activity mid-request (speech cut
+             off, readout and undo lost). MainActivity.onConfigurationChanged redraws
+             the screen instead. "keyboard" covers a hardware keyboard (scrcpy) attaching. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="fontScale|density|uiMode|locale|layoutDirection|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Side key / long-press home: Bharosa can be picked as the digital assistant app
+                 (Settings, Apps, Default apps, Digital assistant app). It opens listening. -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- "Ask Bharosa" Quick Settings tile: opens Bharosa listening (ui/AskTile.kt). -->
+        <service
+            android:name=".ui.AskTile"
+            android:exported="true"
+            android:icon="@drawable/ic_bharosa"
+            android:label="Ask Bharosa"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Presses one named Settings switch after the elder's yes (access/BharosaAccess.kt).
+             Only the system can bind it (BIND_ACCESSIBILITY_SERVICE); events limited to the
+             Settings apps in res/xml/bharosa_access.xml. On Android 13+ a sideloaded APK must
+             first get "Allow restricted settings" in App info before this can be turned on. -->
+        <service
+            android:name=".access.BharosaAccess"
+            android:exported="true"
+            android:label="@string/access_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/bharosa_access" />
+        </service>
+    </application>
+</manifest>

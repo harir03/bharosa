@@ -16,17 +16,24 @@ Shortlisted for Round 2, the prototype round. The five links (prototype, demo vi
 
 The build plan in simple steps, with the tool for each step, is under [Implementation plan](#implementation-plan-in-simple-steps) below.
 
+### Build status (19 Dec 2026, branch `build/prototype-1`)
+
+- **App:** Kotlin, Android 10 to 16 (target API 36), no INTERNET permission. 12 recipes (7 fixes, 5 everyday tasks). Every change asks a spoken or tapped yes first, and Undo puts a change back without asking for 30 minutes.
+- **New since 18 Dec:** Gemma 4 E2B as the recipe picker (Apache-2.0, through LiteRT-LM; the cloud-built APK leaves it out and picks with keywords), guided mode (a yellow ring, an arrow and a spoken step where Bharosa may not press a button itself), a slow-network check, and an elder-first look on the phone's own light or dark theme.
+- **Checked here:** 472 JVM tests pass, and the app sources compile against Android 16. [`docs/FEATURE_CHECKLIST.md`](docs/FEATURE_CHECKLIST.md) marks every presented feature as tested here (23), built but only checkable on a phone (56), not built (12) or a claim or plan (20).
+- **Not yet:** the app has not been run on a phone or emulator, Hindi and Telugu lines need a native speaker's check, and the model has not been timed on a phone.
+
 ## How Bharosa works
 
 ![How one request moves through Bharosa, and which open-source tool does each step](docs/img/architecture.svg)
 
-Everything in the picture runs on the phone. The app asks for no INTERNET permission, so nothing the elder says leaves the phone.
+Everything in the picture runs on the phone. The app asks for no INTERNET permission, so Bharosa itself sends nothing. Speech is heard on the phone by sherpa-onnx once its models are installed; until then, or for a language it has no model for, the phone's own speech service is used, which may use the internet unless airplane mode is on.
 
 1. **Mic:** the elder taps one big button and speaks. Android's own `AudioRecord` records it.
 2. **Hear:** Silero VAD (run by sherpa-onnx) notices when speech starts and stops, so the elder doesn't have to press anything again. Each request is capped at about 10 seconds.
 3. **Speech to text:** IndicConformer (run by sherpa-onnx) turns Hindi, Telugu or English speech into text, offline.
 4. **Recipe picker:** Bharosa never invents steps. It only picks one recipe from a fixed list of tested fixes, plus its details (for example which app). It tries four ways in order, and the readout shows which one answered:
-   - a) Qwen3 1.7B through llama.cpp, allowed to answer only in a fixed JSON shape;
+   - a) Gemma 4 E2B through LiteRT-LM, allowed to answer only in a fixed JSON shape (the keywords still decide when the two disagree);
    - b) a small embedding model that finds the closest recipe by meaning;
    - c) a keyword matcher that knows the trigger words in all three scripts;
    - d) a list of big buttons the elder can tap.
@@ -44,16 +51,29 @@ Each tool below was checked for licence, network use and size in [`docs/OSS_REVI
 | Step | Tool | What it does for Bharosa | Decision |
 | --- | --- | --- | --- |
 | 2, 3, 9 | sherpa-onnx (Apache-2.0) | Runs the speech detector, the speech-to-text model and the backup voice, all offline | [#2](https://github.com/harir03/bharosa/issues/2) |
-| 4a | llama.cpp (MIT) | Runs Qwen3 on the phone's CPU, and limits its answer to our recipe JSON | [#3](https://github.com/harir03/bharosa/issues/3) |
-| 4a | llama-bro, core modules only (Apache-2.0) | Kotlin wrapper so the app can call llama.cpp; also opens the NPU path for the Final | [#4](https://github.com/harir03/bharosa/issues/4) |
-| 4a | SmolChat's `smollm` module (Apache-2.0) | Backup Kotlin wrapper if llama-bro gives trouble | [#5](https://github.com/harir03/bharosa/issues/5) |
-| 4a, plan B | LiteRT-LM with Gemma 4 (Apache-2.0 code; Gemma 4 licence still to re-check) | Second way to run a model if llama.cpp is too slow | [#6](https://github.com/harir03/bharosa/issues/6) |
+| 4a | LiteRT-LM (Apache-2.0) | Runs Gemma 4 E2B on the phone's GPU (CPU if not), and limits its answer to our recipe JSON | [#6](https://github.com/harir03/bharosa/issues/6) |
+| 4a | llama-bro, core modules only (Apache-2.0) | Kotlin wrapper for llama.cpp. Not used in the build since 18 Dec, when Gemma 4 E2B on LiteRT-LM replaced Qwen3 | [#4](https://github.com/harir03/bharosa/issues/4) |
+| 4a | SmolChat's `smollm` module (Apache-2.0) | Backup llama.cpp wrapper. Not used in the build since 18 Dec | [#5](https://github.com/harir03/bharosa/issues/5) |
+| 4a | Gemma 4 E2B (Apache-2.0, checked 18 Dec on its model card) | The model LiteRT-LM runs; `gemma-4-E2B-it.litertlm`, 2.58 GB, copied to the phone with adb | [#6](https://github.com/harir03/bharosa/issues/6) |
 | 4 | Ideas from Google's gallery app (FunctionGemma) | Shows how a small model picks one action from a list; we copy the idea, not the app | [#7](https://github.com/harir03/bharosa/issues/7) |
 | 4b | Sentence-Embeddings-Android + multilingual-e5-small | Picks a recipe by meaning without a language model | [#8](https://github.com/harir03/bharosa/issues/8) |
 | 7 | Shizuku API (optional) | Lets some settings change without accessibility, but needs setup after each reboot | [#9](https://github.com/harir03/bharosa/issues/9) |
 | 7, 8 | One file from droidpilot (MIT) | Starting point for the accessibility service that taps and reads the screen | [#10](https://github.com/harir03/bharosa/issues/10) |
 | Testing | Emulator, adb fault switches, Maestro | Create each fault on demand and replay the fix on a PC before the phone | [#11](https://github.com/harir03/bharosa/issues/11) |
 | Not used | Kev decision models | English only and no Android build yet; dropped for Round 2 | [#12](https://github.com/harir03/bharosa/issues/12) |
+
+### Reference apps for the parts still to build
+
+Four open-source Android voice agents were read on 17 Dec 2026 (all MIT). Three send the screen and voice to OpenAI and the fourth needs a Mac, so we borrow how they built the phone side, not their code paths. [`docs/REFERENCES.md`](docs/REFERENCES.md) has the details and the build order.
+
+| Step | Pattern we follow | From |
+| --- | --- | --- |
+| Open | Pick Bharosa as the digital assistant, so the side key opens it; Quick Settings tile and home widget | freefall, joyride |
+| 1-2 | Stop talking as soon as the elder talks over a read-back | freefall |
+| 6 | At the yes, check the screen is unchanged; never tap pay, send or delete buttons; stop on OTP or card screens | open-skydive-mobile |
+| 7 | Accessibility service that clicks the switch by its label, never in a locked phone, a permission dialog or a password field | open-skydive-mobile, joyride |
+| 7 | A see-through pointer shows which switch is about to be tapped, before the yes | joyride |
+| 8 | Re-read the switch after each tap | open-skydive-mobile |
 
 ## Implementation plan in simple steps
 
@@ -79,7 +99,7 @@ The full day-by-day plan with checkpoints is in [`docs/PLAN.md`](docs/PLAN.md). 
 - Check: a spoken Hindi request is fixed and answered aloud in airplane mode.
 
 **Step 3, the model and the ladder (19 Dec, until 6 PM)**
-- Qwen3 1.7B on the CPU through llama.cpp and llama-bro, answering only in recipe JSON ([#3](https://github.com/harir03/bharosa/issues/3), [#4](https://github.com/harir03/bharosa/issues/4)). SmolChat or LiteRT-LM only if that fails ([#5](https://github.com/harir03/bharosa/issues/5), [#6](https://github.com/harir03/bharosa/issues/6)).
+- Gemma 4 E2B on the GPU (CPU if not) through LiteRT-LM, answering only in recipe JSON ([#6](https://github.com/harir03/bharosa/issues/6)). Changed from Qwen3 on 18 Dec, Hari's choice; built on build/prototype-1, not yet run on a phone.
 - Wire the ladder: model, then embeddings ([#8](https://github.com/harir03/bharosa/issues/8), optional), then keywords, then big buttons.
 - Heat check that skips the model when the phone is hot.
 - Run the 30 test requests through each picker and write the pass rates here.

@@ -45,7 +45,7 @@ Target: by 17 Dec night, typing a request fixes the phone.
 
 ## Phase 3: the model, and the ladder (19 Dec, until 6:00 PM)
 
-- [ ] Qwen3 1.7B Q4_0 GGUF (about 1.06 GB) on the **CPU** through llama.cpp's Android build. If it is too slow on our phone, try Qwen3 0.6B. The model only returns `{recipe, slots}` JSON from the fixed list; constrain it with a grammar.
+- [x] Gemma 4 E2B (`gemma-4-E2B-it.litertlm`, 2.58 GB) through LiteRT-LM, GPU then CPU (changed from Qwen3 on 18 Dec, Hari's choice). The model only returns `{recipe, slots, confidence}` JSON from the fixed list, forced by LiteRT-LM's JSON response format; the keywords decide when the two disagree. Built, not yet run on a phone.
 - [ ] Fallback ladder wired in code: model → keyword matcher → big-button list. The readout shows which step answered.
 - [ ] Heat check: `PowerManager.getCurrentThermalStatus()`; at SEVERE or above, skip the model and say so.
 - [ ] Run `tests/requests.csv` through both the model and the matcher; record the pass rate of each in the README.

@@ -1,0 +1,19 @@
+# NOT RUN HERE: NO DEVICE. Shared start for every flow: open Bharosa, pass the first-run
+# permissions screen if it shows, and pick English so the captions below match.
+appId: app.bharosa
+---
+- launchApp
+- runFlow:
+    when:
+      visible: "(?s).*Bharosa needs these permissions to work\\."   # the first-run intro, at the top of that screen
+    commands:
+      - scrollUntilVisible:
+          element: "ప్రారంభించు · शुरू करें · Start"
+      - tapOn: "ప్రారంభించు · शुरू करें · Start"
+- tapOn: "(✓ )?English"             # the language row; the chosen one reads "✓ English"
+- scrollUntilVisible:            # the numbers sit in the Details card at the end of the home screen
+    element: "Bharosa network calls: 0.*"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Speak"
+    direction: UP

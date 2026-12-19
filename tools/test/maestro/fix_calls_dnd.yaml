@@ -1,0 +1,32 @@
+# NOT RUN HERE: NO DEVICE. Written by the tester on 2026-12-17 against candidate/1 (commit 8c4303b); header line updated for 01b4722.
+# There is no Android SDK, emulator or phone on the cloud computer, so this flow has never run.
+# App: app.bharosa (applicationId in android/app/build.gradle.kts).
+#
+# Before (from the repo root, Windows PowerShell; see tools/test/README.md):
+#   .\tools\test\faults.ps1 save
+#   adb shell cmd notification allow_dnd app.bharosa      # Do Not Disturb access, so the fix can run
+#   .\tools\test\faults.ps1 dnd-on
+# Run:   maestro test tools/test/maestro/fix_calls_dnd.yaml
+# Check, before restore:
+#   adb shell settings get global zen_mode   # expect 0 (off) after the fix, before restore
+# After: .\tools\test\faults.ps1 restore
+# Text below is copied from the app code (MainActivity.kt, FirstRun.kt, core/fix/*.kt); if a line
+# changes there, change it here. Maestro text is a regular expression, so ? . ( ) are escaped.
+# Maestro's inputText cannot type Telugu or Devanagari on Android, so typed requests are English or
+# Roman Hindi/Telugu; Telugu-script and spoken requests are checked by hand (see README).
+appId: app.bharosa
+name: "Fix: calls silent because Do Not Disturb is on"
+---
+- runFlow: _start.yaml
+- tapOn: "Or type what's wrong"     # hint of the typed request box (no id or contentDescription yet)
+- inputText: "calls are not ringing"
+- tapOn: "Go"
+- assertVisible: "Do Not Disturb is on, so calls are not ringing\\. Shall I turn it off\\?"
+- tapOn: "Yes"
+- assertVisible: "Done\\. Calls will ring now\\."
+- scrollUntilVisible:            # the numbers sit in the Details card at the end of the home screen
+    element: "Bharosa network calls: 0.*"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Speak"
+    direction: UP

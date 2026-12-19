@@ -1,0 +1,115 @@
+// NOT RUN on the cloud computer: Robolectric needs androidx.test:monitor, which is
+// only on Google's Maven (blocked there). Run on the laptop with the Android SDK:
+//   ./gradlew :app:testDebugUnitTest
+// If Robolectric cannot find the app's manifest there, the app module needs
+// testOptions.unitTests.isIncludeAndroidResources = true (owned by the overseer).
+package app.bharosa.ui
+
+import android.content.Context
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import app.bharosa.MainActivity
+import app.bharosa.core.RecipeId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class UiTest {
+
+    private val app: Context get() = RuntimeEnvironment.getApplication()
+
+    @Before fun clean() {
+        app.getSharedPreferences(FirstRun.PREFS, Context.MODE_PRIVATE).edit().clear().commit()
+        File(app.filesDir, "steps.jsonl").delete()
+    }
+
+    private fun all(v: View): List<View> =
+        if (v is ViewGroup) listOf(v) + (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else listOf(v)
+
+    private fun texts(root: View) = all(root).filterIsInstance<TextView>().map { it.text.toString() }
+
+    private fun button(root: View, part: String): Button =
+        all(root).filterIsInstance<Button>().first { it.text.toString().contains(part) }
+
+    @Test fun firstRunIsRememberedOnceDismissed() {
+        assertFalse(FirstRun.done(app))
+        FirstRun.markDone(app)
+        assertTrue(FirstRun.done(app))
+    }
+
+    @Test fun firstRunListsThreePermissionsAndStartOpensHome() {
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val root = a.window.decorView
+        val shown = texts(root).joinToString("\n")
+        assertTrue(shown.contains("Microphone"))
+        assertTrue(shown.contains("Do Not Disturb access"))
+        assertTrue(shown.contains("Modify system settings"))
+        assertFalse(shown.contains("Step readout"))
+
+        button(root, "Start").performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(FirstRun.done(app))
+        assertTrue(texts(a.window.decorView).any { it.contains("Step readout") })
+        assertTrue(texts(a.window.decorView).any { it.startsWith("Bharosa network calls: 0") })
+    }
+
+    @Test fun typedRequestRunsTheFlowAndWritesTheLog() {
+        FirstRun.markDone(app)
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val root = a.window.decorView
+        all(root).filterIsInstance<EditText>().single().setText("torch")
+        button(root, "Go").performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val log = File(a.filesDir, "steps.jsonl")
+        val deadline = System.currentTimeMillis() + 3000
+        while (System.currentTimeMillis() < deadline && !(log.exists() && log.readText().contains("\"meter\":true"))) Thread.sleep(20)
+        val text = log.readText()
+        assertTrue(text, text.contains("\"stage\":\"HEARD\""))
+        assertTrue(text, text.contains("\"stage\":\"PICKED\""))
+        assertTrue(text, text.contains("Total: "))
+        assertTrue(text, text.contains("\"meter\":true"))
+        assertTrue(text.lines().filter { it.isNotBlank() }.all { it.contains("\"cloudCalls\":0") })
+        assertTrue(texts(root).any { it.contains("PICKED") })
+    }
+
+    @Test fun bridgeReadsBackOnlyRecipesWithAVerifyAndUnknownRecipesAYes() {
+        val b = RecipeBridge(app)
+        for (id in listOf(RecipeId.TORCH_ON, RecipeId.VOLUME_UP, RecipeId.NAVIGATE)) assertNull(b.verify(id, emptyMap()))
+        // CALENDAR_ADD has its own verify: READ_CALENDAR is not granted here, so it says CANNOT READ (laptop only, not run on the cloud computer)
+        val cal = b.verify(RecipeId.CALENDAR_ADD, mapOf("day" to "FRIDAY", "title" to "eye doctor"))
+        assertNotNull(cal)
+        assertTrue(cal!!.readout.joinToString(), cal.readout.first().startsWith("Verify: CANNOT READ"))
+        assertNull(b.undo(RecipeId.CALENDAR_ADD))
+        assertEquals(1500L, b.verifyDelayMs(RecipeId.SET_ALARM))
+        val empty = RecipeBridge(app, emptyMap())
+        assertTrue(empty.needsYes(RecipeId.TORCH_ON))
+        val e = runCatching { empty.detect(RecipeId.TORCH_ON, emptyMap()) }.exceptionOrNull()
+        assertNotNull(e)
+        assertEquals(IllegalStateException::class.java, e!!.javaClass)
+    }
+
+    @Test fun phoneMeterReadsWithoutPermissions() {
+        val r = PhoneMeter(app).read()
+        // Robolectric's values are not a phone's; this only checks nothing throws and the range holds.
+        r.batteryPct?.let { assertTrue(it in 0..100) }
+        r.thermal?.let { assertTrue(it in 0..6) }
+    }
+}

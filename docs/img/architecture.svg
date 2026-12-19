@@ -29,7 +29,7 @@
 <text x="727" y="145" font-size="13" fill="#333">Picks ONE tested recipe</text>
 <text x="727" y="163" font-size="13" fill="#333">and its slots. Tries in</text>
 <text x="727" y="181" font-size="13" fill="#333">this order (ladder):</text>
-<text x="727" y="199" font-size="13" fill="#333">a) Qwen3 1.7B, JSON only</text>
+<text x="727" y="199" font-size="13" fill="#333">a) Gemma 4 E2B, JSON only</text>
 <text x="727" y="217" font-size="13" fill="#333">b) embedding picker</text>
 <text x="727" y="235" font-size="13" fill="#333">c) keyword matcher</text>
 <text x="727" y="253" font-size="13" fill="#333">d) big-button list</text>
