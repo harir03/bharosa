@@ -21,8 +21,12 @@ name: "Do: eye doctor on Friday in the calendar"
 - tapOn: "Or type what's wrong"     # hint of the typed request box (no id or contentDescription yet)
 - inputText: "add my eye doctor on Friday"
 - tapOn: "Go"
+- assertVisible: "What time on Friday\\?"   # 19 Dec: no time was given, so Bharosa asks only that (FollowUp.kt)
+- tapOn: "Or type what's wrong"     # typed words answer the question (MainActivity.go, 19 Dec)
+- inputText: "10 in the morning"
+- tapOn: "Go"
 - assertVisible: "Shall I add eye doctor to the calendar on Friday, .* at 10:00 in the morning\\?"
-- tapOn: "అవును · हाँ · Yes"
+- tapOn: "Yes"
 # The calendar app opens with the event filled in; Bharosa cannot save it (no calendar permission).
 - assertVisible: ".*eye doctor.*"
 - back

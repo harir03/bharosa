@@ -22,6 +22,11 @@ name: "Fix: calls silent because Do Not Disturb is on"
 - inputText: "calls are not ringing"
 - tapOn: "Go"
 - assertVisible: "Do Not Disturb is on, so calls are not ringing\\. Shall I turn it off\\?"
-- tapOn: "అవును · हाँ · Yes"
+- tapOn: "Yes"
 - assertVisible: "Done\\. Calls will ring now\\."
-- assertVisible: "Bharosa network calls: 0.*"   # header, core/flow/Readout.kt header() + VoiceClaims.NETWORK
+- scrollUntilVisible:            # the numbers sit in the Details card at the end of the home screen
+    element: "Bharosa network calls: 0.*"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Speak"
+    direction: UP

@@ -20,5 +20,5 @@ name: "Do: volume up"
 - tapOn: "Or type what's wrong"     # hint of the typed request box (no id or contentDescription yet)
 - inputText: "volume up please"
 - tapOn: "Go"
-- assertNotVisible: "అవును · हाँ · Yes"
+- assertNotVisible: "Yes"
 - assertVisible: "I turned the volume up\\."

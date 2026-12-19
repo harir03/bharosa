@@ -20,7 +20,7 @@ The build plan in simple steps, with the tool for each step, is under [Implement
 
 - **App:** Kotlin, Android 10 to 16 (target API 36), no INTERNET permission. 12 recipes (7 fixes, 5 everyday tasks). Every change asks a spoken or tapped yes first, and Undo puts a change back without asking for 30 minutes.
 - **New since 18 Dec:** Gemma 4 E2B as the recipe picker (Apache-2.0, through LiteRT-LM; the cloud-built APK leaves it out and picks with keywords), guided mode (a yellow ring, an arrow and a spoken step where Bharosa may not press a button itself), a slow-network check, and an elder-first look on the phone's own light or dark theme.
-- **Checked here:** 470 JVM tests pass, and the app sources compile against Android 16. [`docs/FEATURE_CHECKLIST.md`](docs/FEATURE_CHECKLIST.md) marks every presented feature as tested here (23), built but only checkable on a phone (56), not built (12) or a claim or plan (20).
+- **Checked here:** 472 JVM tests pass, and the app sources compile against Android 16. [`docs/FEATURE_CHECKLIST.md`](docs/FEATURE_CHECKLIST.md) marks every presented feature as tested here (23), built but only checkable on a phone (56), not built (12) or a claim or plan (20).
 - **Not yet:** the app has not been run on a phone or emulator, Hindi and Telugu lines need a native speaker's check, and the model has not been timed on a phone.
 
 ## How Bharosa works

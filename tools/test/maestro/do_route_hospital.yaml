@@ -19,7 +19,7 @@ name: "Do: route to the hospital"
 - inputText: "show me the way to the hospital"
 - tapOn: "Go"
 # No yes is asked: opening a route creates nothing (core/fix/Risk.kt).
-- assertNotVisible: "అవును · हाँ · Yes"
+- assertNotVisible: "Yes"
 - assertVisible: ".*hospital.*"
 - back
 - assertVisible: "Opening the way to the nearest hospital on the map\\."

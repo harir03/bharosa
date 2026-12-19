@@ -126,4 +126,29 @@ class FollowUpFlowTest {
         Flow(plain) { _: String -> EYE }.heard("add my eye doctor on Friday")
         assertEquals(listOf("detect CALENDAR_ADD", "ask"), port.calls)
     }
+
+    /** 19 Dec: words typed in the request box while Bharosa asks are the answer (MainActivity.go), and the readout says so. */
+    @Test fun typedAnswersFillTheTimeAndTheYes() {
+        val (port, flow) = start()
+        port.answer(Reply.Spoken("4 in the evening", "typed"))
+        assertEquals(mapOf("day" to "FRIDAY", "title" to "eye doctor", "hour" to "16", "minute" to "0"), port.slotsSeen.single())
+        assertTrue(port.texts(Stage.ANSWER).any { it.contains("typed \"4 in the evening\"") })
+        port.answer(Reply.Spoken("yes", "typed"))
+        assertEquals(listOf("ask", "detect CALENDAR_ADD", "ask", "fix CALENDAR_ADD"), port.calls)
+        assertTrue(port.texts(Stage.ANSWER).any { it.startsWith("YES (typed") })
+        assertFalse(flow.busy)
+    }
+
+    /** The slide 9 sentence through the real keyword picker: the alarm has its time, so only Friday's visit asks for one. */
+    @Test fun slideNineSentenceAsksTheTimeOnlyForTheCalendarPart() {
+        val port = AskingPhone()
+        val flow = Flow(port, app.bharosa.core.Ladder.keywordsOnly())
+        flow.heard("Remind me to take my BP tablet at 8 every night and add my eye doctor on Friday", "typed")
+        assertEquals(RecipeId.SET_ALARM.name, port.calls.firstOrNull { it.startsWith("detect") }?.removePrefix("detect "))
+        port.answer("yes")                                  // the alarm's yes
+        assertEquals("What time on Friday?", port.said.last())
+        port.answer(Reply.Spoken("10 in the morning", "typed"))
+        assertEquals("10", port.slotsSeen.last()["hour"])
+        assertEquals("FRIDAY", port.slotsSeen.last()["day"])
+    }
 }

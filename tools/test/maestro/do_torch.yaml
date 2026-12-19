@@ -20,5 +20,5 @@ name: "Do: torch on"
 - tapOn: "Or type what's wrong"     # hint of the typed request box (no id or contentDescription yet)
 - inputText: "turn on the torch"
 - tapOn: "Go"
-- assertNotVisible: "అవును · हाँ · Yes"
+- assertNotVisible: "Yes"
 - assertVisible: "The torch is on\\.|This phone has no torch\\."

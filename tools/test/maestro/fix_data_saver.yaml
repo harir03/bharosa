@@ -22,7 +22,7 @@ name: "Fix: internet not working because Data Saver is on"
 - inputText: "internet is not working"
 - tapOn: "Go"
 - assertVisible: "Data Saver is on, so apps can't use the internet in the background\\. Shall I open it\\?"
-- tapOn: "అవును · हाँ · Yes"
+- tapOn: "Yes"
 # Bharosa cannot switch Data Saver itself (no public setter); it opens the page and says which switch.
 - assertVisible: "Turn off the Data Saver switch on this page\\."
 # The Data Saver page belongs to Settings; its switch label differs per phone, so the person taps it.
