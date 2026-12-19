@@ -23,9 +23,9 @@ export function DownloadSection() {
     ["Ask", "Open Bharosa, tap the big mic, and say what's wrong in Telugu, Hindi or English."],
   ]
   return (
-    <section id="download" className="scroll-mt-16">
-      <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
-      <div className="glass grid gap-12 px-5 py-12 sm:px-10 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
+    <section id="download" className="sheet scroll-mt-16">
+      <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
+      <div className="grid gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
         <div>
           <SheetHead
             no="01"
@@ -188,9 +188,9 @@ export function Footer() {
     ["Rev", "E · 19 Dec 2026"],
   ]
   return (
-    <footer>
-      <div className="mx-auto max-w-6xl px-3 pt-4 pb-10 sm:px-6 sm:pt-6">
-      <div className="glass px-5 py-12 sm:px-10">
+    <footer className="sheet">
+      <div className="mx-auto max-w-6xl px-5 pt-16 pb-12 sm:px-8">
+      <div>
         <div className="grid gap-10 md:grid-cols-[1fr_auto] md:items-end">
           <div>
             <p className="flex items-center gap-3 text-2xl font-semibold tracking-tight">

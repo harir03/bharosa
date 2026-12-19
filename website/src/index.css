@@ -21,7 +21,7 @@
   --secondary: #11438e;
   --secondary-foreground: #dbe8ff;
   --muted: #0f3e87;
-  --muted-foreground: #b4c8ec;
+  --muted-foreground: #c3d3ef;
   --accent: #134894;
   --accent-foreground: #ffffff;
   --destructive: #ff9b8a;
@@ -34,11 +34,11 @@
   --grey: #7f9bcc;
   --ink: #ffffff;
   --stripe: #5b80bd;
-  --frame-bg: rgba(11, 53, 119, 0.72);
-  --grid-minor: rgba(255, 255, 255, 0.045);
-  --grid-major: rgba(255, 255, 255, 0.09);
-  --grid-dot: rgba(255, 255, 255, 0.13);
-  --grid-dot-major: rgba(143, 211, 255, 0.55);
+  --frame-bg: rgba(8, 41, 94, 0.6);
+  --grid-minor: rgba(255, 255, 255, 0.035);
+  --grid-major: rgba(255, 255, 255, 0.075);
+  --grid-dot: rgba(255, 255, 255, 0.09);
+  --grid-dot-major: rgba(143, 211, 255, 0.4);
 }
 .paper {
   --background: #ffffff;
@@ -99,8 +99,18 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "ss01", "cv11";
-    /* Grid paper: a 16 px grid with a heavier line every 80 px, a dot on
-       every crossing and a brighter dot where the heavy lines cross. */
+  }
+  /* Grid paper (calm pass, 19 Dec): the same 16 px grid with a heavier line
+     every 80 px and dots on the crossings, drawn on a fixed layer behind the
+     page. A mask keeps it at full strength in the side margins and fades it
+     to about a fifth under the 72 rem reading column, so text never sits on
+     busy lines and no panel is needed. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
     background-image:
       radial-gradient(circle, var(--grid-dot-major) 1.6px, transparent 2.2px),
       radial-gradient(circle, var(--grid-dot) 0.9px, transparent 1.4px),
@@ -110,6 +120,14 @@
       linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
     background-size: 80px 80px, 16px 16px, 80px 80px, 80px 80px, 16px 16px, 16px 16px;
     background-position: -40.5px -40.5px, -8.5px -8.5px, -1px -1px, -1px -1px, -1px -1px, -1px -1px;
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 40rem), rgba(0, 0, 0, 0.22) calc(50% - 30rem), rgba(0, 0, 0, 0.22) calc(50% + 30rem), #000 calc(50% + 40rem), #000 100%);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 40rem), rgba(0, 0, 0, 0.22) calc(50% - 30rem), rgba(0, 0, 0, 0.22) calc(50% + 30rem), #000 calc(50% + 40rem), #000 100%);
+  }
+  @media (max-width: 1023px) {
+    body::before {
+      -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.18));
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.18));
+    }
   }
   ::selection { background: #8fd3ff55; }
 }
@@ -175,10 +193,10 @@
 /* Blueprint pieces. */
 /* Corner marks on a frame: eight short strokes drawn with gradients. */
 .bp-frame {
-  --c: color-mix(in srgb, var(--ink) 85%, transparent);
-  --l: 14px;
+  --c: color-mix(in srgb, var(--ink) 55%, transparent);
+  --l: 12px;
   --w: 1.5px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
   background:
     linear-gradient(var(--c), var(--c)) top left / var(--l) var(--w) no-repeat,
     linear-gradient(var(--c), var(--c)) top left / var(--w) var(--l) no-repeat,
@@ -197,49 +215,12 @@
 .bp-dim.draw-x::before { transform: scaleX(0); transform-origin: left; transition: transform 900ms cubic-bezier(.4,0,.2,1) 200ms; }
 .in .bp-dim.draw-x::before, .in.bp-dim.draw-x::before { transform: none; }
 /* Spec labels: mono, spaced capitals. */
-.spec { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; }
+.spec { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; }
 
 /* Faint drafting drawings behind the page (Backdrop.tsx). */
-.bp-backdrop > div { opacity: 0.16; }
-@media (max-width: 767px) { .bp-backdrop > div { opacity: 0.1; } }
+.bp-backdrop > div { opacity: 0.09; }
+@media (max-width: 1023px) { .bp-backdrop { display: none; } }
 
-/* Frosted glass sheet (Hari, 19 Dec): a white, translucent, glossy layer
-   behind each section's content, over the blueprint grid, so text reads
-   dark on light. It switches the palette the same way .paper does. */
-.glass {
-  --background: #eef3fb;
-  --foreground: #0b1b33;
-  --card: #ffffff;
-  --card-foreground: #0b1b33;
-  --popover: #ffffff;
-  --popover-foreground: #0b1b33;
-  --primary: #0b3577;
-  --primary-foreground: #ffffff;
-  --secondary: #e3ebf8;
-  --secondary-foreground: #163f99;
-  --muted: #eef3fb;
-  --muted-foreground: #3a4a66;
-  --accent: #dfe8f7;
-  --accent-foreground: #0b3577;
-  --destructive: #c2412d;
-  --border: rgba(11, 53, 119, 0.22);
-  --input: rgba(11, 53, 119, 0.3);
-  --ring: #1d5bd8;
-  --cyan: #1747a6;
-  --ink-2: #26375a;
-  --grey: #6f7f9c;
-  --ink: #0b3577;
-  --stripe: #a9bcdc;
-  --frame-bg: rgba(255, 255, 255, 0.55);
-  color: var(--foreground);
-  position: relative;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 32%),
-    linear-gradient(155deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.8) 50%, rgba(236, 243, 255, 0.76) 100%);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  backdrop-filter: blur(14px) saturate(1.3);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(11, 53, 119, 0.06), 0 24px 60px -28px rgba(2, 16, 48, 0.6);
-}
-.glass ::selection { background: #1d5bd833; }
+/* Section rhythm (calm pass): sections sit straight on the blueprint,
+   separated by space and one hairline, not by panels or cards. */
+.sheet + .sheet { border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }

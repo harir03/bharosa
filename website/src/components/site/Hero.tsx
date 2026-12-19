@@ -29,7 +29,6 @@ export function Nav() {
         <a href="#top" className="flex items-center gap-2.5 font-semibold tracking-tight">
           <Mark className="size-7" />
           <span className="text-[17px]">Bharosa</span>
-          <span className="spec hidden text-[0.6rem] text-cyan sm:inline">DWG BHR-01 · Rev E</span>
         </a>
         <nav className="hidden items-center gap-6 lg:flex" aria-label="Sections">
           {NAV.map(([label, href]) => (
@@ -38,11 +37,16 @@ export function Nav() {
             </a>
           ))}
         </nav>
-        <Button asChild size="sm" className="px-4">
-          <a href="#download">
-            <Download className="size-4" /> Get the app
+        <div className="flex items-center gap-4">
+          <a href={LINKS.repo} target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-cyan sm:inline-flex">
+            <Code2 className="size-4" /> Code
           </a>
-        </Button>
+          <Button asChild size="sm" className="px-4">
+            <a href="#download">
+              <Download className="size-4" /> Get the app
+            </a>
+          </Button>
+        </div>
       </div>
     </header>
   )
@@ -50,16 +54,15 @@ export function Nav() {
 
 export function Hero() {
   return (
-    <section id="top" className="relative">
-      <div className="mx-auto max-w-6xl px-3 pt-20 pb-4 sm:px-6 sm:pb-6">
-      <div className="glass grid items-center gap-12 px-5 py-12 sm:px-10 lg:min-h-[calc(100svh-7rem)] lg:grid-cols-[1.1fr_0.9fr] lg:py-14">
+    <section id="top" className="sheet relative">
+      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+      <div className="relative grid items-center gap-12 pt-28 pb-20 lg:min-h-[100svh] lg:grid-cols-[1.1fr_0.9fr] lg:pt-24 lg:pb-16">
         <div className="hero-in">
           <p className="spec text-cyan">iQOO Builders Cup 2026 · Smart Living · Round 2 prototype</p>
           <h1 className="mt-5 text-[2.6rem] leading-[1.05] font-semibold tracking-tight text-balance sm:text-6xl">
             The phone that fixes itself when an elder asks.
           </h1>
-          <div className="bp-dim mt-6 max-w-xl" aria-hidden />
-          <p className="mt-6 max-w-xl text-lg text-pretty text-muted-foreground sm:text-xl">
+          <p className="mt-7 max-w-xl text-lg text-pretty text-muted-foreground sm:text-xl">
             Say what's wrong in <span className="font-indic text-foreground">తెలుగు</span>, <span className="font-indic text-foreground">हिंदी</span> or
             English. Bharosa finds the cause on the phone, asks a spoken yes, fixes it and checks that it held. No internet needed.
           </p>
@@ -72,19 +75,14 @@ export function Hero() {
             <Button asChild variant="outline" size="lg" className="h-12 border-foreground/60 bg-transparent px-5 text-base">
               <a href="#how">See how it works</a>
             </Button>
-            <Button asChild variant="ghost" size="lg" className="h-12 px-4 text-base text-muted-foreground max-sm:px-0">
-              <a href={LINKS.repo} target="_blank" rel="noreferrer">
-                <Code2 className="size-5" /> Code
-              </a>
-            </Button>
           </div>
-          <dl className="mt-12 grid max-w-lg grid-cols-3 divide-x divide-(--border) border border-(--border) bg-background/75 text-sm">
+          <dl className="mt-14 grid max-w-lg grid-cols-3 gap-6 border-t border-(--border) pt-6 text-sm">
             {[
               ["0", "network permissions"],
               ["1", "spoken yes before each change"],
               ["3", "languages, in script or Roman"],
             ].map(([n, t]) => (
-              <div key={t} className="p-4">
+              <div key={t}>
                 <dt className="font-mono text-2xl font-semibold tabular-nums">{n}</dt>
                 <dd className="mt-1 text-[13px] leading-snug text-muted-foreground">{t}</dd>
               </div>
@@ -93,7 +91,7 @@ export function Hero() {
         </div>
         <PhoneMock />
         <a href="#download" className="absolute bottom-4 left-1/2 hidden -translate-x-1/2 text-muted-foreground transition-colors hover:text-cyan lg:block" aria-label="Scroll to download">
-          <ArrowDown className="size-5 animate-bounce" />
+          <ArrowDown className="size-5" />
         </a>
       </div>
       </div>
@@ -159,13 +157,11 @@ function PhoneMock() {
               <p className="text-[11px] font-medium tracking-wide text-white/75 uppercase">You said · Telugu</p>
               <p className="mt-1 font-indic text-[17px] leading-snug font-semibold">నా వాట్సాప్ మెసేజులు రావట్లేదు</p>
               <p className="mt-1 text-xs text-white/80">My WhatsApp messages stopped coming</p>
-              <Callout n="A" />
             </div>
             <p className={cn("mt-5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase transition-opacity duration-500", step >= 2 ? "opacity-100" : "opacity-0")}>
               Reading the phone
             </p>
             <ul className="relative mt-2 grid gap-2">
-              <Callout n="B" />
               {checks.map(([t, ok], k) => (
                 <li key={t} className={cn("flex items-center gap-2.5 text-sm transition-all duration-500", step >= (k < 2 ? 2 : 3) ? "opacity-100" : "translate-x-2 opacity-0")}>
                   <span className={cn("grid size-5 place-items-center rounded-full", ok ? "bg-secondary text-primary" : "bg-primary text-white")}>
@@ -183,7 +179,6 @@ function PhoneMock() {
                 </span>
                 <span className="rounded-xl border bg-white py-2.5 text-center text-sm font-semibold text-muted-foreground">No</span>
               </div>
-              <Callout n="C" />
             </div>
             <div className="mt-5 flex justify-center">
               <span className="grid size-14 place-items-center rounded-full bg-primary text-white">
@@ -192,30 +187,13 @@ function PhoneMock() {
             </div>
             <p className="relative mt-4 text-center text-[11px] text-muted-foreground">
               Bharosa network calls: 0
-              <Callout n="D" />
             </p>
           </div>
         </div>
       </div>
       <figcaption className="mt-4 grid gap-1.5 text-xs text-muted-foreground">
-        <span className="spec flex flex-wrap justify-center gap-x-4 gap-y-1 text-[0.62rem] text-cyan">
-          <span>A Heard</span>
-          <span>B Reads the phone</span>
-          <span>C Asks a yes</span>
-          <span>D No network</span>
-        </span>
         <span className="text-center">An illustration of the steps, not a screenshot of the app</span>
       </figcaption>
     </figure>
-  )
-}
-
-/** A drawing callout: a leader line from the right edge of its parent to a lettered balloon. */
-function Callout({ n }: { n: string }) {
-  return (
-    <span aria-hidden className="pointer-events-none absolute top-1/2 -right-[66px] flex -translate-y-1/2 items-center">
-      <span className="h-px w-11 bg-cyan" />
-      <span className="grid size-[22px] place-items-center rounded-full border border-cyan bg-background font-mono text-[10px] font-semibold text-cyan">{n}</span>
-    </span>
   )
 }

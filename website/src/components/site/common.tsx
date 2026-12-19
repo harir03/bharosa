@@ -56,12 +56,10 @@ export function Section({
   className?: string
 }) {
   return (
-    <section id={id} className={cn("scroll-mt-16", className)}>
-      <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
-        <div className="glass px-5 py-12 sm:px-10 sm:py-16">
-          <SheetHead no={no} eyebrow={eyebrow} title={title} lead={lead} />
-          <div className="mt-10 sm:mt-14">{children}</div>
-        </div>
+    <section id={id} className={cn("sheet scroll-mt-16", className)}>
+      <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
+        <SheetHead no={no} eyebrow={eyebrow} title={title} lead={lead} />
+        <div className="mt-12 sm:mt-16">{children}</div>
       </div>
     </section>
   )
@@ -72,16 +70,12 @@ export function SheetHead({ no, eyebrow, title, lead }: { no?: string; eyebrow: 
   const [ref, inView] = useInView<HTMLDivElement>()
   return (
     <div ref={ref} className={cn("reveal", inView && "in")}>
-      <div className="flex items-baseline justify-between gap-4">
-        <p className="spec text-cyan">
-          {no && <span className="mr-3 text-foreground">{no}</span>}
-          {eyebrow}
-        </p>
-        {no && <p className="spec hidden text-muted-foreground sm:block">Sheet {no} of {SHEETS}</p>}
-      </div>
-      <div className={cn("bp-dim draw-x mt-3", inView && "in")} aria-hidden />
-      <h2 className="mt-5 max-w-3xl text-3xl font-semibold tracking-tight text-balance sm:text-[2.5rem] sm:leading-[1.12]">{title}</h2>
-      {lead && <p className="mt-4 max-w-2xl text-lg text-pretty text-muted-foreground">{lead}</p>}
+      <p className="spec text-cyan">
+        {no && <span className="mr-2.5 text-foreground/70">{no}</span>}
+        {eyebrow}
+      </p>
+      <h2 className="mt-4 max-w-3xl text-3xl font-semibold tracking-tight text-balance sm:text-[2.5rem] sm:leading-[1.12]">{title}</h2>
+      {lead && <p className="mt-5 max-w-[62ch] text-lg leading-relaxed text-pretty text-muted-foreground">{lead}</p>}
     </div>
   )
 }
@@ -131,12 +125,9 @@ export function Figure({ children, caption, tag, className }: { children: ReactN
   const [ref, inView] = useInView<HTMLElement>()
   return (
     <figure ref={ref} className={cn("m-0", inView && "in", className)}>
-      <div className="bp-frame px-4 pt-3 pb-5 sm:px-5">
+      <div className="bp-frame px-4 pt-4 pb-5 sm:px-6 sm:pt-5">
         {tag && (
-          <div className="spec mb-4 flex items-center justify-between gap-3 border-b border-dashed border-(--border) pb-2 text-[0.65rem] text-cyan">
-            <span>{tag}</span>
-            <span className="text-muted-foreground">NTS</span>
-          </div>
+          <p className="spec mb-4 text-[0.65rem] text-cyan/80">{tag}</p>
         )}
         {children}
       </div>
