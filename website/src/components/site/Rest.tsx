@@ -164,26 +164,10 @@ export function Business() {
   )
 }
 
-export function Team() {
-  return (
-    <Section id="team" no="08" eyebrow="Team" title={TEAM.name}>
-      <ul className="grid gap-8 sm:grid-cols-3">
-        {TEAM.members.map((m) => (
-          <li key={m.name} className="bp-frame p-5">
-            <p className="font-semibold">{m.name}</p>
-            <p className="font-mono text-xs tracking-wider text-cyan uppercase">{m.role}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{m.line}</p>
-          </li>
-        ))}
-      </ul>
-    </Section>
-  )
-}
-
 export function Footer() {
   const cells: [string, string][] = [
     ["Project", "Bharosa"],
-    ["Drawing", "Showcase site, 8 sheets"],
+    ["Drawing", "Showcase site, 7 sheets"],
     ["Event", "iQOO Builders Cup 2026 · Smart Living"],
     ["Rev", "E · 19 Dec 2026"],
   ]
