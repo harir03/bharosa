@@ -14,8 +14,10 @@ pluginManagement {
     // Android SDK (and without Google's Maven) only resolves the Kotlin plugin.
     plugins {
         id("com.android.application") version "8.10.1"
-        id("org.jetbrains.kotlin.android") version "2.1.20"
-        id("org.jetbrains.kotlin.jvm") version "2.1.20"
+        // 2.4: LiteRT-LM 0.21.0 and its kotlin-reflect 2.4.0 carry Kotlin 2.4 metadata, which
+        // 2.1.20 cannot read ("binary version of its metadata is 2.4.0, expected version is 2.1.0").
+        id("org.jetbrains.kotlin.android") version "2.4.21"
+        id("org.jetbrains.kotlin.jvm") version "2.4.21"
     }
 }
 dependencyResolutionManagement {

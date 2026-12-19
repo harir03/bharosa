@@ -1,3 +1,12 @@
+// LiteRT-LM 0.20.1 and 0.21.0 ship Java 25 classes (class file version 69). The D8 inside
+// AGP 8.10.1 stops at "Unsupported class file major version 69" in :app:mergeExtDexDebug, so
+// this puts a newer R8/D8 on the build classpath. 8.13.25 dexes the LiteRT-LM jar (checked 20 Dec).
+// Here, not in the root build file, so a machine without the SDK never resolves it.
+buildscript {
+    repositories { google() }
+    dependencies { classpath("com.android.tools:r8:8.13.25") }
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -45,9 +54,9 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     // Gemma 4 E2B on the phone (app/model/GemmaEngine.kt). Apache-2.0, Google's Maven.
-    // latest.release as in Google's LiteRT-LM Android guide; newest GitHub tag on 18 Dec 2026 was v0.21.0.
-    // Pin the version the laptop build resolves before the Final.
-    implementation("com.google.ai.edge.litertlm:litertlm-android:latest.release")
+    // Pinned to what latest.release resolved on the laptop on 20 Dec 2026 (published 17 Dec), so a new
+    // release on deadline day can't change the APK. Google's LiteRT-LM Android guide uses latest.release.
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     // Robolectric tests in app/src/test, run on a machine with the SDK: ./gradlew :app:testDebugUnitTest
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")

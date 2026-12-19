@@ -58,7 +58,8 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
         return try {
             e.createConversation(ConversationConfig(
                 systemInstruction = Contents.of(GemmaPrompt.SYSTEM),
-                samplerConfig = SamplerConfig(topK = 1, temperature = 0.0, seed = 1),
+                // 0.21.0 on Maven requires topP; 1.0 is neutral, topK = 1 already makes it greedy.
+                samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0, seed = 1),
                 maxOutputToken = GemmaPrompt.MAX_OUTPUT_TOKENS,
                 enableResponseFormat = true,
             )).use { c ->
