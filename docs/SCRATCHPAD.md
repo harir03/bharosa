@@ -67,9 +67,10 @@ Safety: no internet permission; every change asks a yes; Undo within 30 minutes;
 
 Look: quiet blueprint (blue, white ink, cyan labels, drafting grid), big text and buttons, captions for everything spoken, a Details card with the live meter (time per step, battery, temperature, RAM) and the step readout.
 
-Model: Gemma 4 E2B through LiteRT-LM on the GPU, CPU if not (laptop build with the model file); keywords and big buttons always work without it.
+Model: Gemma 4 E2B through LiteRT-LM on the GPU, CPU if not. The laptop build uses the Kotlin library; the cloud APK now carries LiteRT-LM's C library (arm64) and runs it once the person picks the model file (menu, Gemma model). Keywords and big buttons always work without it.
 
 ## Log
 
 - 20 Dec 00:40: voice problems on screen (d18a8ca); step-by-step tasks in other apps (fbca419); history of `build/prototype-1` cleaned of reference names and force-pushed; licence notices (b0ce59e); blueprint look (84e932e); issue #17; this file.
 - 20 Dec 01:00: pointer that glides (91381a2), onboarding wizard and languages (0ad8e28), explain and camera (893d6b1), built side by side and merged (b388326), wired into the home screen (64834e9). 526 tests; checklist 26/62/12/20 = 120; APK rebuilt with the same key, still no internet permission.
+- 20 Dec 02:15: Gemma in the cloud APK through LiteRT-LM's C library and JNA (e8d1024, 1228557, 1ec41a8, merged 5def556), Gemma model screen, file picked in place. APK now 24 MB (the keyword-only build kept as bharosa-debug-lite.apk). 534 tests. docs/PROJECT_HANDBOOK.md added. Not yet run on a phone.
