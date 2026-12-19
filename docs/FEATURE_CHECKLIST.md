@@ -17,11 +17,11 @@ Rows that say *Plan:* (added 17 Dec by the overseer) name the pattern that would
 
 | Status | Rows |
 |---|---|
-| **built + tested here** | 25 |
-| **built, phone-only (untested)** | 57 |
+| **built + tested here** | 26 |
+| **built, phone-only (untested)** | 62 |
 | **not built** | 12 |
 | **claim/plan only** | 20 |
-| Total | 114 |
+| Total | 120 |
 
 Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow logic, built + tested here); three rows moved from not built to built, phone-only (undo on the screen, compound request on the screen, the video's "one word undoes it"). Before: 19 / 32 / 35 / 20 = 106.
 
@@ -63,6 +63,12 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Elder-first home screen on the phone's own theme (light/dark, Material You colours), Yes/No under the question, mic first, details tucked away | Hari's ask, 18 Dec | **built, phone-only (untested)** | *(18 Dec)* ui/Kit.kt (Material 3 colour roles from the phone's dynamic colours on Android 12+, teal fallback below; rounded buttons with ripple, 64 dp minimum), ui/UiWords.kt, MainActivity.buildHome, FirstRun.view, res/values/themes.xml (Theme.DeviceDefault.DayNight). Material Components / Compose not used: Google's Maven is blocked in the cloud build; see docs/UI_REDESIGN.md. Never seen on a screen |
 | Does a task in another app step by step (open an app, search, tap, scroll, back), each step shown on a bar and done only after Do it or a spoken yes | Hari's ask, 19 Dec | **built, phone-only (untested)** | *(19 Dec)* access/StepRunner.kt (bar with Speak, Do it, Move, Stop; reads the page again before each press; node click, touch only as fallback), TouchPath.kt, FieldWriter.kt, WindowRules.kt. With Gemma 4 E2B on the phone (laptop build), any task in a named app; without it, only "open X" and "open X and search Y". Payment, bank and store apps are only opened. Needs the accessibility service on. Not run on a phone |
 | Step rules: numbered page with pay/send/delete left unnumbered, private pages stop, same page between yes and press, no-progress stop, 30 steps, 5 minutes, model reply parsed strictly, local open-and-search route | Hari's ask, 19 Dec | **built + tested here** | *(19 Dec)* core/drive (StepPage, StepPlanner, StepPrompt, AppBook), StepPlannerTest 10, StepPageTest 4 |
+| A pointer that glides to the control to press, then pulses there (jumps when the phone asks for less motion) | Hari's ask, 20 Dec | **built, phone-only (untested)** | *(20 Dec)* access/Overlay.kt: white arrow, 450 ms ease-out glide, 420 ms pulse, blueprint pill. Used by guided mode, step-by-step tasks and explain. Not run on a phone |
+| Onboarding asks every permission in order: language, mic, calendar, Do Not Disturb, modify settings, accessibility, languages, Start; each step read aloud | Hari's ask, 20 Dec | **built, phone-only (untested)** | *(20 Dec)* ui/FirstRun.kt (8 steps, keeps its place when the language changes, Skip on every step), Menu → Permissions opens it again. Not run on a phone |
+| Languages screen: which of Telugu, Hindi and English can listen and speak on this phone, with a Download button that asks Android to fetch the speech pack or voice | Hari's ask, 20 Dec | **built, phone-only (untested)** | *(20 Dec)* ui/LanguageCard.kt, Menu → Languages and the onboarding's Languages step. Android does the download (Bharosa has no internet permission). Speech-pack download needs Android 13+; voices use the voice app's own install screen |
+| "What is on this screen?": Bharosa rings each control on the page in turn and says what it is for | Hari's ask, 20 Dec | **built, phone-only (untested)** | *(20 Dec)* access/ExplainRunner.kt; Gemma writes the tour when it is on the phone, a plain reading of the page's labels otherwise. Needs the accessibility service. Not run on a phone |
+| "What should I do here?" with the camera: photo of a machine, form or screen, Gemma says the steps aloud | Hari's ask, 20 Dec | **built, phone-only (untested)** | *(20 Dec)* explain/CameraExplain.kt: the phone's camera app takes the photo, Gemma 4 E2B reads it on the phone, the photo is deleted. Needs the model file (laptop build); the cloud APK says the model is needed |
+| Pointer path, onboarding order and skips, language-pack states, explain words and tour parsing | Hari's ask, 20 Dec | **built + tested here** | *(20 Dec)* CursorPathTest 11, OnboardingTest 9, LanguagePackTest 2, ExplainTest 13 |
 | Voice problems said on screen (no recognizer, refused mic, no language pack, needs internet, no audio, no voice for the language) | Hari, 19 Dec: "Voice doesn't work" | **built + tested here** | *(19 Dec)* core/voice/VoiceHelp.kt (VoiceHelpTest 5); shown under the caption and spoken where the phone can; the reading itself is phone-only |
 | Guided mode rules: steps in order, furthest step on screen wins, never points at pay/send/delete or a doubled label, stops on lock, OTP and password screens | Hari's ask, 18 Dec | **built + tested here** | *(18 Dec)* core/access/GuideJob.kt, GuideJobTest (10 tests) on built Settings screens |
 | Messages stopped / no internet: Data Saver | S4, S9, site | **built, phone-only (untested)** | DATA_SAVER: detected (NetworkTest); no public setter, so Bharosa opens the Data Saver page and says which switch; maestro fix_data_saver.yaml not run |
