@@ -4,7 +4,7 @@ For the laptop (or Hari's phone) on 19 and 20 Dec. The Round 2 demo-video link i
 
 ## 1. Set up once
 
-1. Use the newest commit on `build/prototype-1` (see `git log -1`). Either build with Gradle on the laptop (`android/README.md`), which includes the Gemma engine, or install the cloud-built APK from the project files (`bharosa-build/bharosa-debug.apk`, keywords only, no model).
+1. Use the newest commit on `build/prototype-1` (see `git log -1`). Either build with Gradle on the laptop (`android/README.md`), which includes the Gemma engine, or install the cloud-built APK from the project files (`bharosa-build/bharosa-debug.apk`, keywords only, no model; or `bharosa-build/bharosa-debug-gemma.apk`, 19 Dec, which carries LiteRT-LM's C library for arm64 phones and runs Gemma once the model file is picked; not yet run on a phone).
 2. Use an Android 16 emulator (API 36, Google APIs image) or a real phone with USB debugging on, then:
    ```
    adb install -r bharosa-debug.apk
@@ -19,7 +19,7 @@ For the laptop (or Hari's phone) on 19 and 20 Dec. The Round 2 demo-video link i
    adb shell settings put secure accessibility_enabled 1
    ```
 4. Voice on the emulator: in Extended controls > Microphone, turn on "Virtual microphone uses host audio input" (off by default, and then Bharosa hears nothing), and allow the emulator in Windows' microphone privacy settings. Use a Google Play or Google APIs image, which has speech recognition. The "Voice check" line in the Details card says what will work.
-5. For the Gemma model (Gradle build only), push the model file as `android/README.md` says. Without it, the status line reads "keyword matcher (no model loaded)", and that is fine to show.
+5. For the Gemma model, either open the menu, Gemma model, get the file in the browser and pick it (Gradle build or `bharosa-debug-gemma.apk`), or push it as `android/README.md` says. Without it, the status line reads "keyword matcher (no model loaded)", and that is fine to show.
 6. Run `.\tools\test\faults.ps1 save` before the first fault and `.\tools\test\faults.ps1 restore` at the end.
 
 ## 2. Shot list (about 3 minutes)

@@ -16,11 +16,14 @@ import java.io.File
  * Gemma 4 E2B on LiteRT-LM (com.google.ai.edge.litertlm:litertlm-android,
  * API as in google-ai-edge/LiteRT-LM kotlin/ at da131a9, 18 Dec 2026).
  *
- * The model file is not in the APK (2.58 GB). It is copied to the phone once,
- * from the Hugging Face repo litert-community/gemma-4-E2B-it-litert-lm:
+ * The model file is not in the APK. It comes from the Hugging Face repo
+ * litert-community/gemma-4-E2B-it-litert-lm, either pushed once with
  *   adb push gemma-4-E2B-it.litertlm /sdcard/Android/data/app.bharosa/files/models/
- * Bharosa never downloads it (no INTERNET permission); LiteRT-LM's ModelSync
- * downloader is not used.
+ * or downloaded in the browser and picked in the menu (Gemma model,
+ * PickedModel). EngineConfig takes a path only, so a picked file is opened
+ * as /proc/self/fd/N of a descriptor kept open while the engine lives (not
+ * yet run on a phone). Bharosa never downloads it (no INTERNET permission);
+ * LiteRT-LM's ModelSync downloader is not used.
  *
  * One fresh conversation per sentence (no memory between requests), greedy
  * decoding, and constrained JSON output (ResponseFormat.json with
@@ -42,6 +45,8 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
     override val ready get() = engine != null
 
     val file: File get() = File(ctx.getExternalFilesDir(null), "models/" + GemmaPrompt.FILE)
+    /** The picked file's descriptor, open while the engine uses its /proc/self/fd path. */
+    private var picked: android.os.ParcelFileDescriptor? = null
 
     @Volatile private var vision = false
     override val sees get() = engine != null && vision
@@ -49,13 +54,18 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
     override fun load(): Boolean {
         if (engine != null) return true
         val f = file
-        if (!f.isFile) { status = "no model file at ${f.path}"; return false }
+        val path = if (f.isFile) f.path else {
+            picked?.close()
+            picked = PickedModel(ctx).open()
+            picked?.let { "/proc/self/fd/${it.fd}" }
+        }
+        if (path == null) { status = "no model file: pick it in the menu (Gemma model) or push it to ${f.path}"; return false }
         status = "loading"
         // With the vision encoder first (one photo at a time), then text only. Audio is never started.
         val tries = listOf<Pair<Backend, Backend?>>(Backend.GPU() to Backend.GPU(), Backend.CPU() to Backend.CPU(), Backend.GPU() to null, Backend.CPU() to null)
         for ((backend, eyes) in tries) {
             try {
-                val e = Engine(EngineConfig(modelPath = f.path, backend = backend, visionBackend = eyes,
+                val e = Engine(EngineConfig(modelPath = path, backend = backend, visionBackend = eyes,
                     maxNumImages = if (eyes != null) 1 else null, cacheDir = ctx.cacheDir.path))
                 e.initialize()
                 engine = e
@@ -66,6 +76,7 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
                 status = "failed on ${backend.name}${if (eyes != null) " with vision" else ""}: ${t.javaClass.simpleName}"
             }
         }
+        picked?.close(); picked = null
         return false
     }
 
@@ -123,5 +134,8 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
         }
     }
 
-    override fun close() { engine?.close(); engine = null; vision = false; status = "not loaded" }
+    override fun close() {
+        engine?.close(); engine = null; vision = false; status = "not loaded"
+        picked?.close(); picked = null
+    }
 }
