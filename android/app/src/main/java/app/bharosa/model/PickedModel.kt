@@ -52,9 +52,25 @@ class PickedModel(private val ctx: Context) {
         val old = uri
         runCatching { ctx.contentResolver.takePersistableUriPermission(picked, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         if (old != null && old != picked) runCatching { ctx.contentResolver.releasePersistableUriPermission(old, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        prefs.edit().putString("uri", picked.toString()).putString("name", name).apply()
+        prefs.edit().putString("uri", picked.toString()).putString("name", name).remove("skip").remove("trying").apply()
         return verdict
     }
+
+    /**
+     * Crash guard for the native engine: a backend that took the whole app
+     * down while starting (a native crash can't be caught) is written down
+     * before it is tried and skipped on the next start, so Bharosa does not
+     * crash on every open. Picking the file again clears the list.
+     */
+    fun skipped(): Set<String> {
+        val crashed = prefs.getString("trying", null)
+        val skip = prefs.getStringSet("skip", emptySet()).orEmpty()
+        if (crashed == null) return skip
+        val now = skip + crashed
+        prefs.edit().putStringSet("skip", now).remove("trying").commit()
+        return now
+    }
+    fun trying(key: String?) { prefs.edit().apply { if (key == null) remove("trying") else putString("trying", key) }.commit() }
 
     /** A new read-only descriptor of the picked file, or null (no pick, or the grant is gone). The caller closes or detaches it. */
     fun open(): ParcelFileDescriptor? {

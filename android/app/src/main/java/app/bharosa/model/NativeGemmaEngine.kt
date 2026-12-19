@@ -26,6 +26,10 @@ import java.io.File
  * ownership of the descriptor), so the multi-GB file is never copied; or a
  * file pushed with adb to PickedModel.pushed, by path.
  *
+ * A backend that crashes the app while starting (a native crash can't be
+ * caught) is skipped on the next start (PickedModel.skipped), so a bad GPU
+ * driver can't make Bharosa crash on every open.
+ *
  * Phone-only: nothing here has run on a phone yet. Whether the GPU backend
  * starts depends on the phone (the release zip ships no separate GPU
  * accelerator library); the CPU backend is the expected path, slower.
@@ -62,32 +66,42 @@ class NativeGemmaEngine(private val ctx: Context) : ModelEngine {
         val pushed = model.pushed.takeIf { it.isFile }
         if (pushed == null && model.uri == null) { status = "no model file: pick it in the menu (Gemma model)"; return false }
         status = "loading"
+        val skip = model.skipped()
         for (t in NativeGemmaPlan.TRIES) {
             val where = "${t.backend.uppercase()}${if (t.vision != null) " with vision" else ""}"
-            val out = PointerByReference()
-            val rc = if (pushed != null) {
-                l.litert_lm_engine_settings_create(pushed.path, t.backend, t.vision, null, out)
-            } else {
-                // A new descriptor each try: LiteRT-LM owns and closes the one it is given.
-                val pfd = model.open() ?: run { status = "failed: the picked model file can't be opened; pick it again"; return false }
-                l.litert_lm_engine_settings_create_from_raw_file_descriptor(pfd.detachFd(), t.backend, t.vision, null, out)
-            }
-            val s = out.value
-            if (rc != LiteRtStatus.OK || s == null) { status = "failed on $where: ${LiteRtStatus.describe(rc, l.lastError())}"; continue }
-            l.litert_lm_engine_settings_set_cache_dir(s, File(ctx.cacheDir, "litert").apply { mkdirs() }.path)
-            if (t.vision != null) l.litert_lm_engine_settings_set_max_num_images(s, 1)
-            val eo = PointerByReference()
-            val rc2 = l.litert_lm_engine_create(s, eo)
-            if (rc2 != LiteRtStatus.OK || eo.value == null) {
-                status = "failed on $where: ${LiteRtStatus.describe(rc2, l.lastError())}"
-                l.litert_lm_engine_settings_delete(s)
-                continue
-            }
-            engine = eo.value; settings = s; vision = t.vision != null
-            status = "ready (${t.backend.uppercase()}${if (vision) ", sees photos" else ", text only"}, C API ${ma.value}.${mi.value})"
-            return true
+            val key = t.backend + "/" + (t.vision ?: "-")
+            if (key in skip) { status = "failed: skipped $where, it stopped the app last time; pick the file again to retry"; continue }
+            model.trying(key)
+            try { if (start(l, t, pushed, where, ma.value, mi.value)) return true } finally { model.trying(null) }
+            if (status.startsWith("failed: the picked")) return false
         }
         return false
+    }
+
+    /** One backend: settings, then the engine. True when it started; [status] says why not. */
+    private fun start(l: LiteRtLm, t: NativeGemmaPlan.Try, pushed: File?, where: String, major: Int, minor: Int): Boolean {
+        val out = PointerByReference()
+        val rc = if (pushed != null) {
+            l.litert_lm_engine_settings_create(pushed.path, t.backend, t.vision, null, out)
+        } else {
+            // A new descriptor each try: LiteRT-LM owns and closes the one it is given.
+            val pfd = model.open() ?: run { status = "failed: the picked model file can't be opened; pick it again"; return false }
+            l.litert_lm_engine_settings_create_from_raw_file_descriptor(pfd.detachFd(), t.backend, t.vision, null, out)
+        }
+        val s = out.value
+        if (rc != LiteRtStatus.OK || s == null) { status = "failed on $where: ${LiteRtStatus.describe(rc, l.lastError())}"; return false }
+        l.litert_lm_engine_settings_set_cache_dir(s, File(ctx.cacheDir, "litert").apply { mkdirs() }.path)
+        if (t.vision != null) l.litert_lm_engine_settings_set_max_num_images(s, 1)
+        val eo = PointerByReference()
+        val rc2 = l.litert_lm_engine_create(s, eo)
+        if (rc2 != LiteRtStatus.OK || eo.value == null) {
+            status = "failed on $where: ${LiteRtStatus.describe(rc2, l.lastError())}"
+            l.litert_lm_engine_settings_delete(s)
+            return false
+        }
+        engine = eo.value; settings = s; vision = t.vision != null
+        status = "ready (${t.backend.uppercase()}${if (vision) ", sees photos" else ", text only"}, C API $major.$minor)"
+        return true
     }
 
     override fun ask(text: String): String? = askWith(GemmaPrompt.SYSTEM, text, GemmaPrompt.SCHEMA, GemmaPrompt.MAX_OUTPUT_TOKENS)
