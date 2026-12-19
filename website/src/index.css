@@ -32,8 +32,8 @@
   --cyan: #8fd3ff;
   --ink-2: #dbe8ff;
   --grey: #7f9bcc;
-  --grid-minor: rgba(255, 255, 255, 0.05);
-  --grid-major: rgba(255, 255, 255, 0.1);
+  --grid-minor: rgba(255, 255, 255, 0.06);
+  --grid-major: rgba(255, 255, 255, 0.12);
   --grid-dot: rgba(255, 255, 255, 0.16);
   --grid-dot-major: rgba(143, 211, 255, 0.55);
 }
