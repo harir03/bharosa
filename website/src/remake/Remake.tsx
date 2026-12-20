@@ -171,8 +171,8 @@ function Hero() {
                 </div>
               </div>
             </div>
-            <div className="hero-art relative border-t border-[var(--rule)] lg:border-t-0 lg:border-l">
-              <IsoPhone kind="fix" live className="h-full max-h-[78svh] w-full" />
+            <div className="hero-art relative overflow-hidden border-t border-[var(--rule)] lg:border-t-0 lg:border-l">
+              <IsoPhone kind="fix" live guides className="h-full max-h-[78svh] w-full" />
               <p className="rk-mono rk-muted absolute bottom-4 left-5">An illustration of the steps, not a screenshot of the app</p>
             </div>
           </div>

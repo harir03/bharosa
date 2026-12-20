@@ -40,9 +40,11 @@ const WAVE = [6, 12, 20, 9, 26, 14, 22, 8, 16, 10, 5]
 
 function Screen({ kind, live = false }: { kind: ScreenKind; live?: boolean }) {
   // Drawn in the phone's own flat coordinates: 170 wide, 340 tall.
+  // Bubbles are light, with their words in a light black (Hari, 21 Dec); a blue edge marks what the elder said.
   const bubble = (x: number, y: number, w: number, h: number, blue = false) => (
-    <rect x={x} y={y} width={w} height={h} rx={7} className={blue ? "fblue" : "ln"} />
+    <rect x={x} y={y} width={w} height={h} rx={7} fill={blue ? "#e4eafb" : "none"} stroke={blue ? "var(--blue)" : "var(--ink)"} strokeWidth={blue ? 0.9 : 1.1} vectorEffect="non-scaling-stroke" />
   )
+  const LB = "#3d3b37"
   const T = ({ x, y, children, fill = "#121211", size = 7.5, weight = 500, anchor }: { x: number; y: number; children: ReactNode; fill?: string; size?: number; weight?: number; anchor?: "end" | "middle" }) => (
     <text x={x} y={y} style={{ fontFamily: "Inter Variable, sans-serif", fontSize: size, fontWeight: weight, letterSpacing: 0, fill }} textAnchor={anchor}>
       {children}
@@ -79,8 +81,8 @@ function Screen({ kind, live = false }: { kind: ScreenKind; live?: boolean }) {
           )}
           <g className="ph-heard" style={hide}>
             {bubble(48, 78, 108, 32, true)}
-            <T x={56} y={90} size={5} fill="#c9d6fb">YOU SAID</T>
-            <T x={56} y={102} size={6.6} fill="#fff" weight={600}>My WhatsApp messages</T>
+            <T x={56} y={90} size={5} fill="var(--blue)">YOU SAID</T>
+            <T x={56} y={102} size={6.6} fill={LB} weight={600}>My WhatsApp messages</T>
             <T x={20} y={128} size={5} fill="#8b877e">READING THE PHONE</T>
           </g>
           {["Airplane mode: off", "Do Not Disturb: off", "WhatsApp notifications: off"].map((t, i) => (
@@ -103,8 +105,8 @@ function Screen({ kind, live = false }: { kind: ScreenKind; live?: boolean }) {
           ))}
           <g className="ph-ask" style={hide}>
             <rect x={14} y={190} width={142} height={64} rx={8} className="ln fpaper" />
-            <T x={22} y={205} size={6.4} weight={600}>Notifications are off.</T>
-            <T x={22} y={215} size={6.4} weight={600}>Shall I turn them on?</T>
+            <T x={22} y={205} size={6.4} fill={LB} weight={600}>Notifications are off.</T>
+            <T x={22} y={215} size={6.4} fill={LB} weight={600}>Shall I turn them on?</T>
             <g className="ph-yes">
               <rect x={22} y={225} width={60} height={20} rx={4} className="fblue" />
               <T x={52} y={238} size={6.6} fill="#fff" weight={650} anchor="middle">Yes</T>
@@ -114,12 +116,12 @@ function Screen({ kind, live = false }: { kind: ScreenKind; live?: boolean }) {
           </g>
           {live && (
             <g className="ph-done" style={{ opacity: 0 }}>
-              <rect x={14} y={190} width={142} height={64} rx={8} className="fblue" />
-              <circle cx={30} cy={210} r={7} fill="#fff" />
-              <path d="M26.5 210l2.5 2.5 4.5-5" stroke="var(--blue)" strokeWidth="1.4" fill="none" />
-              <T x={42} y={208} size={6.6} fill="#fff" weight={650}>Done. Notifications are on.</T>
-              <T x={42} y={218} size={5.6} fill="#dfe7fd">I checked that the fix held.</T>
-              <T x={22} y={240} size={5.6} fill="#dfe7fd">Undo is one tap away.</T>
+              <rect x={14} y={190} width={142} height={64} rx={8} fill="#e4eafb" stroke="var(--blue)" strokeWidth={0.9} vectorEffect="non-scaling-stroke" />
+              <circle cx={30} cy={210} r={7} className="fblue" />
+              <path d="M26.5 210l2.5 2.5 4.5-5" stroke="#fff" strokeWidth="1.4" fill="none" />
+              <T x={42} y={208} size={6.6} fill={LB} weight={650}>Done. Notifications are on.</T>
+              <T x={42} y={218} size={5.6} fill={LB}>I checked that the fix held.</T>
+              <T x={22} y={240} size={5.6} fill="#8b877e">Undo is one tap away.</T>
             </g>
           )}
         </g>
@@ -138,13 +140,13 @@ function Screen({ kind, live = false }: { kind: ScreenKind; live?: boolean }) {
         <g>
           <T x={20} y={88} size={5} fill="#8b877e">FAMILY</T>
           {bubble(14, 96, 116, 30)}
-          <T x={22} y={108} size={6.4}>Ravi, my messages are</T>
-          <T x={22} y={118} size={6.4}>back. Bharosa fixed it.</T>
+          <T x={22} y={108} size={6.4} fill={LB}>Ravi, my messages are</T>
+          <T x={22} y={118} size={6.4} fill={LB}>back. Bharosa fixed it.</T>
           {bubble(56, 136, 100, 22, true)}
-          <T x={64} y={150} size={6.4} fill="#fff" weight={600}>Amma, you fixed it?</T>
+          <T x={64} y={150} size={6.4} fill={LB} weight={600}>Amma, you fixed it?</T>
           {bubble(14, 168, 120, 30)}
-          <T x={22} y={180} size={6.4}>It asked me first.</T>
-          <T x={22} y={190} size={6.4}>Then it did it.</T>
+          <T x={22} y={180} size={6.4} fill={LB}>It asked me first.</T>
+          <T x={22} y={190} size={6.4} fill={LB}>Then it did it.</T>
         </g>
       )}
       {kind === "recipes" && (
@@ -203,7 +205,7 @@ function playPhone(svg: SVGSVGElement) {
   return () => ctx.revert()
 }
 
-export function IsoPhone({ kind = "fix", sun = true, className, dims = true, live = false }: { kind?: ScreenKind; sun?: boolean; className?: string; dims?: boolean; live?: boolean }) {
+export function IsoPhone({ kind = "fix", sun = true, className, dims = true, live = false, guides = false }: { kind?: ScreenKind; sun?: boolean; className?: string; dims?: boolean; live?: boolean; guides?: boolean }) {
   const W = 170
   const H = 340
   const ox = 236
@@ -240,6 +242,21 @@ export function IsoPhone({ kind = "fix", sun = true, className, dims = true, liv
       {/* ground shadow */}
       <ellipse className="ph-shadow" cx={ox + W / 2 + 14} cy={ground - 6} rx={128} ry={13} fill="url(#rk-hatch-fine)" opacity={0.55} />
       <g className="ph-body">
+        {/* thin blue guide lines from the panel's corners in to the phone's corners (Hari, 21 Dec); the panel clips them */}
+        {guides && (
+          <g className="rk-draw ph-guides">
+            {([[tl, [-60, -170]], [tr, [700, -170]], [br, [700, 760]], [bl, [-60, 760]]] as [[number, number], [number, number]][]).map(([c, far], i) => {
+              const end: [number, number] = [c[0] + (far[0] - c[0]) * 3, c[1] + (far[1] - c[1]) * 3]
+              return (
+                <g key={i}>
+                  <path className="ln blue" style={{ strokeWidth: 0.8, opacity: 0.85 }} d={line(c, end)} />
+                  <path className="ln blue" style={{ strokeWidth: 0.6, opacity: 0.45 }} d={line([c[0] + d[0], c[1] + d[1]], [end[0] + d[0] * 3, end[1] + d[1] * 3])} />
+                  <circle cx={c[0]} cy={c[1]} r={2.4} className="fblue" />
+                </g>
+              )
+            })}
+          </g>
+        )}
         {/* depth: the back edge, hatched, then the face on top */}
         <path d={backFace} className="hatch" />
         <g className="rk-draw">
