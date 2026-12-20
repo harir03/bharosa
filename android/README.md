@@ -21,6 +21,13 @@ Every Fix reads the fault first, says why in Telugu, Hindi or English, and waits
 
 The step readout on screen (and `files/steps.jsonl`) shows what was heard, which recipe was picked and by which ladder step, each check, each fix, and the time each stage took. Mirror it to a laptop with `scrcpy` for the big screen.
 
+## Two screens: which build launches which (20 Dec remake)
+
+- **Gradle build** (`:app:assembleDebug`, laptop): launches the new Compose UI, `app/src/compose` (`ui2/app/ComposeMainActivity`). The manifest overlay `app/src/compose/AndroidManifest.xml` (used by the debug and release build types) makes it the launcher, the side-key target and the Share target, and points Share > Read aloud at it. The old `MainActivity` stays declared, with no filters. Compose comes from Google's Maven, so this build needs the laptop.
+- **No-SDK APK** (`tools/apk-nosdk/build.sh`): compiles `src/main` only, so it still launches the old `MainActivity`.
+- Every way in (tile, floating mic, widget, assistant sheet, the accessibility service's way back) opens `Entry.home()`: the Compose screen when its class is in the APK, else `MainActivity`. `EntryRoutingTest` checks that each build has one launcher and one of each share target.
+- Checks here, with no SDK: `gradle :core:test :appcheck:compileKotlin :composecheck:compileKotlin`. `:composecheck` type-checks the Compose UI against desktop Compose with small Android stubs (not an APK); `gradle :composecheck:previews` renders each screen to `composecheck/build/previews/*.png`.
+
 ## Build and install
 
 The CI workflow is written to build a debug APK, run the core tests and fail if the APK asks for INTERNET, but GitHub's build is blocked by a billing lock (see the Windows section), so no CI APK exists yet.

@@ -17,11 +17,13 @@ Rows that say *Plan:* (added 17 Dec by the overseer) name the pattern that would
 
 | Status | Rows |
 |---|---|
-| **built + tested here** | 26 |
-| **built, phone-only (untested)** | 62 |
-| **not built** | 12 |
+| **built + tested here** | 39 |
+| **built, phone-only (untested)** | 75 |
+| **not built** | 11 |
 | **claim/plan only** | 20 |
-| Total | 120 |
+| Total | 145 |
+
+20 Dec remake (`build/remake` and `remake/route`): 25 rows added in the section "20 Dec remake" below (13 built + tested here, 12 built, phone-only; the widget, assistant sheet, headset and voice bars stay in the slide 5 rows); the tokens/s row moved from not built to built, phone-only. Before: 26 / 62 / 12 / 20 = 120.
 
 Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow logic, built + tested here); three rows moved from not built to built, phone-only (undo on the screen, compound request on the screen, the video's "one word undoes it"). Before: 19 / 32 / 35 / 20 = 106.
 
@@ -110,7 +112,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Model answer is checked before use: known recipe only, allowed slots only, keywords decide on a clash | S7, S13 | **built + tested here** | *(18 Dec)* GemmaTest (8 tests): bad JSON, NONE, low confidence, a 'don't', two requests, disagreement with keywords, links or long text in a slot |
 | Recipes first, model second: fallback ladder (model → embedding → keywords → big buttons) | S6, S13, site | **built + tested here** | Ladder + KeywordPicker: LadderTest (9) incl. crashingRungFallsThrough, firstRungThatAnswersWinsInLadderOrder; only the keyword rung exists. *(01b4722)* MainActivity builds `Flow(port, Ladder.keywordsOnly()) { hot() }` (MainActivity.kt:103) |
 | Hot phone skips the model rung | site 'When the phone reports severe heat' | **built + tested here** | LadderTest.hotPhoneSkipsTheModel; *(01b4722)* the screen passes hot() = THERMAL_STATUS_SEVERE or above (MainActivity.kt:145); *(18 Dec)* it now skips the Gemma rung |
-| Model picks one of 20 tested recipes | S6, S13, site, video '10 phone fixes and 10 everyday tasks' | **claim/plan only** | 10 recipes exist (5 Fix, 5 Do: RecipeId); 20 is the finale plan |
+| Model picks one of 20 tested recipes | S6, S13, site, video '10 phone fixes and 10 everyday tasks' | **claim/plan only** | 10 recipes exist (5 Fix, 5 Do: RecipeId); 20 is the finale plan. *(20 Dec, remake)* 23 recipes in RecipeId now (13 Fix, 10 Do); the model's pick among them is phone-only |
 | Check: re-read the setting after a fix | S6, S13, site | **built + tested here** | verify() decisions: SoundTest.verifyFailNamesWhatIsLeft, DisplayTest, NetworkTest, AppNotifTest, DoPlansTest.alarmVerify; FlowTest covers VERIFY_FAILED; the real re-read is phone-only |
 | Screen read as text through the accessibility tree | S6, site | **built, phone-only (untested)** | *(18 Dec)* Snapshot.kt copies the active Settings window into core Screen (only the Settings apps send events, res/xml/bharosa_access.xml); Guard and Finder read it, tested on built screens in TapJobTest. Not run on a phone |
 | Re-plan on surprise (find buttons by label) | S6, site v1 | **built, phone-only (untested)** | *(18 Dec)* Finder finds the switch by label, never by position, climbs up to 3 parents to the clickable row, refuses two matching rows and pay/send/delete labels (FinderTest). One switch only, no multi-step re-plan |
@@ -157,7 +159,7 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Video: asks only what is missing ('What time on Friday?') | video v1 and v2 | **built + tested here** | *(18 Dec)* FollowUp.kt: an alarm or calendar entry with no time asks for the time alone ('What time on Friday?'), keeps the day and title, then asks the usual yes with the full read-back; 'no' ends it, silence runs out, asked once (FollowUpTest 6, FollowUpFlowTest 11). *(19 Dec)* An answer typed in the request box now answers the question instead of starting a new request, and the slide 9 sentence through the real keyword picker asks the time only for Friday's visit. On the screen it is phone-only |
 | Big screen: each step readout | S9, site | **built + tested here** | Readout.line (ReadoutMeterTest.readoutLineShowsTimeStageTextAndDuration), every stage recorded (FlowTest) |
 | Big screen: live timer | S9, site | **built, phone-only (untested)** | Flow.elapsedMs tested (FlowTest, lines 316-320); the 100 ms ticker is in MainActivity (phone-only) |
-| Big screen: tokens/s | S9, site | **not built** | *(18 Dec)* Status line now names the model when it is loaded and the HEARD step gives the model's reply time in ms; tokens/s itself is not read from LiteRT-LM yet |
+| Big screen: tokens/s | S9, site | **built, phone-only (untested)** | *(18 Dec)* Status line now names the model when it is loaded and the HEARD step gives the model's reply time in ms. *(20 Dec, remake)* The readout gives output tokens per second, labelled an estimate where counted from the text (core/model TokenRate, TokenRateTest 4); the model reply is phone-only |
 | Big screen: phone temperature | S9, site | **built, phone-only (untested)** | PhoneMeter battery temperature and thermal status (phone-only); header text tested |
 | Mirror to a laptop / big screen | S9, site | **claim/plan only** | External tool; permission at the finale not confirmed (site says so) |
 
@@ -200,6 +202,38 @@ Round 3 (01b4722) against round 2 (8c4303b): one row added (spoken undo flow log
 | Feature | Where presented | Status | Evidence |
 |---|---|---|---|
 | Team names, roles, contact | S14, S1 | **claim/plan only** | Still placeholders ([Member 1 name], [Team name], [Contact email]) in Bharosa_slide_text.md |
+
+## 20 Dec remake (not on slides)
+
+Hari's asks of 20 Dec, built on `build/remake` (five parts merged) and `remake/route`. Logic rows list the JVM tests that ran here (`gradle :core:test`); the Android side compiles here (`:appcheck:compileKotlin`, `:composecheck:compileKotlin`) but has not run on a phone.
+
+| Feature | Where presented | Status | Evidence |
+|---|---|---|---|
+| Six more fixes (Bluetooth earphones, Wi-Fi, mic or camera blocked for an app, auto-rotate, keyboard language) and five more tasks (timer, reminder, open an app, call a family member, today's calendar): words, slots, decisions | Hari's ask, 20 Dec | **built + tested here** | core/match/MoreWords.kt, core/fix (Radio, Privacy, Rotate, Keyboard, Tasks): NewFixesTest 14, NewTasksTest 8, MoreWordsTest 9, rows in tests/requests.csv |
+| Those eleven carried out on the phone after the yes; calling opens the dialer with the number, the person presses call | Hari's ask, 20 Dec | **built, phone-only (untested)** | Recipes.kt, recipes/Phone.kt (Intents, Settings panels, permission pages) |
+| Embedding rung of the ladder: picker, examples per recipe, WordPiece tokenizer | Hari's ask, 20 Dec | **built + tested here** | core/embed: EmbeddingTest 11 |
+| Embedding rung on the phone (ONNX Runtime) | Hari's ask, 20 Dec | **built, phone-only (untested)** | embed/OnnxEmbedder.kt; the runtime is compileOnly, so the APK reports "not available" until it is shipped (about 36 MB) |
+| Scam checklist, AI-label check of a picture, screen-check verdict (the model can only add a warning) | Hari's ask, 20 Dec | **built + tested here** | core/check: ScamCheckTest 6, AiCheckTest 4, ScreenVerdictTest 7; CheckVerdictTest 3 |
+| Share to Bharosa (message scam-checked, picture checked for AI labels) and "is this a scam?" on the screen behind the side key, with one screenshot for Gemma | Hari's ask, 20 Dec | **built, phone-only (untested)** | MainActivity.onShared, Session.onShared, assist/BharosaSession screen read; read in memory, nothing sent |
+| Free-form answers from the model, parsed strictly | Hari's ask, 20 Dec | **built + tested here** | FreeAnswerTest 7 |
+| Cloud AI, labelled on the status line and model screen, can be turned off, never used by the scam check | Hari's choice, 20 Dec | **built, phone-only (untested)** | model/CloudEngine.kt; pure parts in CloudAiTest 3; the only use of INTERNET |
+| Reading aloud: long text in parts with back, next, pause and speeds; messages read without codes, passwords or bank alerts | Hari's ask, 20 Dec | **built + tested here** | core/read (ReaderTest 11), core/notify (ReadAloudTest 11) |
+| Share > "Read aloud with Bharosa" and reading WhatsApp and SMS messages aloud (off by default, needs notification access) | Hari's ask, 20 Dec | **built, phone-only (untested)** | read/TextReader, notify/MessageReader, the ReadAloud activity-alias |
+| Trusted people: who to ask by voice and the message to them | Hari's ask, 20 Dec | **built + tested here** | core/trusted: TrustedTest 11; TrustedAskTest 2 |
+| Trusted people on the phone: picked from contacts, WhatsApp or SMS message prepared, the person presses Send | Hari's ask, 20 Dec | **built, phone-only (untested)** | trusted/AskTrusted.kt and the contact picker |
+| Stop words in three languages, Flow.stop, hold-to-talk timing, listening chimes | Hari's ask, 20 Dec | **built + tested here** | StopHoldEarconTest 12, MicGestureTest 3 |
+| Stop by voice, hold to talk, chimes and a gentle buzz on silent, live words and voice level while listening | Hari's ask, 20 Dec | **built, phone-only (untested)** | voice/StopBus, voice/HoldToTalkTouch, voice/Earcons, voice/LiveSpeech |
+| Today's activity read from the step log, with Undo | Hari's ask, 20 Dec | **built + tested here** | flow/ActivityLogTest 11, ui/ActivityLogTest 4; Undo goes through the Flow |
+| Activity list on the screen, Undo tapped there | Hari's ask, 20 Dec | **built, phone-only (untested)** | StepLogFeed (Compose) and the old screen's list |
+| Onboarding plan (accessibility first, then each permission with the cursor on the exact control), permission-dialog guides, setup items with progress | Hari's ask, 20 Dec | **built + tested here** | OnboardingPlanTest 16, PermissionGuidesTest 13, SetupItemsTest 8 |
+| Onboarding on the phone: opens each page, points (never presses) at Allow, speaks the step, moves on when granted; downloads languages, voices and the Gemma file through the phone's own services | Hari's ask, 20 Dec | **built, phone-only (untested)** | setup/OnboardingController, access guide |
+| Marks over any app: target frame, arrow, caption bubble; pointer rocks while it waits (off with reduced motion) | Hari's ask, 20 Dec | **built + tested here** | core/access/Marks.kt: MarksTest 9 |
+| Those marks drawn in black and white over other apps | Hari's ask, 20 Dec | **built, phone-only (untested)** | access/Overlay.kt |
+| New screens' words and logic: status chip, ask facts, task details, screen words, check verdicts | Hari's ask, 20 Dec | **built + tested here** | HomeStatusTest 4, ScreenWordsTest 3, TaskDetailsTest 2, AskFactsTest 1 |
+| New Compose UI (Geist, black-and-white blueprint) type-checks and renders | Hari's ask, 20 Dec | **built + tested here** | `:composecheck:compileKotlin` (desktop Compose with Android stubs) and `:composecheck:previews` (17 PNGs) ran here; not an APK |
+| Compose UI as the Gradle build's launcher, over the same Flow, voices and recipes | Hari's ask, 20 Dec | **built, phone-only (untested)** | ui2/app/ComposeMainActivity + Session, manifest overlay app/src/compose/AndroidManifest.xml; the no-SDK APK keeps the old screen |
+| One main screen per build: one launcher, one side-key target, one "Check" and one "Read aloud" text share, one picture share | remake/route, 20 Dec | **built + tested here** | EntryRoutingTest 4 (lays the overlay over src/main the way the merger does), ComposeWiringTest 3 |
+| Every way in (tile, floating mic, widget mic and shortcuts, assistant sheet, the accessibility service's way back) opens that build's main screen; the Compose screen takes the same extras and Share intents | remake/route, 20 Dec | **built, phone-only (untested)** | Entry.home / Entry.open, ui2/app/EntryIntents.kt. Until Session takes an EntryRequest itself, words said in the sheet and widget shortcuts open listening, and Share > Read aloud falls back to the scam check |
 
 ## Demo site only (web-demo/ = bharosa-demo.vercel.app)
 
