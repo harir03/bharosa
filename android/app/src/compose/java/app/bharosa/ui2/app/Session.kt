@@ -179,6 +179,8 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
 
     fun resumed() {
         flow.back()
+        // A picture saved for WhatsApp (Ask a trusted person) leaves the gallery after half an hour.
+        Thread { app.bharosa.trusted.AskTrusted.cleanup(act) }.start()
         engineKind = voices.input.choice(lang).engine
         setup.resume()
         refreshSetup()
@@ -236,10 +238,13 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
                 main.post { if (!destroyed) hear(said, "tapped", null, "the home-screen widget's shortcut") }
             }
             is EntryRequest.SharedText ->
-                if (request.readAloud) main.postDelayed({ if (!destroyed) readAloud(request.text, "shared") }, 300)
+                // Never while Bharosa waits for a yes: a shared "haan" read aloud must not answer it (security review).
+                if (awaiting != null) flow.note("Shared text ignored: Bharosa is waiting for a yes or no")
+                else if (request.readAloud) main.postDelayed({ if (!destroyed) readAloud(request.text, "shared") }, 300)
                 else main.postDelayed({ if (!destroyed) onShared(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, request.text)) }, 600)
             is EntryRequest.SharedPicture ->
-                main.postDelayed({ if (!destroyed) onShared(Intent(Intent.ACTION_SEND).setType(request.mime).putExtra(Intent.EXTRA_STREAM, request.uri)) }, 600)
+                if (awaiting != null) flow.note("Shared picture ignored: Bharosa is waiting for a yes or no")
+                else main.postDelayed({ if (!destroyed) onShared(Intent(Intent.ACTION_SEND).setType(request.mime).putExtra(Intent.EXTRA_STREAM, request.uri)) }, 600)
         }
     }
 
@@ -623,6 +628,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         } else if (type.startsWith("image/")) {
             @Suppress("DEPRECATION") val uri = i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) ?: return
             i.action = null
+            if (!app.bharosa.core.entry.SharedUri.acceptable(uri.scheme, uri.authority, act.packageName)) { flow.note("AI check: refused a shared address that is not another app's picture"); return }
             readPhoto(uri, fromScreen = false)
         }
     }
@@ -738,17 +744,22 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     /** "Read this": the last shared text, else the words on the app behind Bharosa (never a password screen). */
     private fun onReadAsk(said: String): Boolean {
         if (!app.bharosa.core.read.ReadWords.isReadAsk(said)) return false
-        val front = app.bharosa.access.BharosaAccess.frontWords()?.takeIf { !it.privateScreen }
+        val seen = app.bharosa.access.BharosaAccess.frontWords()?.takeIf { !it.privateScreen }
+        // Never a payment or bank app, nor a screen with card, account or password details (security review).
+        val refused = seen?.let { f -> app.bharosa.core.read.ReadWords.screenRefusal(f.text, app.bharosa.core.explain.ExplainTour.moneyApp(f.pkg,
+            try { act.packageManager.getApplicationLabel(act.packageManager.getApplicationInfo(f.pkg, 0)).toString() } catch (_: Exception) { null })) }
+        val front = seen?.takeIf { refused == null }
         val text = lastText ?: front?.text
-        flow.note("Heard: \"$said\" · read aloud: " + when { lastText != null -> "the last shared text"; text != null -> "the screen of ${front?.pkg}"; else -> "nothing to read" })
+        flow.note("Heard: \"$said\" · read aloud: " + when { lastText != null -> "the last shared text"; text != null -> "the screen of ${front?.pkg}"; refused != null -> "refused, a private or money screen of ${seen?.pkg}"; else -> "nothing to read" })
         s.phase = Phase.IDLE
-        if (text == null) { tell(app.bharosa.core.read.ReadWords.NOTHING_TO_READ.now()); return true }
+        if (text == null) { tell((refused ?: app.bharosa.core.read.ReadWords.NOTHING_TO_READ).now()); return true }
         readAloud(text, null)
         return true
     }
 
     /** Reads [text] aloud part by part (read/TextReader). Codes in it are said as "a code", never read out. */
     private fun readAloud(text: String, from: String?) {
+        if (awaiting != null) { flow.note("Read aloud skipped: Bharosa is waiting for a yes or no"); return }
         val safe = app.bharosa.core.notify.ReadAloud.hideCodes(text, ScreenWords.CODE_HIDDEN.now())
         if (from != null) flow.note("Read aloud: $from, ${safe.length} characters, read on this phone")
         if (!reader.start(safe, lang)) { tell(app.bharosa.core.read.ReadWords.NOTHING_TO_READ.now()); return }

@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.provider.Telephony
 import android.service.notification.NotificationListenerService
@@ -18,6 +19,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import app.bharosa.core.notify.ReadAloud
 import app.bharosa.core.notify.ReadQueue
+import app.bharosa.core.voice.MicGate
 import app.bharosa.voice.StopBus
 import java.util.Locale
 
@@ -71,7 +73,12 @@ class MessageReader : NotificationListenerService() {
         val n = sbn ?: return
         if (!enabled(this) || n.packageName == packageName) return
         if (quietNow()) return
+        // Security review (20 Dec): never while one of Bharosa's mics listens, or a sender's
+        // "yes, do it" read aloud could be heard as the person's own yes (core/voice/MicGate).
+        if (MicGate.shared.listening(SystemClock.elapsedRealtime())) return
         val note = n.notification ?: return
+        // An app that hides this message on the lock screen entirely is not read out on a locked phone.
+        if (note.visibility == Notification.VISIBILITY_SECRET && locked()) return
         val (sender, text) = senderAndText(note)
         val summary = (note.flags and Notification.FLAG_GROUP_SUMMARY) != 0
         val defaultSms = try { Telephony.Sms.getDefaultSmsPackage(this) } catch (_: RuntimeException) { null }
@@ -106,6 +113,7 @@ class MessageReader : NotificationListenerService() {
             return
         }
         if (!ttsReady || quietNow()) { if (quietNow()) queue.clear(); return }
+        if (MicGate.shared.listening(SystemClock.elapsedRealtime())) { queue.clear(); return }
         val line = queue.next() ?: return
         val tag = lang(this)
         val locale = Locale.forLanguageTag(tag)
@@ -115,6 +123,8 @@ class MessageReader : NotificationListenerService() {
         val attrs = Bundle().apply { putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_NOTIFICATION) }
         if (t.speak(line.get(tag), TextToSpeech.QUEUE_ADD, attrs, "m" + System.nanoTime()) != TextToSpeech.SUCCESS) speaking = false
     }
+
+    private fun locked(): Boolean = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
 
     private fun stopReading() {
         queue.clear()

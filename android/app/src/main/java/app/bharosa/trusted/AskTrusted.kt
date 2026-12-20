@@ -127,7 +127,8 @@ class AskTrusted(private val act: Activity) {
     fun open(p: TrustedPerson, index: Int, what: What, lang: String, who: String? = null): Outcome {
         val wa = if (p.channel == Channel.WHATSAPP) whatsApp(act) else null
         if (wa != null) {
-            val image = (what as? What.Photo)?.bytes?.let { saveForSharing(it) }
+            // Only real picture bytes are ever saved and attached (security review).
+            val image = (what as? What.Photo)?.bytes?.takeIf { AiCheck.isImage(it) }?.let { saveForSharing(it) }
             val text = when (what) {
                 is What.Text -> TrustedMessage.forText(what.message, what.check, lang, who)
                 is What.Photo -> TrustedMessage.forPhoto(what.check, lang, who, photoAttached = image != null)
@@ -161,7 +162,8 @@ class AskTrusted(private val act: Activity) {
     /**
      * The checked picture as a gallery item Bharosa owns (Pictures/Bharosa), so
      * WhatsApp can be given it: the sharing app's own link can't be passed on.
-     * Made only when the person asks someone; older ones are removed first.
+     * Made only when the person asks someone; ones older than half an hour are
+     * removed first and whenever Bharosa comes back ([cleanup]).
      * Null when it can't be saved (the message then goes without the photo).
      */
     private fun saveForSharing(bytes: ByteArray): Uri? = try {
@@ -187,14 +189,7 @@ class AskTrusted(private val act: Activity) {
         uri
     } catch (_: Exception) { null }
 
-    /** Removes Bharosa's own shared pictures older than a day (it owns them, so no permission is needed). */
-    private fun cleanOld() {
-        val dayAgoSec = System.currentTimeMillis() / 1000 - 24 * 3600
-        try {
-            act.contentResolver.delete(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                "${MediaStore.Images.Media.RELATIVE_PATH}=? AND ${MediaStore.Images.Media.DATE_ADDED}<?", arrayOf(FOLDER, dayAgoSec.toString()))
-        } catch (_: RuntimeException) { }
-    }
+    private fun cleanOld() = cleanup(act)
 
     companion object {
         /** How long after a check "ask my son" still refers to it. */
@@ -204,6 +199,23 @@ class AskTrusted(private val act: Activity) {
             "I couldn't open WhatsApp or messages on this phone.",
             "इस फ़ोन पर WhatsApp या मैसेज नहीं खुल सका।",                 // needs native check
             "ఈ ఫోన్‌లో WhatsApp గానీ మెసేజ్‌లు గానీ తెరవలేకపోయాను.")      // needs native check
+
+        /** How long a picture saved for WhatsApp stays in the gallery (security review: was a day). */
+        private const val KEEP_SHARED_SEC = 30 * 60L
+
+        /**
+         * Removes Bharosa's own pictures saved for a trusted person once they are
+         * [KEEP_SHARED_SEC] old (it owns them, so no permission is needed). Called
+         * before each new one and whenever Bharosa's screen comes back, so a
+         * checked picture doesn't linger in the gallery or a photo backup.
+         */
+        fun cleanup(ctx: Context) {
+            val before = System.currentTimeMillis() / 1000 - KEEP_SHARED_SEC
+            try {
+                ctx.contentResolver.delete(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    "${MediaStore.Images.Media.RELATIVE_PATH}=? AND ${MediaStore.Images.Media.DATE_ADDED}<?", arrayOf(FOLDER, before.toString()))
+            } catch (_: RuntimeException) { }
+        }
 
         /** The WhatsApp package installed (WhatsApp, else WhatsApp Business), or null. */
         fun whatsApp(ctx: Context): String? = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { pkg ->

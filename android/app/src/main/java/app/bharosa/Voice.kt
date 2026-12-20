@@ -39,6 +39,8 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
     private val main = Handler(Looper.getMainLooper())
     /** Bumped by listen() and stop(), so a retry posted before stop() does not start listening again. */
     private var session = 0
+    /** This ear's key in core/voice/MicGate. */
+    private val GATE = "ear@" + System.identityHashCode(this)
     /** This listen's number in entry/Level (the floating mic's bars, the headset route). */
     private var level = 0
 
@@ -72,6 +74,8 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
         rec = r
         level = app.bharosa.entry.Level.start()
         val t0 = SystemClock.elapsedRealtime()
+        // While this mic listens, nobody else's words are read aloud (core/voice/MicGate).
+        app.bharosa.core.voice.MicGate.shared.open(GATE, t0)
         var speechEnded: Long? = null
         log("Listening (${if (onDevice) "on-device recognizer" else "system recognizer, offline preferred"}, ${lang.tag})")
         app.bharosa.voice.LiveSpeech.finisher = { if (mySession == session) r.stopListening() }
@@ -83,6 +87,7 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
                 lastTiming = t
                 log(t.line())
                 app.bharosa.entry.Level.end(level)
+                app.bharosa.core.voice.MicGate.shared.close(GATE)
                 onText(text)
             }
             override fun onError(error: Int) {
@@ -95,6 +100,7 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
                     lastProblem = p.takeIf { VoiceHelp.tellsPerson(it) }
                     log("Speech error $error: ${p.readout}")
                     app.bharosa.entry.Level.end(level)
+                    app.bharosa.core.voice.MicGate.shared.close(GATE)
                     onText(null)
                 }
             }
@@ -121,7 +127,7 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true))
     }
 
-    override fun stop() { session++; rec?.destroy(); rec = null; app.bharosa.entry.Level.end() }
+    override fun stop() { session++; rec?.destroy(); rec = null; app.bharosa.entry.Level.end(); app.bharosa.core.voice.MicGate.shared.close(GATE) }
 
     /** Hold to talk released: the recognizer stops taking sound and returns what it heard (onResults). */
     override fun finish() { rec?.stopListening() }
