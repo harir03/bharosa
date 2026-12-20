@@ -48,6 +48,12 @@ object Finder {
         return wanted.any { w -> val n = norm(w); n.isNotEmpty() && (l == n || l.startsWith("$n ")) }
     }
 
+    /** The whole label and nothing more: a dialog's "Allow" button, never the "Allow Do Not Disturb" row. */
+    fun wholeMatches(label: String, wanted: List<String>): Boolean {
+        val l = norm(label)
+        return l.isNotEmpty() && wanted.any { norm(it) == l }
+    }
+
     private val STOP = setOf("the", "a", "an", "for", "of", "to", "on", "in", "and", "app", "apps")
 
     private fun words(s: String) = norm(s).split(' ').filter { it.isNotEmpty() && it !in STOP }.toSet()
@@ -123,10 +129,11 @@ object Finder {
      * The guard first, then the label. Two different rows with the label is a
      * miss (never guess); the same row reached twice (text and its switch) is one.
      */
-    fun find(s: Screen, wanted: List<String>, allowed: List<String> = emptyList(), loose: Boolean = false): Found {
-        Guard.refuse(s)?.let { return Found.Refused(it) }
-        val exact = s.nodes.indices.filter { s.nodes[it].visible && labelMatches(s.nodes[it].label, wanted) }
-        val hits = if (exact.isNotEmpty() || !loose) exact
+    fun find(s: Screen, wanted: List<String>, allowed: List<String> = emptyList(), loose: Boolean = false,
+             pointInPermissionDialog: Boolean = false, whole: Boolean = false): Found {
+        Guard.refuse(s, pointInPermissionDialog)?.let { return Found.Refused(it) }
+        val exact = s.nodes.indices.filter { s.nodes[it].visible && (if (whole) wholeMatches(s.nodes[it].label, wanted) else labelMatches(s.nodes[it].label, wanted)) }
+        val hits = if (exact.isNotEmpty() || !loose || whole) exact
             else s.nodes.indices.filter { s.nodes[it].visible && !s.nodes[it].editable && looseMatches(s.nodes[it].label, wanted) }
         if (hits.isEmpty()) return Found.Missed(Miss.NOT_FOUND)
         val rows = hits.mapNotNull { h -> clickable(s, h)?.let { h to it } }.distinctBy { it.second }

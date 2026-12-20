@@ -59,6 +59,16 @@ class BharosaAccess : AccessibilityService() {
         /** The service is on and bound (the person turned Bharosa on in Accessibility settings). */
         fun connected(): Boolean = running != null
 
+        /** Called on the main thread each time the service binds (onboarding moves on and brings Bharosa back). */
+        @Volatile var onBound: (() -> Unit)? = null
+
+        /** Bring Bharosa's screen back to the front (a bound service may start it from the background). False when the service is off. */
+        fun bringBack(): Boolean {
+            val s = running ?: return false
+            s.main.post { s.backToBharosa() }
+            return true
+        }
+
         /**
          * The words on the app that was in front when the floating mic was
          * tapped (kept 2 minutes), or on the app in front now, for "is this a
@@ -120,6 +130,24 @@ class BharosaAccess : AccessibilityService() {
             val s = running ?: return false
             lang = langTag
             s.main.post { s.startExplain(onEnd) }
+            return true
+        }
+
+        /**
+         * "Is this real?" / "Is this a scam?" on another app's screen
+         * (access/ScreenCheck, core/check/ScreenJudge): the app in front now,
+         * or the one in front before Bharosa (brought back first, as for
+         * "what is this screen?"). [onVerdict] gets the verdict for a sheet, on
+         * the main thread; with [returnToBharosa] Bharosa comes back to the
+         * front first. [allowCloudImage] lets the labelled cloud AI see the
+         * screenshot (off by default; the screen's words never go to it).
+         * False when the service is off.
+         */
+        fun checkScreen(ask: app.bharosa.core.check.ScreenAsk, langTag: String, allowCloudImage: Boolean = false,
+                        returnToBharosa: Boolean = true, onVerdict: (app.bharosa.core.check.ScreenVerdict) -> Unit): Boolean {
+            val s = running ?: return false
+            lang = langTag
+            s.main.post { s.startScreenCheck(ask, allowCloudImage, returnToBharosa, onVerdict) }
             return true
         }
 
@@ -185,6 +213,7 @@ class BharosaAccess : AccessibilityService() {
             ttsReady = st == TextToSpeech.SUCCESS
             main.post { pendingSay?.let { pendingSay = null; say(it) } }
         }
+        main.post { onBound?.invoke() }
     }
 
     override fun onUnbind(intent: Intent?): Boolean { stopAll(); return super.onUnbind(intent) }
@@ -197,6 +226,7 @@ class BharosaAccess : AccessibilityService() {
         main.removeCallbacksAndMessages(null)
         runner?.stop(null); runner = null
         explainer?.stop(null); explainer = null; frontSnap = null
+        checker?.stop(); checker = null
         job = null; guide = null; overlay?.hide(); overlay = null; bubble?.hide(); bubble = null
         tts?.shutdown(); tts = null; ttsReady = false
         if (running === this) running = null
@@ -357,6 +387,54 @@ class BharosaAccess : AccessibilityService() {
         }, 600)
     }
 
+    // ---- "is this real?" on another app's screen (ScreenCheck) -----------------
+
+    private var checker: ScreenCheck? = null
+
+    internal fun startScreenCheck(ask: app.bharosa.core.check.ScreenAsk, allowCloudImage: Boolean, returnToBharosa: Boolean,
+                                  onVerdict: (app.bharosa.core.check.ScreenVerdict) -> Unit) {
+        checker?.stop()
+        val done = { v: app.bharosa.core.check.ScreenVerdict ->
+            checker = null
+            overlay?.hide(); bubble?.show()
+            if (returnToBharosa) backToBharosa()
+            onVerdict(v)
+        }
+        val c = ScreenCheck(this, ask, allowCloudImage, done)
+        checker = c
+        val now = SystemClock.elapsedRealtime()
+        val inFront = activeAppPkg()?.takeIf { it != packageName && it !in app.bharosa.core.access.Guard.BLOCKED_PACKAGES }
+        val pkg = inFront ?: frontPkg?.takeIf { now - frontAt < FRONT_FOR_MS }
+        if (pkg == null) { c.run(Snap(app.bharosa.core.access.Screen("", app.bharosa.core.access.WindowKind.OTHER, false, true, emptyList()), emptyList())); return }
+        bubble?.hide()
+        caption(app.bharosa.core.check.ScreenJudge.CHECKING.get(lang))
+        if (inFront == null) {
+            // Bring that app back as it was, then check a fresh snapshot once it is quiet (at most 4 s).
+            val launch = packageManager.getLaunchIntentForPackage(pkg)
+            val opened = launch != null && try { startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: RuntimeException) { false }
+            if (!opened) performGlobalAction(GLOBAL_ACTION_BACK)
+        }
+        val start = SystemClock.elapsedRealtime()
+        main.postDelayed(object : Runnable {
+            override fun run() {
+                if (checker !== c) return
+                val t = SystemClock.elapsedRealtime()
+                val snap = Snapshot.take(this@BharosaAccess)
+                if (snap != null && snap.screen.pkg == pkg && t - lastEventAt >= 400) { c.run(snap); return }
+                if (t - start < 4_000) { main.postDelayed(this, 250); return }
+                // Not back in front: the words read at the mic tap, if any, without a picture.
+                val fw = frontText?.takeIf { it.pkg == pkg && SystemClock.elapsedRealtime() - frontTextAt < SNAP_FOR_MS }
+                c.runWords(pkg, fw?.text, fw?.privateScreen == true)
+            }
+        }, if (inFront != null) 0L else 600L)
+    }
+
+    /** Take Bharosa's marks and the floating mic off the screen for a screenshot. */
+    internal fun hideMarksForShot() { overlay?.hide(); bubble?.hide() }
+
+    /** Back after the screenshot: the "checking" caption again. */
+    internal fun showMarksAfterShot() { caption(app.bharosa.core.check.ScreenJudge.CHECKING.get(lang)) }
+
     private fun appLabel(pkg: String): String? = try {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
     } catch (_: Exception) { null }
@@ -389,7 +467,7 @@ class BharosaAccess : AccessibilityService() {
         t.speak(text, TextToSpeech.QUEUE_ADD, null, "bharosa-guide")
     }
 
-    private fun backToBharosa() {
+    internal fun backToBharosa() {
         try {
             startActivity(Intent(this, MainActivity::class.java).addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP))

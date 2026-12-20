@@ -25,6 +25,8 @@ data class GuideStep(
     val say: Tri,
     /** The control should end up on (true) or off (false), or chosen (true, for an option). Null: a row to tap that opens the next page. */
     val wantChecked: Boolean? = null,
+    /** Only the whole label (a dialog button like "Allow"), never a longer label that starts with it, and no loose match. */
+    val whole: Boolean = false,
 )
 
 data class GuideWant(
@@ -34,6 +36,18 @@ data class GuideWant(
     val inPackages: Set<String> = TapWant.SETTINGS_PACKAGES,
     /** Said when the last control reads as wanted. */
     val done: Tri,
+    /**
+     * Onboarding only: the page is Android's runtime permission dialog that
+     * Bharosa itself asked for, and the guide points at its Allow button.
+     * Still never a press (the guide has none) and never in installers or system UI.
+     */
+    val pointInPermissionDialog: Boolean = false,
+    /**
+     * The guide is armed just before the page opens: until a step has shown,
+     * Bharosa's own screen means "not open yet" (wait), not "the person went
+     * back" (stop). Used by onboarding, where the page or dialog opens a moment later.
+     */
+    val waitForPage: Boolean = false,
 ) {
     init { require(steps.isNotEmpty()) { "a guide needs a step" } }
 }
@@ -80,7 +94,8 @@ class GuideJob(val want: GuideWant, startMs: Long, private val limitMs: Long = L
     fun onScreen(s: Screen, nowMs: Long): GuideNext {
         if (over) return GuideNext.Wait
         if (nowMs > deadline) return finish(GuideEnd.TIMED_OUT, "no change in ${limitMs / 1000} s")
-        Guard.refuse(s)?.let { r ->
+        Guard.refuse(s, want.pointInPermissionDialog)?.let { r ->
+            if (r == Refusal.OWN_APP && shown < 0 && want.waitForPage) return GuideNext.Wait
             return if (r == Refusal.OWN_APP) finish(GuideEnd.LEFT, "the person went back to Bharosa")
             else finish(GuideEnd.REFUSED, r.readout)
         }
@@ -90,7 +105,7 @@ class GuideJob(val want: GuideWant, startMs: Long, private val limitMs: Long = L
         // The furthest step on screen wins, so a page that shows two steps points at the later one.
         for (i in last downTo 0) {
             val st = want.steps[i]
-            when (val f = Finder.find(s, st.labels, loose = true)) {
+            when (val f = Finder.find(s, st.labels, loose = !st.whole, pointInPermissionDialog = want.pointInPermissionDialog, whole = st.whole)) {
                 is Found.Refused -> return finish(GuideEnd.REFUSED, f.why.readout)
                 is Found.Missed -> when (f.why) {
                     Miss.NOT_FOUND -> continue
