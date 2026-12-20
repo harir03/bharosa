@@ -90,7 +90,7 @@ class GuideJob(val want: GuideWant, startMs: Long, private val limitMs: Long = L
         // The furthest step on screen wins, so a page that shows two steps points at the later one.
         for (i in last downTo 0) {
             val st = want.steps[i]
-            when (val f = Finder.find(s, st.labels)) {
+            when (val f = Finder.find(s, st.labels, loose = true)) {
                 is Found.Refused -> return finish(GuideEnd.REFUSED, f.why.readout)
                 is Found.Missed -> when (f.why) {
                     Miss.NOT_FOUND -> continue
