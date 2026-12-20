@@ -85,7 +85,7 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
         return try {
             e.createConversation(ConversationConfig(
                 systemInstruction = Contents.of(GemmaPrompt.SYSTEM),
-                samplerConfig = SamplerConfig(topK = 1, temperature = 0.0, seed = 1),
+                samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0, seed = 1),
                 maxOutputToken = GemmaPrompt.MAX_OUTPUT_TOKENS,
                 enableResponseFormat = true,
             )).use { c ->
@@ -102,7 +102,7 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
         return try {
             e.createConversation(ConversationConfig(
                 systemInstruction = Contents.of(system),
-                samplerConfig = SamplerConfig(topK = 1, temperature = 0.0, seed = 1),
+                samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0, seed = 1),
                 maxOutputToken = maxTokens,
                 enableResponseFormat = true,
             )).use { c -> c.sendMessage(Contents.of(user), responseFormat = ResponseFormat.json(schema)).toString() }
@@ -125,7 +125,7 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
         return try {
             e.createConversation(ConversationConfig(
                 systemInstruction = Contents.of(system),
-                samplerConfig = SamplerConfig(topK = 1, temperature = 0.0, seed = 1),
+                samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0, seed = 1),
                 maxOutputToken = maxTokens,
             )).use { c -> c.sendMessage(Contents.of(Content.ImageBytes(jpeg), Content.Text(user)), maxOutputToken = maxTokens).toString() }
         } catch (t: Throwable) {
