@@ -33,7 +33,9 @@ class VoiceClaimsTest {
             val s = VoiceClaims.status("తెలుగు", e)
             assertTrue(s.startsWith("Language: తెలుగు  ·  Voice in: " + VoiceClaims.voiceIn(e)), s)
             assertFalse(s.contains("Offline"), s)
-            assertTrue(s.endsWith("No INTERNET permission"), s)
+            assertTrue(s.endsWith("No internet used by Bharosa"), s)
+            val c = VoiceClaims.status("తెలుగు", e, "Gemini (cloud AI, uses the internet)", cloud = true)
+            assertTrue(c.endsWith("Cloud AI on: requests go over the internet"), c)
         }
     }
 

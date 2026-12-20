@@ -189,5 +189,5 @@ class ModelPicker(private val answer: (String) -> String?) : MultiPicker {
 
     private fun none(why: String): Pick? { lastNote = why; return null }
 
-    private companion object { const val GEMMA = GemmaPrompt.MODEL }
+    private companion object { val GEMMA get() = ModelLabel.now }
 }

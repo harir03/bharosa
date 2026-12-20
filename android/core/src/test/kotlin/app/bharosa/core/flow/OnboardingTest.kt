@@ -89,7 +89,7 @@ class OnboardingTest {
     }
 
     @Test fun languagesStepPromisesNoDownloadByBharosaItself() {
-        assertTrue(Onboarding.LANGUAGES_WHY.en.contains("no internet permission"))
+        assertTrue(Onboarding.LANGUAGES_WHY.en.contains("downloads nothing itself"))
         assertFalse(Onboarding.LANGUAGES_WHY.en.contains("nothing leaves the phone"))
     }
 

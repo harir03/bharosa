@@ -137,6 +137,7 @@ class MainActivity : Activity() {
         phone = PhoneMeter(this)
         model = ModelEngine.create(this)
         ModelEngine.shared = model
+        app.bharosa.core.model.ModelLabel.now = ModelEngine.label(model)
         flow = Flow(port, Ladder(listOf(ModelPicker { modelAnswers[it.trim()] }, KeywordPicker()))) { hot() }
         lang = savedLang()
         voices = Voices.create(this, ::line) { p, l -> runOnUiThread { tellVoice(p, l) } }
@@ -146,7 +147,7 @@ class MainActivity : Activity() {
         home = buildHome()
         if (FirstRun.done(this)) showHome() else showFirstRun()
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
-        flow.note("Bharosa $version. No internet permission. Log: ${log.file.path}")
+        flow.note("Bharosa $version. " + (if (cloud()) "Cloud AI ON: model requests go over the internet to Gemini (turn off on the model screen)." else "Cloud AI off: no internet used by Bharosa.") + " Log: ${log.file.path}")
         flow.note("Voice in (${lang.tag}): ${VoiceClaims.voiceIn(engineKind)}. $engine")
         loadModel()
         main.postDelayed({ voiceCheck() }, 1500)   // text to speech needs a moment to start
@@ -363,6 +364,29 @@ class MainActivity : Activity() {
      * file (the browser downloads it; Bharosa has no internet permission),
      * and the system file picker to choose it. Keywords keep working without it.
      */
+    /** The cloud AI answers now (labelled; core/model/CloudAi). */
+    private fun cloud(): Boolean = model is app.bharosa.model.CloudEngine
+
+    private fun waitMs(): Long = if (cloud()) app.bharosa.core.model.CloudAi.WAIT_MS else MODEL_WAIT_MS
+
+    /** Pick the engine again (a file was picked, or cloud AI turned on or off) and load it. */
+    private fun switchEngine() {
+        model?.let { m -> modelLoading = true; modelThread.execute { m.close() } }
+        model = ModelEngine.create(this)
+        ModelEngine.shared = model
+        app.bharosa.core.model.ModelLabel.now = ModelEngine.label(model)
+        loadModel()
+        refreshHeader()
+    }
+
+    private fun toggleCloud() {
+        val on = !app.bharosa.model.CloudEngine.enabled(this)
+        app.bharosa.model.CloudEngine.setEnabled(this, on)
+        flow.note(if (on) "Cloud AI turned ON by the person: model requests may go over the internet" else "Cloud AI turned OFF by the person: no internet used by Bharosa")
+        switchEngine()
+        modelScreen?.let { showModel() }
+    }
+
     private fun showModel() {
         val k = Kit(this)
         val col = LinearLayout(this).apply {
@@ -378,6 +402,8 @@ class MainActivity : Activity() {
         col.addView(k.text(say(UiWords.MODEL_STEPS), 20f).apply { setPadding(0, k.dp(16), 0, k.dp(8)) })
         col.addView(k.button(say(UiWords.MODEL_GET), Kit.Style.FILLED) { openModelPage() }, k.matchWrap(8))
         col.addView(k.button(say(UiWords.MODEL_PICK), Kit.Style.TONAL) { pickModel() }, k.matchWrap(12))
+        col.addView(k.text(CLOUD_WHY.get(lang.tag), 18f).apply { setPadding(0, k.dp(16), 0, k.dp(8)) })
+        col.addView(k.button((if (app.bharosa.model.CloudEngine.enabled(this)) CLOUD_TURN_OFF else CLOUD_TURN_ON).get(lang.tag), Kit.Style.OUTLINED) { toggleCloud() }, k.matchWrap(12))
         col.addView(k.button(say(UiWords.BACK), Kit.Style.OUTLINED) { closeModel() }, k.matchWrap(24))
         val v = app.bharosa.ui.EdgeToEdge.wrap(android.widget.ScrollView(this).apply { addView(col) })
         modelScreen = v; modelLine = line
@@ -402,6 +428,9 @@ class MainActivity : Activity() {
             app.bharosa.core.model.ModelFile.State.FAILED -> UiWords.MODEL_FAILED
         }
         val detail = listOfNotNull(picked.name, m?.status).joinToString(" · ")
+        if (m is app.bharosa.model.CloudEngine) {
+            line.text = listOfNotNull(note?.let(::say), CLOUD_ON.get(lang.tag), m.status).joinToString("\n\n"); return
+        }
         line.text = listOfNotNull(note?.let(::say), say(words), detail.takeIf { it.isNotEmpty() }).joinToString("\n\n")
     }
 
@@ -426,8 +455,7 @@ class MainActivity : Activity() {
             app.bharosa.core.model.ModelFile.Verdict.TOO_SMALL -> { flow.note("Model: the picked file is too small to be the model"); refreshModel(UiWords.MODEL_TOO_SMALL) }
             app.bharosa.core.model.ModelFile.Verdict.OK -> {
                 flow.note("Model: picked ${picked.name}; the file stays where it is and is read in place")
-                model?.let { m -> modelLoading = true; modelThread.execute { m.close() } }
-                loadModel()
+                switchEngine()
             }
         }
     }
@@ -459,7 +487,7 @@ class MainActivity : Activity() {
         }
         try {
             @Suppress("DEPRECATION") startActivityForResult(i, app.bharosa.explain.CameraExplain.REQ_CAMERA_EXPLAIN)
-            flow.note("Camera opened: the photo goes to ${GemmaPrompt.MODEL} on this phone, then it is deleted")
+            flow.note(if (cloud()) "Camera opened: the photo goes over the internet to ${ModelEngine.label(model)}, then it is deleted" else "Camera opened: the photo goes to ${GemmaPrompt.MODEL} on this phone, then it is deleted")
         } catch (_: android.content.ActivityNotFoundException) {
             cam.cancel()
             val no = app.bharosa.explain.CameraExplain.NO_CAMERA.let { t -> when (lang) { Lang.TE -> t.te; Lang.HI -> t.hi; Lang.EN -> t.en } }
@@ -589,7 +617,8 @@ class MainActivity : Activity() {
 
     private fun refreshHeader() {
         header.text = Readout.header(reading.thermal, reading.batteryPct, reading.tempC, lastTotalMs, flow.elapsedMs(), ram)
-        status.text = VoiceClaims.status(lang.label, engineKind, model?.takeIf { it.ready }?.let { "${GemmaPrompt.MODEL} on this phone (${it.status})" })
+        status.text = VoiceClaims.status(lang.label, engineKind,
+            model?.takeIf { it.ready }?.let { if (cloud()) "${ModelEngine.label(it)} (${it.status})" else "${GemmaPrompt.MODEL} on this phone (${it.status})" }, cloud = cloud())
     }
 
     // ---- input ------------------------------------------------------------
@@ -678,8 +707,8 @@ class MainActivity : Activity() {
     private fun scamCheck(text: String, from: String) {
         val rules = app.bharosa.core.check.ScamCheck.check(text)
         val m = model
-        if (m == null || !m.ready || hot()) {
-            flow.note("${rules.readout} · from $from · checklist only, no model")
+        if (m == null || !m.ready || hot() || cloud()) {
+            flow.note("${rules.readout} · from $from · checklist only, " + (if (cloud()) "never sent to the cloud AI" else "no model"))
             tell(app.bharosa.core.check.ScamCheck.words(rules))
             return
         }
@@ -696,7 +725,7 @@ class MainActivity : Activity() {
                 if (destroyed) return@post
                 val said = app.bharosa.core.check.ScamPrompt.parse(raw)
                 val r = app.bharosa.core.check.ScamCheck.withModel(rules, said)
-                flow.note("${r.readout} · from $from · ${GemmaPrompt.MODEL} said ${said ?: "nothing"} in ${"%.0f".format(ms)} ms")
+                flow.note("${r.readout} · from $from · ${GemmaPrompt.MODEL} on this phone said ${said ?: "nothing"} in ${"%.0f".format(ms)} ms")
                 tell(app.bharosa.core.check.ScamCheck.words(r))
             }
         }.start()
@@ -788,7 +817,8 @@ class MainActivity : Activity() {
             main.post {
                 if (destroyed) return@post
                 refreshModel()
-                flow.note(if (ok) "Model: ${GemmaPrompt.MODEL} ${m.status}, loaded in ${"%.0f".format(ms)} ms, on this phone"
+                flow.note(if (m is app.bharosa.model.CloudEngine) "Model: ${ModelEngine.label(m)}. Requests go over the internet to Bharosa's server and Google Gemini; keywords still decide on disagreement"
+                    else if (ok) "Model: ${GemmaPrompt.MODEL} ${m.status}, loaded in ${"%.0f".format(ms)} ms, on this phone"
                     else "Model: ${GemmaPrompt.MODEL} ${m.status}; keywords pick (rung 3)")
             }
         }
@@ -816,14 +846,15 @@ class MainActivity : Activity() {
         val t0 = System.nanoTime()
         val job = modelThread.submit<String?> { m.ask(said) }
         Thread {
-            val raw = try { job.get(MODEL_WAIT_MS, TimeUnit.MILLISECONDS) } catch (_: Exception) { job.cancel(true); null }
+            val raw = try { job.get(waitMs(), TimeUnit.MILLISECONDS) } catch (_: Exception) { job.cancel(true); null }
             val ms = (System.nanoTime() - t0) / 1e6
             main.post {
                 if (destroyed) return@post
                 if (raw != null) modelAnswers[said] = raw
                 try {
                     flow.heard(text, source, listenMs, listOfNotNull(detail,
-                        "${GemmaPrompt.MODEL} ${if (raw != null) "replied" else "gave no reply"} in ${"%.0f".format(ms)} ms").joinToString(" · "))
+                        "${ModelEngine.label(m)} ${if (raw != null) "replied" else "gave no reply"} in ${"%.0f".format(ms)} ms" +
+                            (if (m is app.bharosa.model.CloudEngine) " (over the internet)" else "")).joinToString(" · "))
                 } finally { modelAnswers.remove(said) }
             }
         }.start()
@@ -1017,6 +1048,16 @@ class MainActivity : Activity() {
     companion object {
         /** The longest the model may take on one sentence before the keywords pick alone. */
         const val MODEL_WAIT_MS = 6_000L
+        private val CLOUD_ON = app.bharosa.core.flow.Words(
+            "Cloud AI is on. Your requests go over the internet to Google Gemini. Bharosa still asks before changing anything.",
+            "क्लाउड AI चालू है। आपके अनुरोध इंटरनेट से Google Gemini तक जाते हैं। कुछ भी बदलने से पहले भरोसा अब भी पूछता है।",     // needs native check
+            "క్లౌడ్ AI ఆన్‌లో ఉంది. మీ అభ్యర్థనలు ఇంటర్నెట్ ద్వారా Google Gemini కి వెళ్తాయి. ఏదైనా మార్చే ముందు భరోసా ఇప్పటికీ అడుగుతుంది.")  // needs native check
+        private val CLOUD_WHY = app.bharosa.core.flow.Words(
+            "Cloud AI: with no model file on the phone, Bharosa can use Google Gemini over the internet. The scam check never uses it.",
+            "क्लाउड AI: फ़ोन पर मॉडल फ़ाइल न हो तो भरोसा इंटरनेट से Google Gemini इस्तेमाल कर सकता है। धोखे की जाँच इसे कभी इस्तेमाल नहीं करती।", // needs native check
+            "క్లౌడ్ AI: ఫోన్‌లో మోడల్ ఫైల్ లేకపోతే భరోసా ఇంటర్నెట్ ద్వారా Google Gemini వాడగలదు. మోసం తనిఖీ దాన్ని ఎప్పుడూ వాడదు.")     // needs native check
+        private val CLOUD_TURN_OFF = app.bharosa.core.flow.Words("Turn cloud AI off", "क्लाउड AI बंद करें", "క్లౌడ్ AI ఆపండి")   // needs native check
+        private val CLOUD_TURN_ON = app.bharosa.core.flow.Words("Turn cloud AI on (uses internet)", "क्लाउड AI चालू करें (इंटरनेट)", "క్లౌడ్ AI ఆన్ చేయండి (ఇంటర్నెట్)") // needs native check
         /** A shared picture is read up to this size for its AI labels (they sit near the start). */
         private const val MAX_PHOTO_BYTES = 24 * 1024 * 1024
         /** Shown while the model reads the sentence (Hindi and Telugu need a native check, like the other lines). */

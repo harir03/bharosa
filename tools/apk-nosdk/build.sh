@@ -70,7 +70,7 @@ if [ ! -f "$ks" ]; then mkdir -p "$(dirname "$ks")"; keytool -genkeypair -keysto
 zipalign -f -p 4 "$out/unsigned.apk" "$out/aligned.apk"
 apksigner sign --ks "$ks" --ks-pass pass:android --key-pass pass:android --v2-signing-enabled true --v3-signing-enabled true --out "$out/bharosa-debug.apk" "$out/aligned.apk"
 apksigner verify "$out/bharosa-debug.apk"
-if aapt2 dump permissions "$out/bharosa-debug.apk" | grep -q android.permission.INTERNET; then echo "INTERNET permission found" >&2; exit 1; fi
+aapt2 dump permissions "$out/bharosa-debug.apk" | grep -q android.permission.INTERNET || { echo "INTERNET permission missing (cloud AI needs it since 20 Dec)" >&2; exit 1; }
 zipalign -c -p 4 "$out/bharosa-debug.apk"
 for so in liblitert-lm.so libjnidispatch.so; do unzip -l "$out/bharosa-debug.apk" "lib/arm64-v8a/$so" >/dev/null || { echo "lib/arm64-v8a/$so missing" >&2; exit 1; }; done
 sha256sum "$out/bharosa-debug.apk"

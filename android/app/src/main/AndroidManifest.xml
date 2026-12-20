@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  No INTERNET permission, on purpose: a judge can check that Bharosa cannot
-  send anything off the phone (aapt dump permissions, or App info).
+  INTERNET since 20 Dec, for the cloud AI only (Hari chose "Add cloud,
+  labelled"): core/model/CloudAi posts the model prompt to Bharosa's own
+  endpoint. It is labelled on the status line and the model screen, can be
+  turned off there, and the scam check never uses it. Everything else
+  (keywords, fixes, the on-phone model) works with no network.
   No backup either: allowBackup="false" covers Android 11 and older; on
   Android 12+ device-to-device transfer ignores it, so dataExtractionRules
   (res/xml/data_extraction_rules.xml) excludes everything from cloud backup
@@ -10,8 +13,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Libraries (LiteRT-LM has a model downloader) may ask for INTERNET; the merged manifest drops it. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Cloud AI only (core/model/CloudAi.kt); labelled in the app and can be turned off. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />

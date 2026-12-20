@@ -279,7 +279,7 @@ class Flow internal constructor(
             else -> {
                 val a = try { port.freeAnswer(r.heard) } catch (e: Exception) { null }
                 if (a == null) return false
-                "${app.bharosa.core.model.GemmaPrompt.MODEL} answered in words" to FreeAnswer.words(a)
+                "${app.bharosa.core.model.ModelLabel.now} answered in words" to FreeAnswer.words(a)
             }
         }
         record(r, Stage.PICKED, "Picked: no task fits; $why$trace", ms(t))
