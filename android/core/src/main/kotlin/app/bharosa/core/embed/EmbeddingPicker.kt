@@ -133,3 +133,15 @@ class EmbeddingPicker(
     private fun none(why: String): Pick? { lastNote = why; return null }
     private fun fmt(d: Double) = String.format(java.util.Locale.US, "%.2f", d)
 }
+
+/**
+ * The embedding rung while its model loads on another thread: it gives no
+ * answer (so the keywords get their turn) until [picker] is set and ready.
+ */
+class LoadingEmbedRung : MultiPicker {
+    override val rung = Rung.EMBEDDING
+    @Volatile var picker: EmbeddingPicker? = null
+
+    override fun pick(text: String): Pick? = picker?.takeIf { it.ready }?.pick(text)
+    override fun pickAll(text: String): List<Pick> = listOfNotNull(pick(text))
+}

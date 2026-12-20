@@ -60,6 +60,9 @@ dependencies {
     // JNA (Apache-2.0 / LGPL-2.1, Maven Central) for model/NativeGemmaEngine.kt, the C-API engine of the
     // no-SDK APK (tools/apk-nosdk). Compiled in here too; this build has no liblitert-lm.so, so it runs GemmaEngine.
     implementation("net.java.dev.jna:jna:5.19.1@aar")
+    // ONNX Runtime (MIT, Maven Central) for the embedding rung, embed/OnnxEmbedder.kt. compileOnly: not in the
+    // APK yet, so EmbedEngine reports "not available". Switch to implementation to ship it (about 36 MB for arm64-v8a).
+    compileOnly("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
     // Robolectric tests in app/src/test, run on a machine with the SDK: ./gradlew :app:testDebugUnitTest
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")

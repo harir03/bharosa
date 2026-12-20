@@ -138,7 +138,9 @@ class MainActivity : Activity() {
         model = ModelEngine.create(this)
         ModelEngine.shared = model
         app.bharosa.core.model.ModelLabel.now = ModelEngine.label(model)
-        flow = Flow(port, Ladder(listOf(ModelPicker { modelAnswers[it.trim()] }, KeywordPicker()))) { hot() }
+        // Rung 2 (embedding) only when ONNX Runtime and its model file are on the phone; see embed/EmbedEngine.
+        val embedRung = app.bharosa.embed.EmbedEngine.rung(this)
+        flow = Flow(port, Ladder(listOfNotNull(ModelPicker { modelAnswers[it.trim()] }, embedRung, KeywordPicker()))) { hot() }
         lang = savedLang()
         voices = Voices.create(this, ::line) { p, l -> runOnUiThread { tellVoice(p, l) } }
         app.bharosa.access.BharosaAccess.lang = lang.tag
@@ -149,6 +151,7 @@ class MainActivity : Activity() {
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
         flow.note("Bharosa $version. " + (if (cloud()) "Cloud AI ON: model requests go over the internet to Gemini (turn off on the model screen)." else "Cloud AI off: no internet used by Bharosa.") + " Log: ${log.file.path}")
         flow.note("Voice in (${lang.tag}): ${VoiceClaims.voiceIn(engineKind)}. $engine")
+        flow.note("Embedding rung: ${app.bharosa.embed.EmbedEngine.status}")
         loadModel()
         main.postDelayed({ voiceCheck() }, 1500)   // text to speech needs a moment to start
         listenIfAsked(intent)

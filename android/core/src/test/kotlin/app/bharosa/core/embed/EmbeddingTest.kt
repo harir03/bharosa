@@ -79,6 +79,15 @@ class EmbeddingTest {
         assertNull(broken.pick("i need some light")); assertFalse(broken.ready)
     }
 
+    @Test fun aRungStillLoadingGivesNoAnswer() {
+        val rung = LoadingEmbedRung()
+        val ladder = Ladder(listOf(rung, KeywordPicker()))
+        assertNull(rung.pick("i need some light"))
+        assertEquals(Rung.KEYWORDS, ladder.run("turn on the torch").rung)
+        rung.picker = picker().also { it.prepare() }
+        assertEquals(Rung.EMBEDDING, ladder.run("i need some light").rung)
+    }
+
     @Test fun examplesAreEmbeddedOnce() {
         val e = TrigramEmbedder()
         val p = EmbeddingPicker(e, examples, 0.6, 0.05)
