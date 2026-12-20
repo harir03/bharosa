@@ -59,6 +59,16 @@ class BharosaAccess : AccessibilityService() {
         /** The service is on and bound (the person turned Bharosa on in Accessibility settings). */
         fun connected(): Boolean = running != null
 
+        /**
+         * The words on the app that was in front when the floating mic was
+         * tapped (kept 2 minutes), or on the app in front now, for "is this a
+         * scam?" (core/check/ScamCheck). Labels only, never typed text.
+         * [FrontWords.privateScreen] is true when that screen had a password or
+         * PIN field, so nothing was read. Null when the service is off or there
+         * is no recent other app.
+         */
+        fun frontWords(): FrontWords? = running?.frontWordsNow()
+
         /** True when the service is listed as on in Settings, even if not bound yet. */
         fun enabledInSettings(ctx: Context): Boolean {
             val list = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
@@ -148,6 +158,9 @@ class BharosaAccess : AccessibilityService() {
     /** One snapshot of that app, taken only when the floating mic is tapped. */
     private var frontSnap: Snap? = null
     private var frontSnapAt = 0L
+    /** Labels of the front app at the mic tap, for the scam check; see [frontWords]. */
+    @Volatile private var frontText: FrontWords? = null
+    @Volatile private var frontTextAt = 0L
     @Volatile internal var lastEventAt = 0L
     private val ticker = object : Runnable {
         override fun run() {
@@ -262,6 +275,20 @@ class BharosaAccess : AccessibilityService() {
         if (pkg.isEmpty() || pkg == packageName) return
         frontPkg = pkg; frontAt = SystemClock.elapsedRealtime()
         if (app.bharosa.core.access.Guard.refuse(s.screen) == null) { frontSnap = s; frontSnapAt = frontAt } else frontSnap = null
+        frontText = wordsOf(s.screen); frontTextAt = frontAt
+    }
+
+    private fun wordsOf(screen: app.bharosa.core.access.Screen): FrontWords? {
+        if (screen.pkg.isEmpty() || screen.pkg == packageName || screen.locked || !screen.screenOn) return null
+        val text = app.bharosa.core.check.ScamCheck.textOf(screen)
+        return FrontWords(screen.pkg, text, privateScreen = text == null)
+    }
+
+    private fun frontWordsNow(): FrontWords? {
+        val now = SystemClock.elapsedRealtime()
+        frontText?.takeIf { now - frontTextAt < SNAP_FOR_MS }?.let { return it }
+        if (bharosaInFront()) return null
+        return Snapshot.take(this)?.let { wordsOf(it.screen) }
     }
 
     /** A window change from an ordinary app (not Bharosa, not a keyboard or system window): remember its package. */
@@ -452,3 +479,6 @@ class BharosaAccess : AccessibilityService() {
         }
     }
 }
+
+/** What [BharosaAccess.frontWords] read: the app, its words (null if it was a private screen). */
+data class FrontWords(val pkg: String, val text: String?, val privateScreen: Boolean)

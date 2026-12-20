@@ -87,6 +87,7 @@ enum class Ending {
     MIXED,          // a compound request whose parts ended differently (see Summary.parts)
     UNDONE,         // undo put the last change back
     CANNOT_UNDO,    // nothing to undo, the recipe cannot undo, or the undo was refused
+    ANSWERED,       // no recipe fit; Bharosa answered in words (FreeAnswer) and changed nothing
 }
 
 /** One part of a request: one recipe run with its own ending. A single request has one part. */
@@ -132,6 +133,12 @@ interface FlowPort {
     fun missing(id: RecipeId, slots: Map<String, String>): app.bharosa.core.fix.Missing? = null
     /** Calls [then] after [ms] on the flow's thread, without blocking it. */
     fun later(ms: Long, then: () -> Unit) = then()
+    /**
+     * A short answer in words for a request no recipe fits ([FreeAnswer]): the
+     * phone's port returns Gemma's checked "reply" for [heard], or null when the
+     * model is off, gave none, or the answer was refused. Default null.
+     */
+    fun freeAnswer(heard: String): String? = null
 
     /** Speaks, then calls [then] once speech is over (or at once if it cannot speak). */
     fun say(text: String, then: () -> Unit)
@@ -243,6 +250,7 @@ class Flow internal constructor(
             return
         }
         if (picks.isEmpty()) {
+            if (answerInWords(r, trace, t)) return
             record(r, Stage.PICKED, "Picked: nothing; showing the big-button list (rung ${Rung.BUTTONS.step})$trace", ms(t))
             port.showButtons()
             speak(r, NOT_UNDERSTOOD) { end(r, Ending.NO_MATCH) }
@@ -257,6 +265,27 @@ class Flow internal constructor(
         r.size = picks.size
         r.queue.addAll(picks.drop(1))
         startPart(r, picks[0])
+    }
+
+    /**
+     * No recipe fits: money or code questions get a fixed safe line, "what can
+     * you do?" gets the list, and anything else gets the model's checked answer.
+     * False when there is nothing to say, so the big-button list shows as before.
+     */
+    private fun answerInWords(r: Req, trace: String, t: Long): Boolean {
+        val (why, words) = when {
+            FreeAnswer.aboutMoneyOrCodes(r.heard) -> "money, a bank or a code: Bharosa does not help with these" to FreeAnswer.MONEY_LINE
+            FreeAnswer.asksWhatCanYouDo(r.heard) -> "asked what Bharosa can do" to FreeAnswer.CAN_DO
+            else -> {
+                val a = try { port.freeAnswer(r.heard) } catch (e: Exception) { null }
+                if (a == null) return false
+                "${app.bharosa.core.model.GemmaPrompt.MODEL} answered in words" to FreeAnswer.words(a)
+            }
+        }
+        record(r, Stage.PICKED, "Picked: no task fits; $why$trace", ms(t))
+        record(r, Stage.INFO, "Answered in words; nothing on the phone changed", null)
+        speak(r, words) { end(r, Ending.ANSWERED) }
+        return true
     }
 
     /** A tap on the big-button list (ladder rung 4). */

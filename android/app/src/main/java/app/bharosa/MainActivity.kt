@@ -40,6 +40,7 @@ import app.bharosa.core.flow.Summary
 import app.bharosa.core.flow.TypedInput
 import app.bharosa.core.flow.VoiceClaims
 import app.bharosa.core.model.GemmaPrompt
+import app.bharosa.core.model.GemmaReply
 import app.bharosa.core.model.ModelPicker
 import app.bharosa.core.voice.Engine
 import app.bharosa.core.voice.VoiceHelp
@@ -150,6 +151,7 @@ class MainActivity : Activity() {
         loadModel()
         main.postDelayed({ voiceCheck() }, 1500)   // text to speech needs a moment to start
         listenIfAsked(intent)
+        if (savedInstanceState == null) main.postDelayed({ if (!destroyed) onShared(intent) }, 600)
     }
 
     // ---- voice problems, said where the person can see them (19 Dec) ------
@@ -229,6 +231,7 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         listenIfAsked(intent)
+        onShared(intent)
     }
 
     /**
@@ -489,6 +492,8 @@ class MainActivity : Activity() {
         override fun missing(id: RecipeId, slots: Map<String, String>) = app.bharosa.core.fix.FollowUp.of(id, slots)
         /** Posted on the main looper, so the flow never blocks the main thread while it waits. */
         override fun later(ms: Long, then: () -> Unit) { main.postDelayed({ if (!destroyed) then() }, ms) }
+        /** Gemma's checked "reply" from the same answer that named no task (core/flow/FreeAnswer). */
+        override fun freeAnswer(heard: String): String? = modelAnswers[heard.trim()]?.let { GemmaReply.parse(it)?.answer }
 
         override fun say(text: String, then: () -> Unit) {
             if (destroyed) return
@@ -630,6 +635,111 @@ class MainActivity : Activity() {
         hear(t, "typed")
     }
 
+    // ---- scam check and AI-or-not (core/check, 20 Dec) ------------------------
+
+    /** Says [w] in the current language and shows it as the caption. Changes nothing on the phone. */
+    private fun tell(w: app.bharosa.core.flow.Words) {
+        val t = w.get(lang.tag)
+        caption.text = t
+        voices.output.say(lang, t)
+    }
+
+    /**
+     * "Is this a scam?" reads the app behind Bharosa (the screen the floating
+     * mic was tapped on); "is this made by AI?" asks for a photo through Share.
+     * Both only read and speak. False when the sentence is neither.
+     */
+    private fun onCheck(said: String): Boolean {
+        if (app.bharosa.core.check.AiCheck.isAsk(said)) {
+            flow.note("Heard: \"$said\" · AI-or-not: share a photo to Bharosa to check it")
+            tell(app.bharosa.core.check.AiCheck.SHARE_A_PHOTO)
+            return true
+        }
+        if (!app.bharosa.core.check.ScamCheck.isAsk(said)) return false
+        val fw = app.bharosa.access.BharosaAccess.frontWords()
+        when {
+            fw == null -> {
+                flow.note("Heard: \"$said\" · scam check: no other app's screen to read (floating mic not used, or accessibility off)")
+                tell(app.bharosa.core.check.ScamCheck.NOTHING_TO_READ)
+            }
+            fw.privateScreen || fw.text == null -> {
+                flow.note("Heard: \"$said\" · scam check: ${fw.pkg} shows a password or PIN field, so it was not read")
+                tell(app.bharosa.core.check.ScamCheck.PRIVATE_SCREEN)
+            }
+            else -> scamCheck(fw.text, "the screen of ${fw.pkg}")
+        }
+        return true
+    }
+
+    /**
+     * The checklist first; then, when Gemma is loaded and the phone is not hot,
+     * its one-word opinion (at most [MODEL_WAIT_MS]), which can only add a warning.
+     */
+    private fun scamCheck(text: String, from: String) {
+        val rules = app.bharosa.core.check.ScamCheck.check(text)
+        val m = model
+        if (m == null || !m.ready || hot()) {
+            flow.note("${rules.readout} · from $from · checklist only, no model")
+            tell(app.bharosa.core.check.ScamCheck.words(rules))
+            return
+        }
+        caption.text = THINKING.get(lang.tag)
+        val t0 = System.nanoTime()
+        val job = modelThread.submit<String?> {
+            m.askWith(app.bharosa.core.check.ScamPrompt.SYSTEM, app.bharosa.core.check.ScamPrompt.user(text),
+                app.bharosa.core.check.ScamPrompt.SCHEMA, app.bharosa.core.check.ScamPrompt.MAX_OUTPUT_TOKENS)
+        }
+        Thread {
+            val raw = try { job.get(MODEL_WAIT_MS, TimeUnit.MILLISECONDS) } catch (_: Exception) { job.cancel(true); null }
+            val ms = (System.nanoTime() - t0) / 1e6
+            main.post {
+                if (destroyed) return@post
+                val said = app.bharosa.core.check.ScamPrompt.parse(raw)
+                val r = app.bharosa.core.check.ScamCheck.withModel(rules, said)
+                flow.note("${r.readout} · from $from · ${GemmaPrompt.MODEL} said ${said ?: "nothing"} in ${"%.0f".format(ms)} ms")
+                tell(app.bharosa.core.check.ScamCheck.words(r))
+            }
+        }.start()
+    }
+
+    /**
+     * Shared to Bharosa: text is scam-checked, a picture is checked for AI
+     * labels. The picture is read from the sharing app's content Uri once, in
+     * memory, and not kept.
+     */
+    private fun onShared(i: Intent?) {
+        if (i?.action != Intent.ACTION_SEND || firstRun != null) return
+        val type = i.type.orEmpty()
+        if (type.startsWith("text/")) {
+            val text = i.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return
+            i.action = null
+            scamCheck(text.takeLast(app.bharosa.core.check.ScamCheck.MAX_TEXT), "a shared message")
+            return
+        }
+        if (type.startsWith("image/")) {
+            @Suppress("DEPRECATION") val uri = i.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
+            i.action = null
+            caption.text = THINKING.get(lang.tag)
+            Thread {
+                val bytes = try {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(64 * 1024)
+                        while (out.size() < MAX_PHOTO_BYTES) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+                        out.toByteArray()
+                    }
+                } catch (_: Exception) { null }
+                main.post {
+                    if (destroyed) return@post
+                    if (bytes == null) { flow.note("AI check: could not open the shared picture"); tell(app.bharosa.core.check.AiCheck.SHARE_A_PHOTO); return@post }
+                    val r = app.bharosa.core.check.AiCheck.check(bytes)
+                    flow.note("${r.readout} · ${bytes.size / 1024} KB shared picture, read on this phone")
+                    tell(app.bharosa.core.check.AiCheck.words(r))
+                }
+            }.start()
+        }
+    }
+
     // ---- tasks in other apps (access/StepRunner) -----------------------------
 
     /**
@@ -696,6 +806,7 @@ class MainActivity : Activity() {
         val said = text?.trim().orEmpty()
         val kw = if (said.isEmpty()) null else Matcher.read(said)
         if (said.isNotEmpty()) app.bharosa.access.BharosaAccess.stopExplain()
+        if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onCheck(said)) return
         if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onExplain(said)) return
         if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onScreenTask(said, source)) return
         if (m == null || !m.ready || kw == null || kw.refused.isNotEmpty() || kw.matches.size > 1 || hot()) {
@@ -906,6 +1017,8 @@ class MainActivity : Activity() {
     companion object {
         /** The longest the model may take on one sentence before the keywords pick alone. */
         const val MODEL_WAIT_MS = 6_000L
+        /** A shared picture is read up to this size for its AI labels (they sit near the start). */
+        private const val MAX_PHOTO_BYTES = 24 * 1024 * 1024
         /** Shown while the model reads the sentence (Hindi and Telugu need a native check, like the other lines). */
         private val THINKING = app.bharosa.core.flow.Words("One moment…", "एक पल…", "ఒక్క క్షణం…")
         private const val REQ_MIC = 1

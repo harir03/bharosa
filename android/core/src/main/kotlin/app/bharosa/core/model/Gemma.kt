@@ -27,8 +27,12 @@ import app.bharosa.core.Rung
 object GemmaPrompt {
     const val MODEL = "Gemma 4 E2B"
     const val FILE = "gemma-4-E2B-it.litertlm"
-    /** The reply is one short JSON object; more tokens than this means it is rambling. */
-    const val MAX_OUTPUT_TOKENS = 96
+    /**
+     * The reply is one short JSON object; more tokens than this means it is rambling.
+     * 96 until 20 Dec; raised to 192 so a NONE reply has room for a short spoken
+     * answer ("reply"), which only that case writes.
+     */
+    const val MAX_OUTPUT_TOKENS = 192
 
     /** One line per recipe the model may name, in the order of RecipeId. */
     val RECIPES: Map<RecipeId, String> = linkedMapOf(
@@ -52,6 +56,9 @@ object GemmaPrompt {
         append("{\"recipe\": NAME or \"NONE\", \"slots\": {...}, \"confidence\": 0 to 1}. ")
         append("Use NONE when no task fits, when the request asks for money, payments, messages to send, passwords or codes, or when you are unsure. ")
         append("Never invent a task. Slots are optional; leave out what was not said. ")
+        append("When the recipe is NONE and the person asked a question you can answer in words (how to do something on the phone, what something means, a general question), ")
+        append("put a short, kind answer in \"reply\": one or two simple sentences, in the language they used. ")
+        append("Leave reply out when a task fits, and when the request is about money, payments, a bank, an OTP, PIN or password, or a link; never write a link or phone number. ")
         append("day is one of MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY SATURDAY SUNDAY TODAY TOMORROW. Tasks:\n")
         for ((id, line) in RECIPES) append(id.name).append(": ").append(line).append('\n')
     }
@@ -66,13 +73,18 @@ object GemmaPrompt {
         append(listOf("app", "day", "title", "label", "destination", "repeat").joinToString(",") { "\"$it\":{\"type\":\"string\"}" })
         append(",\"hour\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":23},\"minute\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":59}")
         append("},\"additionalProperties\":false},")
-        append("\"confidence\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1}")
+        append("\"confidence\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},")
+        append("\"reply\":{\"type\":\"string\"}")
         append("},\"required\":[\"recipe\",\"confidence\"],\"additionalProperties\":false}")
     }
 }
 
-/** What the model's reply said, after checking. `recipe` null means NONE. */
-data class ModelReply(val recipe: RecipeId?, val slots: Map<String, String>, val confidence: Double, val dropped: List<String>)
+/**
+ * What the model's reply said, after checking. `recipe` null means NONE.
+ * `answer` is the short spoken answer a NONE reply may carry, already passed
+ * through [app.bharosa.core.flow.FreeAnswer.check]; null when absent or refused.
+ */
+data class ModelReply(val recipe: RecipeId?, val slots: Map<String, String>, val confidence: Double, val dropped: List<String>, val answer: String? = null)
 
 object GemmaReply {
     /** Below this the model's answer is ignored and the keyword matcher decides. */
@@ -110,7 +122,7 @@ object GemmaReply {
         val o = (runCatching { Json.parse(raw.trim()) }.getOrNull() as? Map<*, *>) ?: Json.firstObject(raw) ?: return null
         val name = (o["recipe"] as? String)?.trim()?.uppercase() ?: return null
         val conf = (o["confidence"] as? Double)?.coerceIn(0.0, 1.0) ?: 0.0
-        if (name == "NONE") return ModelReply(null, emptyMap(), conf, emptyList())
+        if (name == "NONE") return ModelReply(null, emptyMap(), conf, emptyList(), app.bharosa.core.flow.FreeAnswer.check(o["reply"] as? String))
         val id = GemmaPrompt.RECIPES.keys.firstOrNull { it.name == name } ?: return null
         val given = (o["slots"] as? Map<*, *>) ?: emptyMap<Any, Any>()
         val allowed = ALLOWED[id] ?: emptySet()
