@@ -8,37 +8,40 @@
    and tested, dashed white = built, needs a phone, dim = not built, dotted
    dim = plan or target. ".paper" switches a block back to the light
    palette, for the phone screens and the QR code. */
+/* Bharosa palette (20 Dec, dark launch page): near-black like a product
+   launch page, white ink, one Bharosa blue for links, eyebrows and the
+   primary button's glow. Status in diagrams keeps the same code: solid
+   white = built and tested, dashed white = built, needs a phone, dim = not
+   built, dotted dim = plan or target. ".paper" switches a block back to the
+   light palette, for the app's screens and the QR code. */
 :root {
-  --radius: 0.375rem;
-  --background: #0b3577;
-  --foreground: #f3f7ff;
-  --card: #0e3c84;
-  --card-foreground: #f3f7ff;
-  --popover: #0e3c84;
-  --popover-foreground: #f3f7ff;
-  --primary: #ffffff;
-  --primary-foreground: #0b3577;
-  --secondary: #11438e;
-  --secondary-foreground: #dbe8ff;
-  --muted: #0f3e87;
-  --muted-foreground: #c3d3ef;
-  --accent: #134894;
+  --radius: 0.75rem;
+  --background: #000000;
+  --foreground: #f5f5f7;
+  --card: #0d0d10;
+  --card-foreground: #f5f5f7;
+  --popover: #111114;
+  --popover-foreground: #f5f5f7;
+  --primary: #f5f5f7;
+  --primary-foreground: #000000;
+  --secondary: #16161a;
+  --secondary-foreground: #e8e8ed;
+  --muted: #111114;
+  --muted-foreground: #a1a1a6;
+  --accent: #1c1c21;
   --accent-foreground: #ffffff;
-  --destructive: #ff9b8a;
-  --border: #3d66a6;
-  --input: #3d66a6;
-  --ring: #8fd3ff;
+  --destructive: #ff8a7a;
+  --border: #2a2a30;
+  --input: #2a2a30;
+  --ring: #4d8dff;
   --saffron: #ffffff;
-  --cyan: #8fd3ff;
-  --ink-2: #dbe8ff;
-  --grey: #7f9bcc;
+  --cyan: #6aa8ff;
+  --blue: #2f6bff;
+  --ink-2: #d2d2d7;
+  --grey: #6e6e73;
   --ink: #ffffff;
-  --stripe: #5b80bd;
-  --frame-bg: rgba(8, 41, 94, 0.6);
-  --grid-minor: rgba(255, 255, 255, 0.035);
-  --grid-major: rgba(255, 255, 255, 0.075);
-  --grid-dot: rgba(255, 255, 255, 0.09);
-  --grid-dot-major: rgba(143, 211, 255, 0.4);
+  --stripe: #3a3a40;
+  --frame-bg: #0b0b0e;
 }
 .paper {
   --background: #ffffff;
@@ -100,36 +103,7 @@
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "ss01", "cv11";
   }
-  /* Grid paper (calm pass, 19 Dec): the same 16 px grid with a heavier line
-     every 80 px and dots on the crossings, drawn on a fixed layer behind the
-     page. A mask keeps it at full strength in the side margins and fades it
-     to about a fifth under the 72 rem reading column, so text never sits on
-     busy lines and no panel is needed. */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 0; /* above the body's own colour; the app root comes later in the tree, so it paints on top */
-    pointer-events: none;
-    background-image:
-      radial-gradient(circle, var(--grid-dot-major) 1.6px, transparent 2.2px),
-      radial-gradient(circle, var(--grid-dot) 0.9px, transparent 1.4px),
-      linear-gradient(var(--grid-major) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
-      linear-gradient(var(--grid-minor) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
-    background-size: 80px 80px, 16px 16px, 80px 80px, 80px 80px, 16px 16px, 16px 16px;
-    background-position: -40.5px -40.5px, -8.5px -8.5px, -1px -1px, -1px -1px, -1px -1px, -1px -1px;
-    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 36rem), rgba(0, 0, 0, 0.25) calc(50% - 27rem), rgba(0, 0, 0, 0.25) calc(50% + 27rem), #000 calc(50% + 36rem), #000 100%);
-    mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 36rem), rgba(0, 0, 0, 0.25) calc(50% - 27rem), rgba(0, 0, 0, 0.25) calc(50% + 27rem), #000 calc(50% + 36rem), #000 100%);
-  }
-  @media (max-width: 1023px) {
-    body::before {
-      -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.18));
-      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.18));
-    }
-  }
-  ::selection { background: #8fd3ff55; }
+  ::selection { background: #2f6bff66; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -190,23 +164,12 @@
   .hero-in { opacity: 1; animation: none; }
 }
 
-/* Blueprint pieces. */
-/* Corner marks on a frame: eight short strokes drawn with gradients. */
+/* Tiles: the launch-page card. A soft rounded surface with a hairline
+   border; used for figures and a few repeated items. */
 .bp-frame {
-  --c: color-mix(in srgb, var(--ink) 55%, transparent);
-  --l: 12px;
-  --w: 1.5px;
-  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
-  background:
-    linear-gradient(var(--c), var(--c)) top left / var(--l) var(--w) no-repeat,
-    linear-gradient(var(--c), var(--c)) top left / var(--w) var(--l) no-repeat,
-    linear-gradient(var(--c), var(--c)) top right / var(--l) var(--w) no-repeat,
-    linear-gradient(var(--c), var(--c)) top right / var(--w) var(--l) no-repeat,
-    linear-gradient(var(--c), var(--c)) bottom left / var(--l) var(--w) no-repeat,
-    linear-gradient(var(--c), var(--c)) bottom left / var(--w) var(--l) no-repeat,
-    linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--w) no-repeat,
-    linear-gradient(var(--c), var(--c)) bottom right / var(--w) var(--l) no-repeat,
-    var(--frame-bg);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1.5rem;
+  background: linear-gradient(180deg, #121216 0%, #0a0a0c 100%);
 }
 /* A dimension line: a thin rule with end ticks and arrowheads. */
 .bp-dim { position: relative; height: 9px; color: var(--cyan); }
@@ -215,7 +178,7 @@
 .bp-dim.draw-x::before { transform: scaleX(0); transform-origin: left; transition: transform 900ms cubic-bezier(.4,0,.2,1) 200ms; }
 .in .bp-dim.draw-x::before, .in.bp-dim.draw-x::before { transform: none; }
 /* Spec labels: mono, spaced capitals. */
-.spec { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.spec { font-family: var(--font-sans); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.01em; }
 
 /* Faint drafting drawings behind the page (Backdrop.tsx). */
 .bp-backdrop > div { opacity: 0.09; }
@@ -223,4 +186,47 @@
 
 /* Section rhythm (calm pass): sections sit straight on the blueprint,
    separated by space and one hairline, not by panels or cards. */
-.sheet + .sheet { border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
+.sheet + .sheet { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+
+/* Launch-page pieces (20 Dec). */
+.text-shine {
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 45%, #9fb4d9 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.text-blue-shine {
+  background: linear-gradient(90deg, #6aa8ff 0%, #2f6bff 55%, #8f7bff 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero-glow {
+  position: absolute; inset: -10% -20% auto; height: 70rem; pointer-events: none; z-index: -1;
+  background:
+    radial-gradient(40rem 22rem at 50% 62%, rgba(47, 107, 255, 0.38), transparent 70%),
+    radial-gradient(28rem 18rem at 30% 70%, rgba(143, 123, 255, 0.16), transparent 70%),
+    radial-gradient(28rem 18rem at 70% 70%, rgba(106, 168, 255, 0.16), transparent 70%);
+  filter: blur(10px);
+}
+.section-glow { position: relative; }
+.section-glow::before {
+  content: ""; position: absolute; left: 50%; top: 0; width: min(60rem, 100%); height: 1px; transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, rgba(106, 168, 255, 0.55), transparent);
+}
+
+/* iPhone frame: titanium band, black bezel, Dynamic Island. */
+.iphone {
+  position: relative; border-radius: 3.4rem; padding: 0.7rem;
+  background: linear-gradient(145deg, #4a4a4f 0%, #1d1d20 30%, #2c2c30 60%, #121214 100%);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.16),
+    inset 0 0 0 5px #0a0a0b,
+    0 40px 80px -20px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.iphone::before, .iphone::after { content: ""; position: absolute; width: 3px; border-radius: 2px; background: #3a3a3e; }
+.iphone::before { left: -2px; top: 22%; height: 9%; box-shadow: 0 3.4rem 0 #3a3a3e; }
+.iphone::after { right: -2px; top: 28%; height: 14%; }
+.iphone-screen { position: relative; overflow: hidden; border-radius: 2.75rem; background: #fff; }
+.iphone-island { position: absolute; left: 50%; top: 0.7rem; z-index: 5; width: 34%; height: 1.75rem; transform: translateX(-50%); border-radius: 999px; background: #000; }
+@keyframes ring-pulse { 0% { transform: scale(0.85); opacity: 0.55; } 100% { transform: scale(1.6); opacity: 0; } }
+.ring-pulse { animation: ring-pulse 1.8s ease-out 0.6s 4; }
+@media (prefers-reduced-motion: reduce) { .ring-pulse { animation: none; opacity: 0; } }
+.dg rect.box, .dg rect.zone { rx: 8px; ry: 8px; }

@@ -23,11 +23,12 @@ export function DownloadSection() {
     ["Ask", "Open Bharosa, tap the big mic, and say what's wrong in Telugu, Hindi or English."],
   ]
   return (
-    <section id="download" className="sheet scroll-mt-16">
+    <section id="download" className="sheet section-glow scroll-mt-16">
       <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
       <div className="grid gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
         <div>
           <SheetHead
+            left
             no="01"
             eyebrow="Download"
             title="Put Bharosa on an Android phone"
@@ -35,7 +36,7 @@ export function DownloadSection() {
           />
           <Reveal className="mt-8 flex flex-col items-start gap-6 sm:flex-row sm:items-center">
             <div className="bp-frame p-3">
-              <div className="paper bg-white p-3">
+              <div className="paper rounded-2xl bg-white p-3">
               {qrTarget ? (
                 <QRCodeSVG value={qrTarget} size={176} level="M" fgColor="#0b1b33" marginSize={0} title="QR code: open the Bharosa download on your phone" />
               ) : (
@@ -71,7 +72,7 @@ export function DownloadSection() {
           <ol className="grid gap-5">
             {steps.map(([t, d], k) => (
               <li key={t} className="grid grid-cols-[2rem_1fr] gap-4">
-                <span className="grid size-8 place-items-center border border-cyan font-mono text-sm text-cyan tabular-nums">{String(k + 1).padStart(2, "0")}</span>
+                <span className="grid size-8 place-items-center rounded-full bg-white/[0.06] text-sm font-semibold text-(--cyan) tabular-nums ring-1 ring-white/10">{String(k + 1).padStart(2, "0")}</span>
                 <div>
                   <p className="font-semibold">{t}</p>
                   <p className="text-sm text-muted-foreground">{d}</p>
@@ -167,7 +168,7 @@ export function Business() {
 export function Footer() {
   const cells: [string, string][] = [
     ["Project", "Bharosa"],
-    ["Drawing", "Showcase site, 7 sheets"],
+    ["Site", "Showcase, 7 sections"],
     ["Event", "iQOO Builders Cup 2026 · Smart Living"],
     ["Rev", "E · 19 Dec 2026"],
   ]
@@ -191,23 +192,23 @@ export function Footer() {
                 ["Concept demo", LINKS.conceptDemo],
               ] as const
             ).map(([t, href]) => (
-              <a key={t} href={href} target="_blank" rel="noreferrer" className="font-medium underline decoration-cyan/60 underline-offset-4 hover:text-cyan">
+              <a key={t} href={href} target="_blank" rel="noreferrer" className="font-medium text-(--cyan) hover:text-white">
                 {t}
               </a>
             ))}
           </nav>
         </div>
         {/* The title block, as in the corner of an engineering drawing. */}
-        <dl className="mt-10 grid grid-cols-2 border-t border-l border-(--border) md:grid-cols-4">
+        <dl className="mt-10 grid grid-cols-2 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] md:grid-cols-4">
           {cells.map(([k, v]) => (
-            <div key={k} className="border-r border-b border-(--border) px-4 py-3">
+            <div key={k} className="border-white/10 px-5 py-4 not-last:border-r max-md:[&:nth-child(-n+2)]:border-b">
               <dt className="spec text-[0.6rem] text-cyan">{k}</dt>
               <dd className="mt-1 text-sm">{v}</dd>
             </div>
           ))}
         </dl>
         <p className="mt-6 text-xs text-muted-foreground">
-          Illustrations are designs, not photos of a device. Figures marked as targets are not measured yet. {TEAM.contact}
+          Illustrations are designs, not photos of a device. Figures marked as targets are not measured yet. {TEAM.contact.startsWith("[") ? "" : TEAM.contact}
         </p>
       </div>
       </div>

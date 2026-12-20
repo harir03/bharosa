@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Bharosa · the phone that fixes itself when an elder asks</title>
     <meta name="description" content="Bharosa is an offline voice helper for elders. Say what is wrong in Telugu, Hindi or English, and the phone finds the cause and fixes it, after a spoken yes." />
-    <meta name="theme-color" content="#0b3577" />
+    <meta name="theme-color" content="#000000" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style>
       /* Loading screen, drawn like a drafting sheet. It is plain HTML so it
@@ -14,21 +14,21 @@
          after 5 seconds anyway. Order: grid fades in, the centre lines rule
          across, the circle and tick draw, the dimension line runs, the label
          appears. */
-      html, body { background-color: #0b3577; }
-      #boot { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; color: #f3f7ff; background-color: #0b3577;
+      html, body { background-color: #000000; }
+      #boot { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; color: #f3f7ff; background-color: #000000;
         font: 600 18px/1.2 "Inter Variable", system-ui, sans-serif; transition: opacity .45s ease, visibility .45s;
         animation: boot-out .4s 5s forwards; }
       #boot::before { content: ""; position: absolute; inset: 0; opacity: 0; animation: boot-fade .6s forwards;
-        background-image: linear-gradient(rgba(255,255,255,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.1) 1px, transparent 1px),
-          linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
+        background-image: linear-gradient(rgba(255,255,255,0) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0) 1px, transparent 1px),
+          linear-gradient(rgba(255,255,255,0) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0) 1px, transparent 1px);
         background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px; background-position: -1px -1px; }
       #boot.done { opacity: 0; visibility: hidden; }
       #boot .in { position: relative; display: grid; justify-items: center; gap: 14px; }
       #boot svg { width: 168px; height: 168px; overflow: visible; }
-      #boot .cl { fill: none; stroke: #8fd3ff; stroke-width: .8; stroke-dasharray: 10 3 2 3; opacity: .9; }
+      #boot .cl { fill: none; stroke: #2f6bff; stroke-width: .8; stroke-dasharray: 10 3 2 3; opacity: .9; }
       #boot .ink { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
-      #boot .dim { fill: none; stroke: #8fd3ff; stroke-width: .9; }
-      #boot .t { font: 500 7px "JetBrains Mono Variable", ui-monospace, monospace; letter-spacing: .12em; fill: #8fd3ff; }
+      #boot .dim { fill: none; stroke: #2f6bff; stroke-width: .9; }
+      #boot .t { font: 500 7px "JetBrains Mono Variable", ui-monospace, monospace; letter-spacing: .12em; fill: #6aa8ff; }
       #boot .cl, #boot .dim { stroke-dashoffset: 0; }
       #boot .clh { clip-path: inset(0 100% 0 0); animation: boot-clip .5s .2s cubic-bezier(.4,0,.2,1) forwards; }
       #boot .clv { clip-path: inset(0 0 100% 0); animation: boot-clip .5s .3s cubic-bezier(.4,0,.2,1) forwards; }
@@ -36,8 +36,8 @@
       #boot path.ink { stroke-dasharray: 40; stroke-dashoffset: 40; animation: boot-draw .4s 1.2s cubic-bezier(.4,0,.2,1) forwards; }
       #boot .dimg { opacity: 0; animation: boot-fade .4s 1.05s forwards; }
       #boot p { margin: 0; text-align: center; letter-spacing: -.01em; opacity: 0; animation: boot-fade .5s .9s forwards; }
-      #boot p span { display: block; margin-top: 6px; font: 400 11px "JetBrains Mono Variable", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; color: #8fd3ff; }
-      #boot p span + span { font: 400 14px "Noto Sans Telugu", "Noto Sans Devanagari", "Inter Variable", sans-serif; letter-spacing: 0; text-transform: none; color: #b4c8ec; }
+      #boot p span { display: block; margin-top: 6px; font: 400 11px "JetBrains Mono Variable", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; color: #6aa8ff; }
+      #boot p span + span { font: 400 14px "Noto Sans Telugu", "Noto Sans Devanagari", "Inter Variable", sans-serif; letter-spacing: 0; text-transform: none; color: #a1a1a6; }
       @keyframes boot-draw { to { stroke-dashoffset: 0; } }
       @keyframes boot-fade { to { opacity: 1; } }
       @keyframes boot-clip { to { clip-path: inset(0 0 0 0); } }
@@ -57,11 +57,11 @@
           <path class="ink" d="M73 85l8 8 15-17" />
           <g class="dimg">
             <path class="dim" d="M58 126H110M58 121V131M110 121V131" />
-            <path class="dim" d="M58 126l5-2.5v5zM110 126l-5-2.5v5z" fill="#8fd3ff" />
-            <text class="t" x="84" y="140" text-anchor="middle">DWG BHR-01</text>
+            <path class="dim" d="M58 126l5-2.5v5zM110 126l-5-2.5v5z" fill="#6aa8ff" />
+            
           </g>
         </svg>
-        <p>Bharosa<span>Drawing the sheet</span><span>భరోసా · भरोसा · trust</span></p>
+        <p>Bharosa<span>Loading</span><span>భరోసా · भरोसा · trust</span></p>
       </div>
     </div>
     <div id="root"></div>

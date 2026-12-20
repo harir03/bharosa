@@ -56,26 +56,26 @@ export function Section({
   className?: string
 }) {
   return (
-    <section id={id} className={cn("sheet scroll-mt-16", className)}>
-      <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
+    <section id={id} className={cn("sheet section-glow scroll-mt-16", className)}>
+      <div className="mx-auto max-w-6xl px-5 py-24 sm:px-8 sm:py-36">
         <SheetHead no={no} eyebrow={eyebrow} title={title} lead={lead} />
-        <div className="mt-12 sm:mt-16">{children}</div>
+        <div className="mt-14 sm:mt-20">{children}</div>
       </div>
     </section>
   )
 }
 
-/** A section heading drawn like a drawing sheet's header: number, name, a dimension rule. */
-export function SheetHead({ no, eyebrow, title, lead }: { no?: string; eyebrow: string; title: ReactNode; lead?: ReactNode }) {
+/** A section heading in the launch-page style: a small blue eyebrow, a large headline, a calm lead. Centred unless "left". */
+export function SheetHead({ no, eyebrow, title, lead, left }: { no?: string; eyebrow: string; title: ReactNode; lead?: ReactNode; left?: boolean }) {
   const [ref, inView] = useInView<HTMLDivElement>()
   return (
-    <div ref={ref} className={cn("reveal", inView && "in")}>
-      <p className="spec text-cyan">
-        {no && <span className="mr-2.5 text-foreground/70">{no}</span>}
+    <div ref={ref} className={cn("reveal", inView && "in", !left && "mx-auto text-center")}>
+      <p className="spec text-blue-shine">
+        {no && <span className="mr-2 tabular-nums opacity-70">{no}</span>}
         {eyebrow}
       </p>
-      <h2 className="mt-4 max-w-3xl text-3xl font-semibold tracking-tight text-balance sm:text-[2.5rem] sm:leading-[1.12]">{title}</h2>
-      {lead && <p className="mt-5 max-w-[62ch] text-lg leading-relaxed text-pretty text-muted-foreground">{lead}</p>}
+      <h2 className={cn("mt-4 max-w-4xl text-4xl leading-[1.06] font-semibold tracking-[-0.03em] text-balance sm:text-[3.4rem]", !left && "mx-auto")}>{title}</h2>
+      {lead && <p className={cn("mt-6 max-w-[60ch] text-lg leading-relaxed text-pretty text-muted-foreground sm:text-xl", !left && "mx-auto")}>{lead}</p>}
     </div>
   )
 }

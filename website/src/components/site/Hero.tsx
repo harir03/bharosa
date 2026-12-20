@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react"
-import { ArrowDown, Check, Code2, Download, Mic, Plane, X } from "lucide-react"
+import { ArrowDown, Check, Code2, Download, Mic, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { LINKS } from "@/content"
 import { cn } from "@/lib/utils"
 import { Mark } from "./common"
+import { FixedScreen, IPhone, ListenScreen } from "./Phone"
 
 const NAV = [
   ["Download", "#download"],
@@ -24,7 +25,7 @@ export function Nav() {
     return () => window.removeEventListener("scroll", on)
   }, [])
   return (
-    <header className={cn("fixed inset-x-0 top-0 z-50 bg-background/85 backdrop-blur transition-[border-color]", scrolled ? "border-b" : "border-b border-transparent")}>
+    <header className={cn("fixed inset-x-0 top-0 z-50 bg-black/70 backdrop-blur-xl backdrop-saturate-150 transition-[border-color]", scrolled ? "border-b" : "border-b border-transparent")}>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
         <a href="#top" className="flex items-center gap-2.5 font-semibold tracking-tight">
           <Mark className="size-7" />
@@ -32,13 +33,13 @@ export function Nav() {
         </a>
         <nav className="hidden items-center gap-6 lg:flex" aria-label="Sections">
           {NAV.map(([label, href]) => (
-            <a key={href} href={href} className="text-sm text-muted-foreground transition-colors hover:text-cyan">
+            <a key={href} href={href} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
               {label}
             </a>
           ))}
         </nav>
         <div className="flex items-center gap-4">
-          <a href={LINKS.repo} target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-cyan sm:inline-flex">
+          <a href={LINKS.repo} target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground sm:inline-flex">
             <Code2 className="size-4" /> Code
           </a>
           <Button asChild size="sm" className="px-4">
@@ -54,46 +55,57 @@ export function Nav() {
 
 export function Hero() {
   return (
-    <section id="top" className="sheet relative">
-      <div className="mx-auto max-w-6xl px-5 sm:px-8">
-      <div className="relative grid items-center gap-12 pt-28 pb-20 lg:min-h-[100svh] lg:grid-cols-[1.1fr_0.9fr] lg:pt-24 lg:pb-16">
+    <section id="top" className="sheet relative overflow-hidden">
+      <div className="hero-glow" aria-hidden />
+      <div className="mx-auto max-w-6xl px-5 pt-32 pb-20 text-center sm:px-8 sm:pt-40 sm:pb-28">
         <div className="hero-in">
-          <p className="spec text-cyan">iQOO Builders Cup 2026 · Smart Living · Round 2 prototype</p>
-          <h1 className="mt-5 text-[2.6rem] leading-[1.05] font-semibold tracking-tight text-balance sm:text-6xl">
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-1.5 text-[13px] text-muted-foreground backdrop-blur">
+            <span className="size-1.5 rounded-full bg-(--cyan)" aria-hidden />
+            iQOO Builders Cup 2026 · Smart Living · Round 2 prototype
+          </p>
+          <h1 className="text-shine mx-auto mt-7 max-w-4xl text-[2.9rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance sm:text-7xl lg:text-[5.5rem]">
             The phone that fixes itself when an elder asks.
           </h1>
-          <p className="mt-7 max-w-xl text-lg text-pretty text-muted-foreground sm:text-xl">
+          <p className="mx-auto mt-7 max-w-2xl text-lg text-pretty text-muted-foreground sm:text-xl">
             Say what's wrong in <span className="font-indic text-foreground">తెలుగు</span>, <span className="font-indic text-foreground">हिंदी</span> or
-            English. Bharosa finds the cause on the phone, asks a spoken yes, fixes it and checks that it held. No internet needed.
+            English. Bharosa finds the cause on the phone, asks a spoken yes, fixes it and checks that it held. <span className="text-foreground">No internet needed.</span>
           </p>
-          <div className="mt-9 flex flex-wrap items-center gap-3">
-            <Button asChild size="lg" className="h-12 px-6 text-base">
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+            <Button asChild size="lg" className="h-12 px-7 text-base shadow-[0_0_40px_-8px_rgba(106,168,255,0.7)]">
               <a href="#download">
                 <Download className="size-5" /> Download the APK
               </a>
             </Button>
-            <Button asChild variant="outline" size="lg" className="h-12 border-foreground/60 bg-transparent px-5 text-base">
-              <a href="#how">See how it works</a>
+            <Button asChild variant="ghost" size="lg" className="h-12 px-6 text-base text-(--cyan) hover:bg-white/5 hover:text-white">
+              <a href="#how">See how it works ›</a>
             </Button>
           </div>
-          <dl className="mt-14 grid max-w-lg grid-cols-3 gap-6 border-t border-(--border) pt-6 text-sm">
-            {[
-              ["0", "network permissions"],
-              ["1", "spoken yes before each change"],
-              ["3", "languages, in script or Roman"],
-            ].map(([n, t]) => (
-              <div key={t}>
-                <dt className="font-mono text-2xl font-semibold tabular-nums">{n}</dt>
-                <dd className="mt-1 text-[13px] leading-snug text-muted-foreground">{t}</dd>
-              </div>
-            ))}
-          </dl>
         </div>
-        <PhoneMock />
-        <a href="#download" className="absolute bottom-4 left-1/2 hidden -translate-x-1/2 text-muted-foreground transition-colors hover:text-cyan lg:block" aria-label="Scroll to download">
+        <div className="relative mx-auto mt-20 flex max-w-5xl items-start justify-center sm:mt-24">
+          <figure className="hero-in hidden w-[17.5rem] shrink-0 translate-x-10 translate-y-12 -rotate-[5deg] opacity-90 lg:block [animation-delay:260ms]">
+            <IPhone time="8:01"><ListenScreen /></IPhone>
+          </figure>
+          <PhoneMock />
+          <figure className="hero-in hidden w-[17.5rem] shrink-0 -translate-x-10 translate-y-12 rotate-[5deg] opacity-90 lg:block [animation-delay:380ms]">
+            <IPhone time="8:03"><FixedScreen /></IPhone>
+          </figure>
+        </div>
+        <p className="hero-in mt-8 text-xs text-muted-foreground">Illustrations of the app's steps, not screenshots of the app</p>
+        <dl className="hero-in mx-auto mt-16 grid max-w-3xl grid-cols-3 gap-4 border-t border-white/10 pt-10">
+          {[
+            ["0", "network permissions"],
+            ["1", "spoken yes before each change"],
+            ["3", "languages, in script or Roman"],
+          ].map(([n, t]) => (
+            <div key={t}>
+              <dt className="text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">{n}</dt>
+              <dd className="mt-2 text-[13px] leading-snug text-muted-foreground sm:text-sm">{t}</dd>
+            </div>
+          ))}
+        </dl>
+        <a href="#download" className="mt-14 inline-block text-muted-foreground transition-colors hover:text-(--cyan)" aria-label="Scroll to download">
           <ArrowDown className="size-5" />
         </a>
-      </div>
       </div>
     </section>
   )
@@ -135,17 +147,9 @@ function PhoneMock() {
     ["WhatsApp notifications: off", false],
   ]
   return (
-    <figure className="hero-in mx-auto hidden w-full max-w-[21rem] lg:block [animation-delay:120ms]">
-      <div className="relative rounded-[2.6rem] border-[1.5px] border-foreground/80 p-2.5">
-        <div className="paper rounded-[2.1rem] bg-white">
-          <div className="flex items-center justify-between px-6 pt-4 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">8:02</span>
-            <span className="h-5 w-20 rounded-full bg-foreground" />
-            <span className="inline-flex items-center gap-1">
-              <Plane className="size-3.5" /> Offline
-            </span>
-          </div>
-          <div className="px-5 pt-5 pb-5">
+    <figure className="hero-in relative z-10 w-full max-w-[20rem] shrink-0 text-left [animation-delay:120ms]">
+      <IPhone time="8:02">
+          <div className="flex h-[36rem] flex-col px-5 pt-6 pb-8">
             <div className="flex items-center gap-2.5">
               <img src="/favicon.svg" alt="" className="size-8" />
               <div>
@@ -180,7 +184,7 @@ function PhoneMock() {
                 <span className="rounded-xl border bg-white py-2.5 text-center text-sm font-semibold text-muted-foreground">No</span>
               </div>
             </div>
-            <div className="mt-5 flex justify-center">
+            <div className="mt-auto flex justify-center pt-5">
               <span className="grid size-14 place-items-center rounded-full bg-primary text-white">
                 <Mic className="size-6" />
               </span>
@@ -189,11 +193,7 @@ function PhoneMock() {
               Bharosa network calls: 0
             </p>
           </div>
-        </div>
-      </div>
-      <figcaption className="mt-4 grid gap-1.5 text-xs text-muted-foreground">
-        <span className="text-center">An illustration of the steps, not a screenshot of the app</span>
-      </figcaption>
+      </IPhone>
     </figure>
   )
 }

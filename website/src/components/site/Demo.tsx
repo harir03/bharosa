@@ -6,6 +6,7 @@ import { AnimatedList } from "@/components/magicui/animated-list"
 import { Section } from "./common"
 import { LINKS, TEST_VIDEO_URL } from "@/content"
 import { cn } from "@/lib/utils"
+import { IPhone } from "./Phone"
 
 type Lang = "te" | "hi" | "en"
 type Tri = Record<Lang, string>
@@ -102,10 +103,8 @@ function line(t: Tri | string, lang: Lang) {
 
 function PhoneLog({ steps, lang, run }: { steps: Step[]; lang: Lang; run: number }) {
   return (
-    <div className="relative mx-auto w-full max-w-[22rem] rounded-[2.6rem] border-[1.5px] border-foreground/80 p-2.5">
-    <div className="paper overflow-hidden rounded-[2.1rem] bg-[#f5f8fd]">
-      <div className="mx-auto mt-2 h-5 w-24 rounded-full bg-foreground" />
-      <div className="flex items-center justify-between px-5 pt-3 pb-2 text-[11px] text-muted-foreground">
+    <IPhone className="mx-auto w-full max-w-[22rem]" screenClass="bg-[#f5f8fd]">
+      <div className="flex items-center justify-between px-5 pt-4 pb-2 text-[11px] text-muted-foreground">
         <span className="font-semibold text-foreground">Bharosa</span>
         <span>✈ airplane mode · network calls 0</span>
       </div>
@@ -136,8 +135,7 @@ function PhoneLog({ steps, lang, run }: { steps: Step[]; lang: Lang; run: number
           })}
         </AnimatedList>
       </div>
-    </div>
-    </div>
+    </IPhone>
   )
 }
 
@@ -154,9 +152,9 @@ export function Demo() {
     >
       <Tabs defaultValue="calls" onValueChange={() => setRun((r) => r + 1)} className="gap-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList className="h-auto flex-wrap rounded-none border border-(--border) bg-transparent p-1">
+          <TabsList className="h-auto flex-wrap rounded-full border border-white/10 bg-white/[0.04] p-1">
             {SCENARIOS.map((s) => (
-              <TabsTrigger key={s.id} value={s.id} className="rounded-none px-4 py-2 text-muted-foreground data-[state=active]:bg-foreground data-[state=active]:text-background">
+              <TabsTrigger key={s.id} value={s.id} className="rounded-full px-4 py-2 text-muted-foreground data-[state=active]:bg-foreground data-[state=active]:text-background">
                 {s.title}
               </TabsTrigger>
             ))}
