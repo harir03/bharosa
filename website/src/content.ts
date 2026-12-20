@@ -5,7 +5,11 @@ export const LINKS = {
   buildBranch: "https://github.com/harir03/bharosa/tree/build/prototype-1",
   checklist: "https://github.com/harir03/bharosa/blob/build/prototype-1/docs/FEATURE_CHECKLIST.md",
   testReport: "https://github.com/harir03/bharosa/blob/build/prototype-1/docs/TEST_REPORT.md",
-  deck: "https://github.com/harir03/bharosa/blob/main/Bharosa_iQOO_Builders_Cup.pdf",
+  // Submission links Hari gave on 21 Dec. The demo video is the intro film on the home page.
+  prototype: "https://bharosa-site.vercel.app/",
+  teamVideo: "https://youtu.be/2_RyzmylsUk?si=N-WR4M4LUDC2onQw",
+  deck: "https://drive.google.com/drive/folders/1-Z1TAd3g6DOzpisdo-2RGNWwR8RBifuj?usp=sharing",
+  demoVideo: "https://bharosa-site.vercel.app/#film",
   conceptDemo: "https://bharosa-demo.vercel.app",
 }
 

@@ -1,4 +1,5 @@
-import type { ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
+import gsap from "gsap"
 
 /* Line drawings for the remake, all drawn in code so nothing is borrowed.
    Isometric helpers: x runs down-right, y runs down-left, z runs up. */
@@ -31,11 +32,13 @@ export function Defs() {
   )
 }
 
-/* ---------- The phone, standing, seen from the side in isometric ---------- */
+/* ---------- The phone, facing the viewer, with its depth showing behind ---------- */
 
 export type ScreenKind = "fix" | "ask" | "family" | "recipes"
 
-function Screen({ kind }: { kind: ScreenKind }) {
+const WAVE = [6, 12, 20, 9, 26, 14, 22, 8, 16, 10, 5]
+
+function Screen({ kind, live = false }: { kind: ScreenKind; live?: boolean }) {
   // Drawn in the phone's own flat coordinates: 170 wide, 340 tall.
   const bubble = (x: number, y: number, w: number, h: number, blue = false) => (
     <rect x={x} y={y} width={w} height={h} rx={7} className={blue ? "fblue" : "ln"} />
@@ -45,12 +48,19 @@ function Screen({ kind }: { kind: ScreenKind }) {
       {children}
     </text>
   )
+  // In the live hero the fix plays out in a loop (see IsoPhone); still copies show the question.
+  const hide = live ? { opacity: 0 } : undefined
+  const tick = (cls: string, style?: { opacity: number }) => (
+    <g className={cls} style={style}>
+      <circle cx={4} cy={-2.5} r={4} className="ln" />
+      <path d="M2 -2.5l1.4 1.4 2.6-2.8" className="ln" />
+    </g>
+  )
   return (
     <g>
       {/* status bar and app bar */}
       <T x={20} y={34} size={6.5}>8:02</T>
       <rect x={66} y={26} width={38} height={9} rx={4.5} className="fink" />
-      <T x={150} y={34} size={6} anchor="end" fill="#8b877e">OFFLINE</T>
       <circle cx={27} cy={52} r={7} className="fblue" />
       <path d="M23.5 52l2.5 2.5 4.5-5" stroke="#fff" strokeWidth="1.3" fill="none" />
       <T x={39} y={50} size={7} weight={650}>Bharosa</T>
@@ -59,24 +69,59 @@ function Screen({ kind }: { kind: ScreenKind }) {
 
       {kind === "fix" && (
         <g>
-          {bubble(48, 78, 108, 32, true)}
-          <T x={56} y={90} size={5} fill="#c9d6fb">YOU SAID</T>
-          <T x={56} y={102} size={6.6} fill="#fff" weight={600}>My WhatsApp messages</T>
-          <T x={20} y={128} size={5} fill="#8b877e">READING THE PHONE</T>
-          {[["Airplane mode: off", true], ["Do Not Disturb: off", true], ["WhatsApp notifications: off", false]].map(([t, ok], i) => (
+          {live && (
+            <g className="ph-listen">
+              <T x={85} y={118} size={10} weight={650} anchor="middle">Listening…</T>
+              {WAVE.map((h, i) => (
+                <rect key={i} className="ph-bar" x={36 + i * 9} y={150 - h / 2} width={4} height={h} rx={2} fill="var(--blue)" />
+              ))}
+            </g>
+          )}
+          <g className="ph-heard" style={hide}>
+            {bubble(48, 78, 108, 32, true)}
+            <T x={56} y={90} size={5} fill="#c9d6fb">YOU SAID</T>
+            <T x={56} y={102} size={6.6} fill="#fff" weight={600}>My WhatsApp messages</T>
+            <T x={20} y={128} size={5} fill="#8b877e">READING THE PHONE</T>
+          </g>
+          {["Airplane mode: off", "Do Not Disturb: off", "WhatsApp notifications: off"].map((t, i) => (
             <g key={i} transform={`translate(20 ${140 + i * 15})`}>
-              <circle cx={4} cy={-2.5} r={4} className={ok ? "ln" : "fblue"} />
-              {ok ? <path d="M2 -2.5l1.4 1.4 2.6-2.8" className="ln" /> : <path d="M2.4 -4.1l3.2 3.2M5.6 -4.1l-3.2 3.2" stroke="#fff" strokeWidth="1" />}
-              <T x={13} y={0} size={6.4} weight={ok ? 400 : 650}>{t as string}</T>
+             <g className={`ph-check ph-check-${i}`} style={hide}>
+              {i < 2 ? (
+                tick("")
+              ) : (
+                <>
+                  <g className="ph-x">
+                    <circle cx={4} cy={-2.5} r={4} className="fblue" />
+                    <path d="M2.4 -4.1l3.2 3.2M5.6 -4.1l-3.2 3.2" stroke="#fff" strokeWidth="1" />
+                  </g>
+                  {live && tick("ph-ok", { opacity: 0 })}
+                </>
+              )}
+              <T x={13} y={0} size={6.4} weight={i < 2 ? 400 : 650}>{t}</T>
+             </g>
             </g>
           ))}
-          <rect x={14} y={190} width={142} height={64} rx={8} className="ln" />
-          <T x={22} y={205} size={6.4} weight={600}>Notifications are off.</T>
-          <T x={22} y={215} size={6.4} weight={600}>Shall I turn them on?</T>
-          <rect x={22} y={225} width={60} height={20} rx={4} className="fblue" />
-          <T x={52} y={238} size={6.6} fill="#fff" weight={650} anchor="middle">Yes</T>
-          <rect x={88} y={225} width={60} height={20} rx={4} className="ln" />
-          <T x={118} y={238} size={6.6} weight={600} anchor="middle">No</T>
+          <g className="ph-ask" style={hide}>
+            <rect x={14} y={190} width={142} height={64} rx={8} className="ln fpaper" />
+            <T x={22} y={205} size={6.4} weight={600}>Notifications are off.</T>
+            <T x={22} y={215} size={6.4} weight={600}>Shall I turn them on?</T>
+            <g className="ph-yes">
+              <rect x={22} y={225} width={60} height={20} rx={4} className="fblue" />
+              <T x={52} y={238} size={6.6} fill="#fff" weight={650} anchor="middle">Yes</T>
+            </g>
+            <rect x={88} y={225} width={60} height={20} rx={4} className="ln" />
+            <T x={118} y={238} size={6.6} weight={600} anchor="middle">No</T>
+          </g>
+          {live && (
+            <g className="ph-done" style={{ opacity: 0 }}>
+              <rect x={14} y={190} width={142} height={64} rx={8} className="fblue" />
+              <circle cx={30} cy={210} r={7} fill="#fff" />
+              <path d="M26.5 210l2.5 2.5 4.5-5" stroke="var(--blue)" strokeWidth="1.4" fill="none" />
+              <T x={42} y={208} size={6.6} fill="#fff" weight={650}>Done. Notifications are on.</T>
+              <T x={42} y={218} size={5.6} fill="#dfe7fd">I checked that the fix held.</T>
+              <T x={22} y={240} size={5.6} fill="#dfe7fd">Undo is one tap away.</T>
+            </g>
+          )}
         </g>
       )}
       {kind === "ask" && (
@@ -84,8 +129,8 @@ function Screen({ kind }: { kind: ScreenKind }) {
           <T x={20} y={100} size={13} weight={650}>What's wrong</T>
           <T x={20} y={116} size={13} weight={650}>with the phone?</T>
           <T x={20} y={134} size={6} fill="#8b877e">Say it in your own language</T>
-          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
-            <rect key={i} x={36 + i * 9} y={180 - [6, 12, 20, 9, 26, 14, 22, 8, 16, 10, 5][i] / 2} width={4} height={[6, 12, 20, 9, 26, 14, 22, 8, 16, 10, 5][i]} rx={2} className="fblue" />
+          {WAVE.map((h, i) => (
+            <rect key={i} x={36 + i * 9} y={180 - h / 2} width={4} height={h} rx={2} className="fblue" />
           ))}
         </g>
       )}
@@ -116,62 +161,109 @@ function Screen({ kind }: { kind: ScreenKind }) {
       )}
 
       {/* mic */}
+      <circle className="ph-ring" cx={85} cy={290} r={17} fill="none" stroke="var(--blue)" strokeWidth="1" opacity={0} />
       <circle cx={85} cy={290} r={17} className="fblue" />
       <rect x={81.5} y={280} width={7} height={12} rx={3.5} fill="#fff" />
       <path d="M78.5 289a6.5 6.5 0 0 0 13 0M85 295.5v4" stroke="#fff" strokeWidth="1.3" fill="none" />
-      <T x={85} y={322} size={5.4} fill="#8b877e" anchor="middle">Bharosa network calls: 0</T>
+      <T x={85} y={322} size={5.4} fill="#8b877e" anchor="middle">Say what's wrong</T>
     </g>
   )
 }
 
-export function IsoPhone({ kind = "fix", sun = true, className, dims = true }: { kind?: ScreenKind; sun?: boolean; className?: string; dims?: boolean }) {
+/** Plays the fix on the hero phone in a loop and lets the phone float. Returns a cleanup. */
+function playPhone(svg: SVGSVGElement) {
+  const q = (sel: string) => svg.querySelectorAll(sel)
+  const ctx = gsap.context(() => {
+    gsap.to(svg.querySelector(".ph-body"), { y: -10, rotation: -0.8, svgOrigin: "320 260", duration: 2.6, ease: "sine.inOut", yoyo: true, repeat: -1 })
+    gsap.to(svg.querySelector(".ph-shadow"), { scaleX: 0.9, opacity: 0.35, svgOrigin: "340 452", duration: 2.6, ease: "sine.inOut", yoyo: true, repeat: -1 })
+    const bars = q(".ph-bar")
+    const tl = gsap.timeline({ repeat: -1, repeatDelay: 0.4, defaults: { ease: "power2.out" } })
+    tl.set([q(".ph-heard"), q(".ph-check"), q(".ph-ask"), q(".ph-done"), q(".ph-ok")], { opacity: 0, y: 0 })
+      .set([q(".ph-listen"), q(".ph-x")], { opacity: 1 })
+      // 1. listening
+      .fromTo(q(".ph-ring"), { opacity: 0.8, scale: 1, transformOrigin: "50% 50%" }, { opacity: 0, scale: 1.9, duration: 1, repeat: 1, ease: "power1.out" }, 0)
+      .fromTo(bars, { scaleY: 0.3, transformOrigin: "50% 50%" }, { scaleY: 1, duration: 0.22, stagger: { each: 0.05, yoyo: true, repeat: 3 }, ease: "sine.inOut" }, 0)
+      // 2. what it heard, then reading the phone
+      .to(q(".ph-listen"), { opacity: 0, duration: 0.3 }, 1.9)
+      .fromTo(q(".ph-heard"), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.45 }, 2.0)
+      .fromTo(q(".ph-check"), { opacity: 0, x: -6 }, { opacity: 1, x: 0, duration: 0.35, stagger: 0.5 }, 2.6)
+      // 3. the question, and a spoken yes
+      .fromTo(q(".ph-ask"), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.5 }, 4.3)
+      .fromTo(q(".ph-ring"), { opacity: 0.8, scale: 1, transformOrigin: "50% 50%" }, { opacity: 0, scale: 1.9, duration: 0.9 }, 5.4)
+      .to(q(".ph-yes"), { scale: 0.9, transformOrigin: "50% 50%", duration: 0.14, yoyo: true, repeat: 1, ease: "power1.inOut" }, 5.8)
+      // 4. fixed and checked
+      .to(q(".ph-ask"), { opacity: 0, duration: 0.25 }, 6.3)
+      .fromTo(q(".ph-done"), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.45 }, 6.35)
+      .to(q(".ph-x"), { opacity: 0, duration: 0.2 }, 6.5)
+      .to(q(".ph-ok"), { opacity: 1, duration: 0.3 }, 6.55)
+      // hold, then clear for the next round
+      .to([q(".ph-heard"), q(".ph-check"), q(".ph-done")], { opacity: 0, duration: 0.4 }, 9.4)
+      .to(q(".ph-listen"), { opacity: 1, duration: 0.3 }, 9.8)
+  }, svg)
+  return () => ctx.revert()
+}
+
+export function IsoPhone({ kind = "fix", sun = true, className, dims = true, live = false }: { kind?: ScreenKind; sun?: boolean; className?: string; dims?: boolean; live?: boolean }) {
   const W = 170
   const H = 340
-  const D = 13
-  const ox = 250
-  const oy = 64
-  // Face plane: u along x (down-right), v straight down.
-  const F = (u: number, v: number): [number, number] => [ox + u * C, oy + u * 0.5 + v]
-  const back = (p: [number, number]): [number, number] => [p[0] - D * C, p[1] + D * 0.5]
-  const tl = F(0, 0), tr = F(W, 0), br = F(W, H), bl = F(0, H)
-  const btl = back(tl), bbl = back(bl), bbr = back(br)
-  const shadowA = back(back(bl)), shadowB = back(back(br))
+  const ox = 236
+  const oy = 84
+  const d: [number, number] = [11, 9] // depth: the back of the phone shows behind, down and right
+  const ref = useRef<SVGSVGElement>(null)
+  useEffect(() => {
+    if (!live || !ref.current) return
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    // Start once the loading sheet has gone and the hero has drawn itself, so the drawing is seen first.
+    let stop = () => {}
+    let id = 0
+    const go = () => { id = window.setTimeout(() => { if (ref.current) stop = playPhone(ref.current) }, 1800) }
+    if ((window as unknown as { __rkStarted?: boolean }).__rkStarted) go()
+    else window.addEventListener("rk:start", go, { once: true })
+    return () => { window.removeEventListener("rk:start", go); window.clearTimeout(id); stop() }
+  }, [live])
+  const tl: [number, number] = [ox, oy], tr: [number, number] = [ox + W, oy], br: [number, number] = [ox + W, oy + H], bl: [number, number] = [ox, oy + H]
+  const r = 22
+  const face = `M${ox + r} ${oy}H${ox + W - r}A${r} ${r} 0 0 1 ${ox + W} ${oy + r}V${oy + H - r}A${r} ${r} 0 0 1 ${ox + W - r} ${oy + H}H${ox + r}A${r} ${r} 0 0 1 ${ox} ${oy + H - r}V${oy + r}A${r} ${r} 0 0 1 ${ox + r} ${oy}Z`
+  const backFace = `M${ox + r + d[0]} ${oy + d[1]}H${ox + W - r + d[0]}A${r} ${r} 0 0 1 ${ox + W + d[0]} ${oy + r + d[1]}V${oy + H - r + d[1]}A${r} ${r} 0 0 1 ${ox + W - r + d[0]} ${oy + H + d[1]}H${ox + r + d[0]}A${r} ${r} 0 0 1 ${ox + d[0]} ${oy + H - r + d[1]}`
+  const ground = oy + H + 30
   return (
-    <svg viewBox="0 0 640 560" className={`rk-art ${className ?? ""}`} role="img" aria-label="A line drawing of a phone running Bharosa, standing in front of a blue circle">
+    <svg ref={ref} viewBox="0 0 640 560" className={`rk-art ${className ?? ""}`} role="img" aria-label="A line drawing of a phone running Bharosa, facing you, in front of a blue circle">
       <Defs />
       {sun && <circle className="fblue rk-sun" cx={455} cy={170} r={118} />}
       {/* construction lines */}
       <g className="rk-draw">
-        <path className="dim dash" d="M40 470H620" />
+        <path className="dim dash" d={`M40 ${ground}H620`} />
         <path className="dim dash" d={`M${tl[0]} 20V540`} />
         <path className="dim dash" d={line([ox - 200, oy - 115], [ox + 320, oy + 185])} />
         <circle className="dim dash" cx={455} cy={170} r={150} />
       </g>
       {/* ground shadow */}
-      <path d={poly(bl, br, shadowB, [shadowA[0] - 60, shadowA[1] + 34])} fill="url(#rk-hatch-fine)" opacity={0.55} />
-      {/* thickness: left side and bottom */}
-      <path d={poly(tl, bl, bbl, btl)} className="hatch" />
-      <path d={poly(bl, br, bbr, bbl)} fill="url(#rk-hatch)" opacity={0.6} />
-      <g className="rk-draw">
-        <path className="ln" d={poly(tl, bl, bbl, btl)} />
-        <path className="ln" d={poly(bl, br, bbr, bbl)} />
-        {/* side buttons */}
-        <path className="ln" d={line(back(F(0, 70)), back(F(0, 100)))} />
-        {/* face */}
-        <path className="ln fpaper" d={poly(tl, tr, br, bl)} />
-      </g>
-      <g transform={`matrix(${C} 0.5 0 1 ${ox} ${oy})`}>
-        <rect x={6} y={6} width={W - 12} height={H - 12} rx={16} className="ln2" />
-        <Screen kind={kind} />
+      <ellipse className="ph-shadow" cx={ox + W / 2 + 14} cy={ground - 6} rx={128} ry={13} fill="url(#rk-hatch-fine)" opacity={0.55} />
+      <g className="ph-body">
+        {/* depth: the back edge, hatched, then the face on top */}
+        <path d={backFace} className="hatch" />
+        <g className="rk-draw">
+          <path className="ln" d={backFace} />
+          <path className="ln" d={line([tr[0] + d[0], oy + 96], [tr[0] + d[0], oy + 140])} />
+          <path className="ln" d={line([br[0] - r + 4, br[1] - 2], [br[0] - r + 4 + d[0], br[1] - 2 + d[1]])} />
+          <path className="ln" d={line([bl[0] + r - 4, bl[1] - 2], [bl[0] + r - 4 + d[0], bl[1] - 2 + d[1]])} />
+          <path className="ln" d={line([tr[0] - 2, tr[1] + r - 4], [tr[0] - 2 + d[0], tr[1] + r - 4 + d[1]])} />
+          {/* face */}
+          <path className="ln fpaper" d={face} />
+        </g>
+        <g transform={`translate(${ox} ${oy})`}>
+          <rect x={6} y={6} width={W - 12} height={H - 12} rx={16} className="ln2" />
+          <Screen kind={kind} live={live} />
+        </g>
       </g>
       {dims && (
         <g className="rk-draw">
-          <path className="dim" d={line([tr[0] + 22, tr[1]], [br[0] + 22, br[1]])} />
-          <path className="dim" d={line([tr[0] + 16, tr[1]], [tr[0] + 28, tr[1]])} />
-          <path className="dim" d={line([br[0] + 16, br[1]], [br[0] + 28, br[1]])} />
-          <text x={tr[0] + 30} y={(tr[1] + br[1]) / 2}>H 160.8</text>
-          <path className="dim" d={line([bl[0] - 40, bl[1] + 60], [bl[0] - 8, bl[1] + 18])} />
-          <text x={bl[0] - 150} y={bl[1] + 74}>FIG. 01 · ELEVATION · NTS</text>
+          <path className="dim" d={line([tr[0] + d[0] + 24, tr[1]], [br[0] + d[0] + 24, br[1]])} />
+          <path className="dim" d={line([tr[0] + d[0] + 18, tr[1]], [tr[0] + d[0] + 30, tr[1]])} />
+          <path className="dim" d={line([br[0] + d[0] + 18, br[1]], [br[0] + d[0] + 30, br[1]])} />
+          <text x={tr[0] + d[0] + 32} y={(tr[1] + br[1]) / 2}>H 160.8</text>
+          <path className="dim" d={line([bl[0] - 40, bl[1] + 44], [bl[0] - 8, bl[1] + 12])} />
+          <text x={bl[0] - 160} y={bl[1] + 58}>FIG. 01 · FRONT ELEVATION · NTS</text>
         </g>
       )}
     </svg>
