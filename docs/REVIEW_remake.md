@@ -70,3 +70,45 @@ Edge cases and questions for Hari or the owning worker. `file:line` is on `remak
 
 Untested here, phone-only: everything under app/ (no Android SDK on the cloud computer; appcheck and composecheck
 compile only). Hindi and Telugu lines added by this review: none.
+
+## Voice step ("Choose your voice", `git diff e55c356..6e6dce1 -- android`)
+
+Reviewed 20 Dec by the review worker. Verdict: **PASS WITH FIXES** (fixes committed on remake/vreview).
+Check after the fixes: `gradle -q :core:test :appcheck:compileKotlin :composecheck:compileKotlin` exit 0, 847 JVM tests
+(compile only for app code; nothing here ran on a phone).
+
+### Fixed
+
+| # | Severity | Where | Problem | Fix |
+|---|---|---|---|---|
+| V1 | Medium | app/voice/SpokenVoice.kt `apply` | Each TextToSpeech's voice list is cached from its first line (Mouth, the guide, MessageReader). A voice installed later (Get voice, or the downloads step) and then chosen is missing from that cached list, so `usable` returned null and Bharosa kept speaking in the usual voice until the app was restarted. Also `getVoices()` (a large Binder call) ran on the first line even when nothing was chosen. | No list read when no voice is chosen for the language; when the chosen name is not in the cached list, the list is read again once. |
+| V2 | Medium | ui2/screens/Voice.kt `VoiceChoices`, Session | The store outlives the screen (ViewModel). If the screen is made again while on the voice step or page (low memory on the install page, "Don't keep activities"), the new Session has `voiceOpened = false` and `voiceFromSaved()` puts the state back to LOADING: the step stayed on "Looking for voices…" and Play did nothing. | `UiActions.enterVoice()` (default no-op) called when the voice UI is shown; Session reads the voices if it has not yet. |
+| V3 | Low | ui2/app/VoiceAdapter.kt `play`/`ended` | Every sample used the id "voice-sample"; `t.stop()` before a new sample makes the engine call onStop for the old one later, which cleared the new sample's "playing" mark. | A new id per sample; only the current sample's end clears the mark. |
+| V4 | Low | ui2/app/VoiceAdapter.kt `pace` | With no voice chosen, the speed sample was said in Voice 1, which Bharosa does not speak in. | The sample uses the chosen voice, or the phone's usual voice. |
+
+### Open
+
+| # | Severity | Where | Problem | Suggested fix |
+|---|---|---|---|---|
+| V5 | Medium (privacy, for Hari) | core/voice/VoiceChoice.kt `options`; SpokenVoice | Voices that need internet are offered (last, marked "Needs internet"). If one is chosen, every line Bharosa says goes to the speech engine's server, including messages read aloud (MessageReader) and screen text (TextReader). The note says it needs internet but not that the words leave the phone. | Either leave network voices out, or say "Your words go online to be spoken" on them and never use one for messages read aloud. Product call; the tests expect them listed. |
+| V6 | Low | VoiceAdapter.kt:61-62, 113 | `ACTION_INSTALL_TTS_DATA` is implicit: with two speech engines it can open the other engine's page (or a chooser) rather than the one Bharosa speaks with. No crash: `canGet` checks `resolveActivity` and `getVoice` catches ActivityNotFound/Security. Package visibility on Android 11+ is fine (the TTS_SERVICE `<queries>` entry makes engine packages visible). | `setPackage(tts.defaultEngine)` when the engine is known. |
+| V7 | Low | SpokenVoice.kt `apply` | If the chosen voice was removed from the phone, V1's re-read runs on every line (one Binder call each). Speech still works (usual voice). | Remember a miss per engine for a short while, or drop the saved name when the voice step sees it is gone. |
+| V8 | Low | SpokenVoice.kt:29, Session `voiceFromSaved` | The "voice" SharedPreferences are read on the main thread, and on every line Bharosa says (in-memory after the first load; the first load is a tiny file). StrictMode would flag the first read. | Fine to keep; or cache `saved()` and refresh it on `save()`. |
+| V9 | Low | Voice.kt:136 `voiceSummary` | Until the voice page has been opened, the Settings row shows only the speed when a voice is chosen (the options list is empty, so "Voice 2" can't be named). | Keep the last list's label, or show "Your chosen voice". |
+| V10 | Low | VoiceAdapter.kt `state` | Every change (each Play, stop, end) calls `state()`, which repeats `resolveActivity`, a prefs read and, in the no-list case, `isLanguageAvailable`. Small main-thread cost only. | Compute `canGet` once per refresh. |
+
+### Checked, no problem found
+
+- One TextToSpeech for the voice step (VoiceAdapter), made lazily on the main thread when the step or page shows;
+  the init callback posts to main and checks `shut`; `destroy()` (from Session.destroy) shuts it and clears listeners;
+  a failed engine is shut down and made again on `refresh()` (back from the install page).
+- `getVoices()` is only called after init answered SUCCESS (VoiceAdapter), and in Mouth/guide/reader only after their
+  own ready checks; null voices, null locales and engine exceptions are caught (empty list, usual voice).
+- `setVoice` failure: ignored, and `setLanguage` has already set the language's usual voice, so speech never goes
+  silent because of the choice; a missing language still returns LANG_MISSING_DATA to the caller as before.
+- The chosen voice and speed are read on every line in Mouth, BharosaAccess, MessageReader and TextReader, so a change
+  or a language switch applies from the next line; engines that start later get it on their first line.
+- Compose: no action during composition; the effect stops a playing sample when the step or page is left; the list is
+  read again on resume after Get voice; Setup's step order uses `entries`, and VOICE is never persisted by ordinal.
+- Saved choice: one local SharedPreferences line, escaped; bad input decodes to the defaults. Nothing new leaves the
+  phone except as V5. Hindi and Telugu lines are marked "needs native check"; this review added none.
