@@ -1,6 +1,7 @@
 package app.bharosa.core.voice
 
 import app.bharosa.core.flow.Words
+import java.util.Locale
 
 /**
  * The words of "Choose your voice" (setup and Settings > Voice), in English,
@@ -53,8 +54,8 @@ object VoiceWords {
         "te" to Words("Telugu", "तेलुगु", "తెలుగు"),
     )
 
-    /** "Voice 3" in each language. */
-    fun voiceN(n: Int) = Words(VOICE_N.en.format(n), VOICE_N.hi.format(n), VOICE_N.te.format(n))
+    /** "Voice 3" in each language, in 0-9 digits whatever the phone's locale (a Marathi phone gave "Voice ३"). */
+    fun voiceN(n: Int) = Words(VOICE_N.en.format(Locale.ROOT, n), VOICE_N.hi.format(Locale.ROOT, n), VOICE_N.te.format(Locale.ROOT, n))
 
     /** "No Telugu voice is on this phone yet…", for the voices of [langTag]. */
     fun noneInstalled(langTag: String): Words {
