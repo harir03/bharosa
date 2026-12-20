@@ -42,8 +42,13 @@ object SpokenVoice {
         val r = tts.setLanguage(locale)
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) return r
         val s = saved(ctx)
-        try {
-            val all = voicesOf(tts)
+        val want = s.voiceFor(locale.toLanguageTag())
+        // Nothing chosen for this language: setLanguage already gave the engine's usual voice (no list read).
+        if (want != null) try {
+            var all = voicesOf(tts)
+            // Review (20 Dec): each engine keeps its list from its first line; a voice installed since
+            // (Get voice, the downloads step) and then chosen was never found by Mouth or the guide. Read again.
+            if (all.none { it.name == want }) { forget(tts); all = voicesOf(tts) }
             VoiceChoice.usable(s, all.map(::read), locale.toLanguageTag())?.let { name ->
                 all.firstOrNull { it.name == name }?.let { tts.voice = it }
             }

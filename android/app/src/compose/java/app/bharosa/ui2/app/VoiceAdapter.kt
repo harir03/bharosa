@@ -33,6 +33,9 @@ class VoiceAdapter(private val act: Activity) : VoiceChooser {
     /** Null until TextToSpeech's start-up has answered. */
     private var ready: Boolean? = null
     private var playing: String? = null
+    /** The id of the sample now playing: t.stop() before a new sample calls onStop for the old one later. */
+    private var sampleId: String? = null
+    private var samples = 0
     private var shut = false
 
     private fun fire() = listeners.toList().forEach { it() }
@@ -43,16 +46,17 @@ class VoiceAdapter(private val act: Activity) : VoiceChooser {
             TextToSpeech(act) { st -> main.post { if (!shut) { ready = st == TextToSpeech.SUCCESS; fire() } } }.also {
                 it.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {}
-                    override fun onDone(utteranceId: String?) { ended() }
+                    override fun onDone(utteranceId: String?) { ended(utteranceId) }
                     @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) { ended() }
-                    override fun onStop(utteranceId: String?, interrupted: Boolean) { ended() }
+                    override fun onError(utteranceId: String?) { ended(utteranceId) }
+                    override fun onStop(utteranceId: String?, interrupted: Boolean) { ended(utteranceId) }
                 })
             }
         } catch (_: RuntimeException) { ready = false; null }
     }
 
-    private fun ended() = main.post { if (playing != null) { playing = null; fire() } }
+    /** Only the sample now playing ends the mark (review, 20 Dec: the old sample's late onStop cleared the new one's). */
+    private fun ended(id: String?) = main.post { if (playing != null && id == sampleId) { playing = null; sampleId = null; fire() } }
 
     private fun installVoice() = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
     private fun canGet() = try { act.packageManager.resolveActivity(installVoice(), 0) != null } catch (_: RuntimeException) { false }
@@ -85,9 +89,11 @@ class VoiceAdapter(private val act: Activity) : VoiceChooser {
         try { t.stop() } catch (_: RuntimeException) { }
         val r = SpokenVoice.preview(t, locale(langTag), name?.takeIf { it.isNotBlank() }, SpokenVoice.saved(act).pace)
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) { playing = null; fire(); return }
+        val id = "voice-sample-" + (++samples)
+        sampleId = id
         playing = name ?: ""
         fire()
-        if (t.speak(VoiceWords.SAMPLE.get(langTag), TextToSpeech.QUEUE_FLUSH, null, "voice-sample") != TextToSpeech.SUCCESS) { playing = null; fire() }
+        if (t.speak(VoiceWords.SAMPLE.get(langTag), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) { playing = null; sampleId = null; fire() }
     }
 
     override fun choose(name: String?, langTag: String) {
@@ -99,8 +105,9 @@ class VoiceAdapter(private val act: Activity) : VoiceChooser {
     override fun pace(p: SpeechPace, langTag: String) {
         SpokenVoice.save(act, SpokenVoice.saved(act).withPace(p))
         val s = state(langTag)
-        // The sample at the new speed, in the voice chosen (or the first one shown).
-        if (s.state == VoiceListState.READY) play(s.chosen ?: s.options.firstOrNull()?.name, langTag) else fire()
+        // The sample at the new speed, in the voice Bharosa will use: the chosen one, or the phone's usual voice
+        // (review, 20 Dec: it played Voice 1 when nothing was chosen, which Bharosa does not speak in).
+        if (s.state == VoiceListState.READY) play(s.chosen, langTag) else fire()
     }
 
     override fun getVoice() {

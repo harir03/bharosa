@@ -132,6 +132,8 @@ interface UiActions {
     fun openVoice() {}
     /** The voice page or step was left: a sample still playing stops. */
     fun leaveVoice() {}
+    /** The voice page or step is on screen (also after the screen was made again): the phone's voices are read. */
+    fun enterVoice() {}
     fun finishSetup() {}
     fun addTrusted() {}
     fun moveTrusted(id: String, up: Boolean) {}

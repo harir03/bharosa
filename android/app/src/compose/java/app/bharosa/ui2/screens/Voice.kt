@@ -51,7 +51,9 @@ import app.bharosa.ui2.theme.Ink
 @Composable
 fun ColumnScope.VoiceChoices(s: UiStore, a: UiActions) {
     // Leaving the step or the page (Next, Back, the system Back) stops a sample still playing.
-    DisposableEffect(Unit) { onDispose { a.leaveVoice() } }
+    // Showing it reads the phone's voices if nothing has yet (review, 20 Dec: after the screen was made again
+    // on the voice step or page, it stayed on "Looking for voices…").
+    DisposableEffect(Unit) { a.enterVoice(); onDispose { a.leaveVoice() } }
     val v = s.voice
     when (v.state) {
         VoiceListState.LOADING -> Text(VoiceWords.LOADING.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted)

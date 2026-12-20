@@ -1058,6 +1058,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
 
     override fun getVoice() = voicePick.getVoice()
     override fun leaveVoice() = voicePick.stop()
+    override fun enterVoice() { if (!voiceOpened) refreshVoice() }
 
     override fun addTrusted() = people.addFromContacts()
     override fun moveTrusted(id: String, up: Boolean) = people.move(id, up)
