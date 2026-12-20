@@ -114,7 +114,8 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     /** The last text shared to Bharosa, for "read this". */
     private var lastText: String? = null
     private val earcons = app.bharosa.voice.Earcons(act)
-    private val reader = app.bharosa.read.TextReader(act)
+    /** Reading aloud ends (finished, paused or stopped): Home stops showing "speaking" unless a line is still being said. */
+    private val reader = app.bharosa.read.TextReader(act) { st -> if (st?.playing != true && !voices.output.speaking) s.speaking = false }
     /** The mic is open for a request (not for a yes): its closing chime is still owed. */
     private var micOpen = false
     /** "Stop" anywhere (StopBus) stops this screen's speech, mic, question and request. */
@@ -174,7 +175,8 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     private fun tell(text: String, then: () -> Unit = {}) {
         s.caption = text
         lastSaid = text
-        voices.output.say(lang, text, then)
+        s.speaking = true
+        voices.output.say(lang, text) { s.speaking = false; then() }
     }
 
     // ---- lifecycle (from ComposeMainActivity) ------------------------------------
@@ -368,6 +370,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     override fun hush() {
         if (voices.output.speaking) voices.output.stop()
         if (reader.playing) reader.pause()
+        s.speaking = false
     }
 
     override fun holding(on: Boolean) { if (on && s.phase == Phase.LISTENING) s.caption = ScreenWords.LET_GO.now() }
@@ -774,6 +777,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         app.bharosa.voice.StopBus.stop(source)
         flow.note("Heard ($source): \"$said\" · stop: speech, listening and any task stopped; nothing more changed")
         s.caption = ScreenWords.STOPPED.now()
+        s.speaking = false
     }
 
     /** "Read this": the last shared text, else the words on the app behind Bharosa (never a password screen). */
@@ -801,6 +805,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         if (from != null) flow.note("Read aloud: $from, ${safe.length} characters, read on this phone")
         if (!reader.start(safe, lang)) { tell(app.bharosa.core.read.ReadWords.NOTHING_TO_READ.now()); return }
         s.caption = ScreenWords.READING.now()
+        s.speaking = true
     }
 
     override fun readResult() { lastResult?.let { tell(it.spoken.now()) } }

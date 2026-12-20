@@ -136,7 +136,7 @@ class GuidedSetup(
     private var ctl: app.bharosa.setup.OnboardingController? = null
     private var view: StepView? = null
     private var items: SetupItems? = null
-    private var lang = "te"
+    private var lang = "en"
     /** While true the guide's lines are not said (a start that is followed at once by a button press). */
     private var muted = false
     /** [guideOne]: the one step guided; the guide ends when it leaves it. */

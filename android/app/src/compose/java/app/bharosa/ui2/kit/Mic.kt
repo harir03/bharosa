@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -153,11 +154,12 @@ fun LanguageChip(lang: String, onPick: (String) -> Unit) {
     Box {
         Row(
             Modifier.heightIn(min = Size.Target).clip(CircleShape).clickable(role = Role.Button, onClickLabel = name) { open = true }
-                .semantics { contentDescription = "$name: ${langLabel(lang)}" }.padding(horizontal = 6.dp),
+                // Read once as "Language: తెలుగు" (the pill's own text no longer read a second time).
+                .clearAndSetSemantics { contentDescription = "$name: ${langLabel(lang)}" }.padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                Modifier.border(1.dp, Ink.Line2, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp),
+                Modifier.border(1.dp, Ink.Edge, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(langLabel(lang), style = MaterialTheme.typography.bodyMedium, color = Ink.Text)
@@ -168,6 +170,8 @@ fun LanguageChip(lang: String, onPick: (String) -> Unit) {
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for ((tag, label) in LANGS) DropdownMenuItem(
                 text = { Text(label, fontSize = Size.Lead, color = Ink.Text) },
+                // The language in use has a tick, not only a "selected" flag for TalkBack.
+                leadingIcon = { if (tag == lang) Glyph(Ico.CHECK, Ink.White, 22.dp) else Spacer(Modifier.size(22.dp)) },
                 onClick = { open = false; onPick(tag) },
                 modifier = Modifier.heightIn(min = Size.Target).semantics { selected = tag == lang },
             )
@@ -209,7 +213,11 @@ private fun TabItem(me: Tab, icon: Ico, words: Words, now: Tab?, onTab: (Tab) ->
     ) {
         Glyph(icon, c, 26.dp)
         Spacer(Modifier.height(4.dp))
-        Text(label, color = c, fontSize = 14.sp, lineHeight = 17.sp, textAlign = TextAlign.Center, maxLines = 2,
+        // A tab is ~70 dp wide: past 1.15x text, "Settings" broke mid-word ("Setting / s"). The label stops
+        // growing at 1.15x (the icon and the screen's own text still follow the phone's size).
+        val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val k = if (fs > 1.15f) 1.15f / fs else 1f
+        Text(label, color = c, fontSize = 14.sp * k, lineHeight = 17.sp * k, textAlign = TextAlign.Center, maxLines = 2,
             style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp))
     }
 }

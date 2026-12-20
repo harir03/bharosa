@@ -49,13 +49,16 @@ data class ResultCard(
  * Kept in a ViewModel on the phone, so it outlives a rotation.
  */
 class UiStore {
-    var lang by mutableStateOf("te-IN")
+    /** English until the session reads the saved choice (a fresh install stays English). */
+    var lang by mutableStateOf("en-IN")
     var phase by mutableStateOf(Phase.IDLE)
     var cloud by mutableStateOf(false)
     /** The elder's name for the greeting, when known. */
     var name by mutableStateOf<String?>(null)
     /** What Bharosa is saying now (every spoken line is also shown). */
     var caption by mutableStateOf("")
+    /** Bharosa is saying a line or reading aloud now: the mic then stops it (barge-in), and Home says so. */
+    var speaking by mutableStateOf(false)
     /** Why voice can't work, when it can't. */
     var hint by mutableStateOf<String?>(null)
     /** Words heard so far, in the chosen script. */

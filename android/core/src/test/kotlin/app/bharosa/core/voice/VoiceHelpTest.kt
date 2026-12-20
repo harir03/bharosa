@@ -43,11 +43,16 @@ class VoiceHelpTest {
         assertTrue(VoiceHelp.checkLine(true, false, false, null, "hi-IN").endsWith("NONE (captions only)"))
     }
 
-    @Test fun startLanguageFollowsTheSavedChoiceThenThePhone() {
+    @Test fun startLanguageIsTheSavedChoiceElseEnglish() {
         assertEquals("en", VoiceHelp.startTag("en", "te"))
-        assertEquals("hi", VoiceHelp.startTag(null, "hi"))
+        assertEquals("te", VoiceHelp.startTag("te-IN", "en"))
+        assertEquals("hi", VoiceHelp.startTag("hi", "te"))
+        // A fresh install (nothing saved) starts in English, whatever the phone's language.
+        assertEquals("en", VoiceHelp.startTag(null, "hi"))
+        assertEquals("en", VoiceHelp.startTag(null, "te"))
         assertEquals("en", VoiceHelp.startTag(null, "en"))
-        assertEquals("te", VoiceHelp.startTag(null, "fr"))
-        assertEquals("te", VoiceHelp.startTag("xx", "fr"))
+        assertEquals("en", VoiceHelp.startTag(null, "fr"))
+        assertEquals("en", VoiceHelp.startTag("xx", "fr"))
+        assertEquals("en", VoiceHelp.DEFAULT_TAG)
     }
 }

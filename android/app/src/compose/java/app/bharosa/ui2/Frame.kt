@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.bharosa.core.ui.Phase
 import app.bharosa.ui2.kit.BottomBar
 import app.bharosa.ui2.kit.LocalLang
@@ -29,7 +30,9 @@ import app.bharosa.ui2.theme.blueprint
 fun Frame(s: UiStore, a: UiActions, tab: Tab?, onTab: (Tab) -> Unit, showBar: Boolean, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalLang provides s.lang) {
         Box(Modifier.fillMaxSize().blueprint()) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // While a result sheet is up, TalkBack reads only the sheet (the screen behind is dimmed and can't be pressed).
+            val behind = if (s.result != null) Modifier.clearAndSetSemantics { } else Modifier
+            Column(Modifier.fillMaxSize().safeDrawingPadding().then(behind)) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { content() }
                 if (showBar) {
                     if (tab == Tab.HOME) MicCaption(s, a)

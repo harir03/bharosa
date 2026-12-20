@@ -58,5 +58,6 @@ object LucideIcons : IconSource {
         Ico.IMAGE -> Lucide.drawable.lucide_ic_image
         Ico.DOWNLOAD -> Lucide.drawable.lucide_ic_download
         Ico.PEOPLE -> Lucide.drawable.lucide_ic_users
+        Ico.RETRY -> Lucide.drawable.lucide_ic_rotate_cw
     }
 }

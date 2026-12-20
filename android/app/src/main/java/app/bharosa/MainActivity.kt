@@ -74,7 +74,7 @@ import java.util.concurrent.TimeUnit
  */
 class MainActivity : Activity() {
 
-    private var lang = Lang.TE
+    private var lang = Lang.EN
     private lateinit var voices: VoiceSet
     /** voices.input.engineFor(lang), read when the language changes, after a listen and on resume. */
     private var engine = "?"
@@ -180,7 +180,7 @@ class MainActivity : Activity() {
 
     // ---- voice problems, said where the person can see them (19 Dec) ------
 
-    /** The saved language, else the phone's own when it is te, hi or en, else Telugu. */
+    /** The saved language, else English (a fresh install starts in English). */
     private fun savedLang(): Lang {
         val tag = VoiceHelp.startTag(getSharedPreferences("ui", MODE_PRIVATE).getString("lang", null), java.util.Locale.getDefault().language)
         return Lang.entries.first { it.tag.startsWith(tag) }

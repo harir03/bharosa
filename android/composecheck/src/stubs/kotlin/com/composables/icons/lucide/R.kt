@@ -36,5 +36,6 @@ object R {
         const val lucide_ic_image = 128
         const val lucide_ic_download = 129
         const val lucide_ic_users = 130
+        const val lucide_ic_rotate_cw = 131
     }
 }
