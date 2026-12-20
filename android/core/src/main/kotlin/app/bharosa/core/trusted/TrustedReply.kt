@@ -22,6 +22,11 @@ data class AskRecord(
     /** The app whose screen was checked, for Block (it explains how in that app). */
     val pkg: String,
     val atMillis: Long,
+    /**
+     * The messaging app Bharosa opened for the ask (WhatsApp, or the phone's SMS app).
+     * Only that app's notifications can be the answer (review 20 Dec); empty: none can.
+     */
+    val via: String = "",
 )
 
 object TrustedReply {
@@ -32,31 +37,40 @@ object TrustedReply {
 
     fun encode(r: AskRecord): String =
         "{\"name\":${Step.jsonString(r.name)},\"relation\":${Step.jsonString(r.relation)},\"digits\":${Step.jsonString(r.digits)}," +
-            "\"pkg\":${Step.jsonString(r.pkg)},\"at\":${r.atMillis}}"
+            "\"pkg\":${Step.jsonString(r.pkg)},\"at\":${r.atMillis},\"via\":${Step.jsonString(r.via)}}"
 
     /** Never throws: anything unreadable is null. */
     fun decode(s: String?): AskRecord? {
         val m = runCatching { Json.parse(s ?: return null) as? Map<*, *> }.getOrNull() ?: return null
         val name = (m["name"] as? String)?.takeIf { it.isNotBlank() } ?: return null
         val at = (m["at"] as? Number)?.toLong() ?: return null
-        return AskRecord(name, m["relation"] as? String ?: "OTHER", m["digits"] as? String ?: "", m["pkg"] as? String ?: "", at)
+        return AskRecord(name, m["relation"] as? String ?: "OTHER", m["digits"] as? String ?: "", m["pkg"] as? String ?: "", at, m["via"] as? String ?: "")
     }
 
     /**
-     * True when a message from [sender] is the asked person's answer: within
-     * [WINDOW_MS] of the ask, and the sender is that person (a word of their
-     * saved name, or their number's last ten digits when the phone shows only
-     * the number). In a group the message's own sender is the part before the comma.
+     * True when a message from [sender], posted by the app [fromPkg], is the asked
+     * person's answer: within [WINDOW_MS] of the ask, posted by the messaging app
+     * Bharosa opened for the ask ([AskRecord.via]; any other app, or an app that
+     * copies the name into its own notification, never counts), and the sender is
+     * that person: their number's last ten digits when the phone shows a number,
+     * else their whole saved name (the contact's name, which WhatsApp and the SMS
+     * app show for a saved contact), word for word in any order. One word of the
+     * name is not enough ("Ravi" for "Ravi Kumar", "Kumar Sir"), and a WhatsApp
+     * profile name of someone not in contacts ("~Ravi Kumar") never counts. In a
+     * group the message's own sender is the part before the comma.
+     * Review 20 Dec: before, any app and any one word of the name counted.
      */
-    fun fromAsked(sender: String?, r: AskRecord, nowMs: Long): Boolean {
+    fun fromAsked(sender: String?, fromPkg: String?, r: AskRecord, nowMs: Long): Boolean {
         if (sender.isNullOrBlank() || nowMs < r.atMillis || nowMs - r.atMillis > WINDOW_MS) return false
+        if (r.via.isBlank() || fromPkg != r.via) return false
         val who = sender.substringBefore(',').trim()
+        if (who.startsWith("~") || who.contains(" ~")) return false
         val digits = who.filter { it.isDigit() }
         val mine = r.digits.filter { it.isDigit() }
-        if (digits.length >= 10 && mine.length >= 10) return digits.takeLast(10) == mine.takeLast(10)
-        val said = Matcher.normalize(who).split(' ').filter { it.isNotEmpty() }.toSet()
-        val name = Matcher.normalize(r.name).split(' ').filter { it.length >= 3 && Relation.inText(it) == null }
-        return name.isNotEmpty() && name.any { it in said }
+        if (digits.length >= 10) return mine.length >= 10 && digits.takeLast(10) == mine.takeLast(10)
+        val said = Matcher.normalize(who).split(' ').filter { it.isNotEmpty() }.sorted()
+        val name = Matcher.normalize(r.name).split(' ').filter { it.isNotEmpty() }.sorted()
+        return name.isNotEmpty() && said == name
     }
 
     private val SAFE_NEGATED = listOf("not a scam", "not scam", "no scam", "isn't a scam", "isnt a scam", "is not a scam", "not fake", "not a fraud",

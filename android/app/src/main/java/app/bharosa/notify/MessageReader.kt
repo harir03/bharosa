@@ -103,7 +103,7 @@ class MessageReader : NotificationListenerService() {
             val note = n.notification ?: return
             if ((note.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
             val (sender, text) = senderAndText(note)
-            if (text.isNullOrBlank() || !app.bharosa.core.trusted.TrustedReply.fromAsked(sender, rec, System.currentTimeMillis())) return
+            if (text.isNullOrBlank() || !app.bharosa.core.trusted.TrustedReply.fromAsked(sender, n.packageName, rec, System.currentTimeMillis())) return
             // Any code in it is hidden, as in every message passed on (core TrustedMessage.quote).
             app.bharosa.access.BharosaAccess.showReply(rec, app.bharosa.core.trusted.TrustedMessage.quote(text).take(400))
         } catch (_: RuntimeException) { }

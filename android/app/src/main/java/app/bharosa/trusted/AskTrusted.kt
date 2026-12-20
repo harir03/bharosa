@@ -246,7 +246,12 @@ class AskTrusted(private val act: Context) {
     private fun opened(p: TrustedPerson, index: Int, photo: Boolean, ch: Channel, lang: String): Outcome {
         lastAsked = index
         // Who was asked and when (no message words), so their reply can show over the app (core TrustedReply).
-        store.saveAsk(app.bharosa.core.trusted.AskRecord(p.name, p.relation.name, p.digits, checkedPkg, System.currentTimeMillis()))
+        // The messaging app opened is kept too: only its notifications can be the reply (review 20 Dec).
+        val via = when (ch) {
+            Channel.WHATSAPP -> whatsApp(act)
+            Channel.SMS -> try { android.provider.Telephony.Sms.getDefaultSmsPackage(act) } catch (_: RuntimeException) { null }
+        }.orEmpty()
+        store.saveAsk(app.bharosa.core.trusted.AskRecord(p.name, p.relation.name, p.digits, checkedPkg, System.currentTimeMillis(), via))
         return Outcome.Opened(p, index, TrustedMessage.ready(p, lang), TrustedMessage.logLine(p, photo, ch))
     }
 
