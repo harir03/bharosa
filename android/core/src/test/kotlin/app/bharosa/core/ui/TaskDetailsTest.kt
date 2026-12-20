@@ -27,4 +27,10 @@ class TaskDetailsTest {
         val none = TaskDetails.rows(TaskDetails.Inputs(emptyList(), 5.0, null, null, null, null, null, 1, "Gemini (cloud AI)", 12.34)).associate { it.label to it.value }
         assertEquals("?", none["BATTERY"]); assertEquals("?", none["HEAT"]); assertEquals("12.3", none["TOKENS/S"]); assertEquals("1", none["NETWORK CALLS"])
     }
+
+    @Test fun tokensPerSecondFromTheModelsRateSaysWhenItIsAnEstimate() {
+        val rate = app.bharosa.core.model.TokenRate.of("Ringing is off. Shall I turn it on?", 500.0, "test")!!
+        val rows = TaskDetails.rows(TaskDetails.Inputs(steps, 900.0, null, null, null, null, null, 0, "Gemma", rate.perSecond, rate.estimated)).associate { it.label to it.value }
+        assertEquals(String.format(java.util.Locale.US, "%.1f", rate.perSecond) + " (estimate)", rows["TOKENS/S"])
+    }
 }

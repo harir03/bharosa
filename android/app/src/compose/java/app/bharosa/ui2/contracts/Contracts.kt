@@ -32,11 +32,24 @@ interface TrustedPeople {
     fun move(id: String, up: Boolean)
     fun remove(id: String)
     /**
-     * Opens WhatsApp or SMS with [message] (and the screenshot or photo, when there is one)
-     * ready for [person]. Never sends: the elder presses Send. False when it could not open.
+     * Opens WhatsApp (with the photo, when there is one) or SMS with a message about
+     * [check] ready for [person]; null [person] is "someone else" (the next one after the
+     * last asked, else the contact picker). [said]: a spoken "ask my son" picks the person
+     * instead. Never sends: the elder presses Send.
      */
-    fun prepareAsk(person: TrustedPerson, about: TrustedAsk.About, message: String): Boolean
+    fun ask(check: CheckOutcome, person: TrustedPerson?, said: String?, langTag: String): AskResult
+    /** "Ask my son", "beta se poocho": a sentence that asks someone on the list (or anyone) about a check. */
+    fun isAsk(said: String): Boolean
     fun observe(onChange: () -> Unit): Unsubscribe
+}
+
+/** What became of an ask: [say] is shown and said; [log] goes to the step log. */
+sealed interface AskResult {
+    val say: String
+    data class Opened(override val say: String, val log: String) : AskResult
+    /** Nobody on the list fits: the contact picker opened; the person picked is asked. */
+    data class PickContact(override val say: String) : AskResult
+    data class Failed(override val say: String) : AskResult
 }
 
 // ---- what I did -------------------------------------------------------------
@@ -56,8 +69,10 @@ data class FeedEntry(
 )
 
 interface ActivityFeed {
-    /** Newest first. */
+    /** Newest first: the last read of the log. */
     fun entries(limit: Int = 50): List<FeedEntry>
+    /** Read the log again (off the main thread); [observe] hears when it is read. */
+    fun refresh()
     fun undo(id: String)
     /** Opens the place the change was made (a Settings page, the alarm list). */
     fun open(id: String)
@@ -81,14 +96,45 @@ data class DownloadItem(
     val progress: Float? = null,
     /** "1.1 / 2.6 GB", "CONNECTED". */
     val detail: String? = null,
+    /** A line under the title: why it failed, or why this phone can't. */
+    val note: Words? = null,
+)
+
+/**
+ * The guided step on screen now (core/setup/OnboardingPlan's StepView): what is
+ * said and captioned, and its buttons. [key] is the permission row it is on, or
+ * "DOWNLOADS" on the downloads step.
+ */
+data class GuideCard(
+    val key: String,
+    val title: Words,
+    val caption: Words,
+    /** The big button ("Allow", "Open the setting", "Download everything", "Next"). */
+    val primary: Words?,
+    val again: Boolean,
+    val skip: Boolean,
+    /** The spoken picture guide, one line a picture (accessibility only). */
+    val picture: List<Words> = emptyList(),
 )
 
 interface OnboardingController {
     fun permissions(): List<PermissionItem>
-    /** Opens the right Settings page with the guide (ring, pointer, spoken step) for [key]. */
+    /** Opens the right Settings page or dialog with the guide (pointer, spoken step) for [key], then walks on to the next. */
     fun guide(key: String)
     fun downloads(langTag: String): List<DownloadItem>
+    /** Starts every download (the first press) or tries a failed one again. */
     fun startDownload(key: String)
+    /** The guided step showing now, or null when no guide runs. */
+    fun current(): GuideCard?
+    /** Which screen step the guide is on now (it moves on by itself when a permission comes on or downloads settle). */
+    fun step(): SetupStep?
+    /** The screen is on [step] now ([langTag] for what is said): the guide starts there. */
+    fun enter(step: SetupStep, langTag: String)
+    fun primary()
+    fun again()
+    fun skip()
+    /** One permission on its own (from Settings), with the guide; nothing after it. */
+    fun guideOne(key: String, langTag: String)
     /** Setup was finished once (the app opens on Home after this). */
     val finished: Boolean
     fun finish()
@@ -107,11 +153,27 @@ sealed interface Checked {
     data object Nothing : Checked
 }
 
-data class CheckOutcome(val about: TrustedAsk.About, val checked: Checked, val verdict: app.bharosa.core.ui.Verdict, val spoken: Words)
+/**
+ * A finished check. [scam] and [photo] are the raw results behind [verdict] (for a
+ * message to a trusted person); [photoBytes] stay in memory only while it can be sent.
+ */
+class CheckOutcome(
+    val about: TrustedAsk.About,
+    val checked: Checked,
+    val verdict: app.bharosa.core.ui.Verdict,
+    val spoken: Words,
+    val scam: app.bharosa.core.check.ScamCheck.Result? = null,
+    val photo: app.bharosa.core.check.AiCheck.Result? = null,
+    val atMillis: Long = System.currentTimeMillis(),
+)
 
 interface ScreenCheck {
-    /** Reads the app behind Bharosa and checks it for scam signs. */
-    fun checkScreen(done: (CheckOutcome) -> Unit)
+    /**
+     * Reads the app behind Bharosa and checks it: [ask] says for a scam, an AI picture
+     * or both ("is this real?"). False when it can't read other apps (the screen then
+     * falls back to a photo or a shared message).
+     */
+    fun checkScreen(ask: app.bharosa.core.check.ScreenAsk, done: (CheckOutcome) -> Unit): Boolean
     fun checkText(text: String, fromScreen: Boolean, done: (CheckOutcome) -> Unit)
     fun checkPhoto(bytes: ByteArray, fromScreen: Boolean, done: (CheckOutcome) -> Unit)
 }

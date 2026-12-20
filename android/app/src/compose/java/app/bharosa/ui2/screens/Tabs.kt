@@ -152,6 +152,7 @@ fun SettingsTab(s: UiStore, a: UiActions, openTrusted: () -> Unit) = Page(Screen
     if (ways) Column(Modifier.padding(start = 12.dp, top = 8.dp)) {
         RowCard(ScreenWords.WAY_SIDE_KEY.t(), onClick = { a.openAssistantSettings() }, trail = Ico.OPEN, modifier = Modifier.padding(bottom = 8.dp))
         RowCard(ScreenWords.WAY_TILE.t(), onClick = { a.openTileHelp() }, trail = Ico.OPEN, modifier = Modifier.padding(bottom = 8.dp))
+        RowCard(ScreenWords.WAY_WIDGET.t(), onClick = { a.pinWidget() }, trail = Ico.OPEN, modifier = Modifier.padding(bottom = 8.dp))
         RowCard(ScreenWords.WAY_BUBBLE.t(), onClick = { a.openBubbleSettings() }, trail = Ico.OPEN)
     }
     RowCard(ScreenWords.PERMISSIONS.t(), lead = Ico.SETTINGS, onClick = { a.rerunSetup() }, modifier = Modifier.padding(vertical = 8.dp))

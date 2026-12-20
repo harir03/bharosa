@@ -1,48 +1,59 @@
 package app.bharosa.ui2.app
 
-import android.Manifest
 import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.AlarmClock
-import android.provider.ContactsContract
-import android.provider.Settings
-import android.speech.tts.TextToSpeech
+import android.os.Handler
+import android.os.Looper
 import app.bharosa.Lang
+import app.bharosa.Recipes
 import app.bharosa.core.RecipeId
+import app.bharosa.core.access.pick
 import app.bharosa.core.check.AiCheck
 import app.bharosa.core.check.ScamCheck
-import app.bharosa.core.flow.Parts
-import app.bharosa.core.flow.VoiceClaims
+import app.bharosa.core.check.ScreenAsk
+import app.bharosa.core.check.ScreenVerdict
+import app.bharosa.core.fix.Tri
+import app.bharosa.core.flow.ActivityLog
 import app.bharosa.core.flow.Words
-import app.bharosa.core.ui.ActivityLog
+import app.bharosa.core.setup.ItemState
+import app.bharosa.core.setup.PlanStep
+import app.bharosa.core.setup.PlanWords
+import app.bharosa.core.setup.SetupId
+import app.bharosa.core.setup.SetupItem
+import app.bharosa.core.setup.SetupItems
+import app.bharosa.core.setup.SetupWords
+import app.bharosa.core.setup.StepView
+import app.bharosa.core.trusted.Relation
 import app.bharosa.core.ui.CheckVerdict
+import app.bharosa.core.ui.ScreenWords
 import app.bharosa.core.ui.TrustedAsk
-import app.bharosa.model.CloudEngine
-import app.bharosa.model.PickedModel
+import app.bharosa.setup.PhoneProbe
+import app.bharosa.trusted.AskTrusted
+import app.bharosa.trusted.ContactPick
 import app.bharosa.ui.FirstRun
 import app.bharosa.ui2.contracts.ActivityFeed
+import app.bharosa.ui2.contracts.AskResult
 import app.bharosa.ui2.contracts.Channel
 import app.bharosa.ui2.contracts.CheckOutcome
 import app.bharosa.ui2.contracts.Checked
 import app.bharosa.ui2.contracts.DownloadItem
 import app.bharosa.ui2.contracts.DownloadState
 import app.bharosa.ui2.contracts.FeedEntry
+import app.bharosa.ui2.contracts.GuideCard
 import app.bharosa.ui2.contracts.OnboardingController
 import app.bharosa.ui2.contracts.PermissionItem
 import app.bharosa.ui2.contracts.ScreenCheck
+import app.bharosa.ui2.contracts.SetupStep
 import app.bharosa.ui2.contracts.TrustedPeople
 import app.bharosa.ui2.contracts.TrustedPerson
 import app.bharosa.ui2.contracts.Unsubscribe
 import java.io.File
 
 /*
- * Simple adapters so the new screens run today. Each one is meant to be
- * replaced by the full part another worker builds, through the same contract
- * (ui2/contracts/Contracts.kt). Phone-only, untested.
+ * The new screens' contracts (ui2/contracts/Contracts.kt) over the full parts:
+ * "What I did" over ui/ActivityFeed, guided setup over setup/OnboardingController
+ * (cursor guide, SetupRunner downloads), trusted people over trusted/AskTrusted,
+ * and the screen check over access/BharosaAccess.checkScreen. Phone-only, untested.
  */
 
 /** Listeners for an adapter, called on the main thread. */
@@ -52,231 +63,376 @@ private class Listeners {
     fun fire() = all.toList().forEach { it() }
 }
 
+private fun Tri.words() = Words(en, hi, te)
+
+// ---- what I did ----------------------------------------------------------------------
+
 /**
- * "What I did" over files/steps.jsonl (core/ui/ActivityLog). Undo is offered on
- * the newest change only, while the Flow can still undo it; Open goes to the
- * Settings page or app where the change was made.
+ * "What I did today" (ui/ActivityFeed over files/steps.jsonl): changes, pages
+ * opened, warnings, refusals and messages prepared, newest first. Undo goes
+ * through the flow's own undo (a change over 30 minutes old asks a yes first);
+ * Open runs the recipe again, which asks a yes before it opens the page.
+ * The log is read off the main thread; [entries] gives the last read.
  */
-class StepLogFeed(private val ctx: Context, private val file: File, private val canUndoNow: () -> Boolean) : ActivityFeed {
-    var onUndo: () -> Unit = {}
+class FeedAdapter(file: File, canUndo: () -> Boolean, undo: () -> Unit, private val rerun: (RecipeId) -> Unit) : ActivityFeed {
+    private val feed = app.bharosa.ui.ActivityFeed(file, canUndo, undo)
     private val listeners = Listeners()
-    private var last: List<ActivityLog.Entry> = emptyList()
+    private val main = Handler(Looper.getMainLooper())
+    private var rows: List<app.bharosa.ui.ActivityFeed.Row> = emptyList()
+    private var shown: List<FeedEntry> = emptyList()
 
-    private fun id(e: ActivityLog.Entry) = "${e.atMillis}-${e.request}"
+    private fun id(e: ActivityLog.Entry) = "${e.atMillis}:${e.kind}:${e.recipe}"
 
-    override fun entries(limit: Int): List<FeedEntry> {
-        val lines = tail(file, TAIL_BYTES)
-        last = ActivityLog.parse(lines, limit)
-        val newestChange = last.firstOrNull { it.changed }
-        return last.map { e ->
-            val id = e.recipe?.let { runCatching { RecipeId.valueOf(it) }.getOrNull() }
-            FeedEntry(
-                id = id(e), atMillis = e.atMillis,
-                title = id?.let { Parts.NAMES[it] } ?: Words(e.heard ?: "—", e.heard ?: "—", e.heard ?: "—"),
-                heard = e.heard, status = ActivityLog.status(e.ending), changed = e.changed,
-                canUndo = e === newestChange && e === last.first() && canUndoNow(),
-                canOpen = id != null && place(id) != null,
-            )
+    override fun entries(limit: Int): List<FeedEntry> = shown.take(limit)
+
+    override fun refresh() {
+        feed.load(Lang.EN) { r ->
+            rows = r
+            shown = r.map { row ->
+                val e = row.entry
+                val label = e.recipe?.let { runCatching { RecipeId.valueOf(it) }.getOrNull() }?.let { Recipes.labels[it] }?.let { Words(it.en, it.hi, it.te) }
+                FeedEntry(id(e), e.atMillis, ActivityLog.title(e, label), e.heard, ActivityLog.status(e),
+                    changed = e.kind == ActivityLog.Kind.CHANGED && !e.undone, canUndo = row.canUndo, canOpen = row.canOpen)
+            }
+            listeners.fire()
         }
     }
 
-    override fun undo(id: String) { if (last.firstOrNull()?.let(::id) == id) onUndo(); listeners.fire() }
+    override fun undo(id: String) {
+        val row = rows.firstOrNull { id(it.entry) == id } ?: return
+        feed.undo(row)
+        // The undo is written to the log on its own thread; read it again once it is there.
+        main.postDelayed({ refresh() }, 600)
+    }
 
     override fun open(id: String) {
-        val e = last.firstOrNull { id(it) == id } ?: return
-        val r = e.recipe?.let { runCatching { RecipeId.valueOf(it) }.getOrNull() } ?: return
-        val i = place(r) ?: return
-        try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) { } catch (_: SecurityException) { }
+        val row = rows.firstOrNull { id(it.entry) == id } ?: return
+        feed.openTarget(row)?.let(rerun)
     }
 
     override fun observe(onChange: () -> Unit): Unsubscribe = listeners.add(onChange)
-
-    /** The last [bytes] of the log as lines (the log only grows), dropping the first, cut line. */
-    private fun tail(f: File, bytes: Long): List<String> = try {
-        if (!f.isFile) emptyList() else java.io.RandomAccessFile(f, "r").use { r ->
-            val start = (r.length() - bytes).coerceAtLeast(0)
-            r.seek(start)
-            val buf = ByteArray((r.length() - start).toInt())
-            r.readFully(buf)
-            String(buf, Charsets.UTF_8).lines().let { if (start > 0) it.drop(1) else it }
-        }
-    } catch (_: Exception) { emptyList() }
-
-    private companion object { const val TAIL_BYTES = 512L * 1024 }
-
-    /** Where a change of this kind can be seen and changed by hand. */
-    private fun place(id: RecipeId): Intent? = when (id) {
-        RecipeId.CALLS_SILENT, RecipeId.VOLUME_UP, RecipeId.APP_NOTIFICATIONS -> Intent(Settings.ACTION_SOUND_SETTINGS)
-        RecipeId.TEXT_TOO_SMALL, RecipeId.SCREEN_DIM -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
-        RecipeId.DATA_SAVER -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
-        RecipeId.MESSAGES_LATE -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-        RecipeId.PHONE_FULL -> Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
-        RecipeId.SET_ALARM -> Intent(AlarmClock.ACTION_SHOW_ALARMS)
-        RecipeId.CALENDAR_ADD -> Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/${System.currentTimeMillis()}"))
-        else -> null
-    }
 }
 
+// ---- guided setup ----------------------------------------------------------------------
+
 /**
- * Setup with no pointer: each permission opens its page (the full controller
- * from the onboarding worker adds the guided cursor). Downloads: the phone's
- * voice per language, the offline model file, and whether cloud AI is on.
+ * Setup over the cursor-guided onboarding (setup/OnboardingController,
+ * core/setup/OnboardingPlan). The permissions step walks the permissions one
+ * by one: each is said and captioned, its page or dialog opens with the
+ * pointer on the switch (once the accessibility service is on), and it moves
+ * on by itself when Android reports it granted. The downloads step runs
+ * setup/SetupRunner (the phone's own services fetch everything) with real
+ * progress. The screen's own steps stay the frame; the guide moves the
+ * screen on when it finishes a step by itself ([step]).
  */
-class BasicSetup(private val act: Activity, private val hasVoice: (Lang) -> Boolean?) : OnboardingController {
+class GuidedSetup(
+    private val act: Activity,
+    /** Shows and says one line (the session's caption and voice). */
+    private val speak: (String) -> Unit,
+    /** The Gemma file finished downloading. */
+    private val onModelFile: (File) -> Unit,
+) : OnboardingController {
     private val listeners = Listeners()
+    private var ctl: app.bharosa.setup.OnboardingController? = null
+    private var view: StepView? = null
+    private var items: SetupItems? = null
+    private var lang = "te"
+    /** While true the guide's lines are not said (a start that is followed at once by a button press). */
+    private var muted = false
+    /** [guideOne]: the one step guided; the guide ends when it leaves it. */
+    private var only: PlanStep? = null
 
-    override fun permissions(): List<PermissionItem> = listOf(
-        PermissionItem("mic", Words("Microphone", "माइक्रोफ़ोन", "మైక్రోఫోన్"), VoiceClaims.MIC_WHY, FirstRun.hasMic(act), false),
-        PermissionItem("dnd", Words("Do Not Disturb access", "डू नॉट डिस्टर्ब की अनुमति", "డూ నాట్ డిస్టర్బ్ అనుమతి"),   // needs native check
-            Words("So Bharosa can make calls ring again.", "ताकि भरोसा कॉल की घंटी वापस ला सके।", "కాల్స్ మళ్ళీ మోగేలా చేయడానికి."), FirstRun.hasDndAccess(act), false),   // needs native check
-        PermissionItem("write", Words("Change system settings", "सिस्टम सेटिंग बदलना", "సిస్టమ్ సెట్టింగ్‌లు మార్చడం"),   // needs native check
-            Words("For bigger letters and a brighter screen.", "बड़े अक्षर और तेज़ रोशनी के लिए।", "పెద్ద అక్షరాలు, ఎక్కువ వెలుతురు కోసం."), FirstRun.canWriteSettings(act), false),   // needs native check
-        PermissionItem("access", Words("Press switches for you", "आपके लिए बटन दबाना", "మీ కోసం స్విచ్‌లు నొక్కడం"),   // needs native check
-            Words("Accessibility: after your yes, Bharosa presses one switch. Optional.", "सुलभता: आपकी हाँ के बाद भरोसा एक बटन दबाता है। ज़रूरी नहीं।", "యాక్సెసిబిలిటీ: మీ అవును తర్వాత భరోసా ఒక స్విచ్ నొక్కుతుంది. తప్పనిసరి కాదు."),   // needs native check
-            app.bharosa.access.BharosaAccess.enabledInSettings(act), true),
-        PermissionItem("calendar", Words("Calendar (read only)", "कैलेंडर (सिर्फ़ पढ़ना)", "క్యాలెండర్ (చదవడానికి మాత్రమే)"),   // needs native check
-            Words("To check a visit you added was saved. Optional.", "जोड़ी हुई मुलाक़ात सेव हुई या नहीं, यह देखने के लिए। ज़रूरी नहीं।", "చేర్చిన అపాయింట్‌మెంట్ సేవ్ అయిందో చూడడానికి. తప్పనిసరి కాదు."),   // needs native check
-            FirstRun.canReadCalendar(act), true),
-    )
-
-    override fun guide(key: String) {
-        when (key) {
-            "mic" -> act.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), Session.REQ_MIC + 50)
-            "calendar" -> act.requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), Session.REQ_MIC + 51)
-            "dnd" -> open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-            "write" -> open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + act.packageName)))
-            "access" -> open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
+    private fun stepOf(p: PlanStep): SetupStep = when {
+        p == PlanStep.LANGUAGE -> SetupStep.LANGUAGE
+        p.perm != null -> SetupStep.PERMISSIONS
+        p == PlanStep.DOWNLOADS -> SetupStep.DOWNLOADS
+        p == PlanStep.TRUSTED_PEOPLE -> SetupStep.TRUSTED
+        else -> SetupStep.DONE
     }
 
-    override fun downloads(langTag: String): List<DownloadItem> {
-        val langs = Lang.entries.map { l ->
-            val v = hasVoice(l)
-            DownloadItem("voice-${l.tag}", Words("${l.label} voice", "${l.label} आवाज़", "${l.label} గొంతు"),   // needs native check
-                when (v) { true -> DownloadState.DONE; false -> DownloadState.WAITING; null -> DownloadState.NOT_ON_PHONE })
-        }
-        val gemma = PickedModel(act).there
-        val cloud = CloudEngine.enabled(act)
-        return langs + listOf(
-            DownloadItem("gemma", Words("Offline AI (Gemma)", "ऑफ़लाइन AI (जेम्मा)", "ఆఫ్‌లైన్ AI (జెమ్మా)"), if (gemma) DownloadState.DONE else DownloadState.WAITING),
-            DownloadItem("cloud", Words("Cloud AI (uses internet)", "क्लाउड AI (इंटरनेट)", "క్లౌడ్ AI (ఇంటర్నెట్)"), if (cloud) DownloadState.DONE else DownloadState.NOT_ON_PHONE, null, if (cloud) "ON" else "OFF"),
+    private fun begin(at: PlanStep, quiet: Boolean, one: PlanStep? = null) {
+        end()
+        only = one
+        var made: app.bharosa.setup.OnboardingController? = null
+        val c = app.bharosa.setup.OnboardingController(act, lang,
+            speak = { line ->
+                val o = only
+                if (!muted && (o == null || made?.plan?.current == o)) speak(line)
+            },
+            show = { v, it -> made?.let { m -> shown(m, v, it) } },
+            finish = {},
+            onModelFile = onModelFile,
+            startAt = at,
         )
+        made = c
+        ctl = c
+        muted = quiet
+        try { c.start() } finally { muted = false }
     }
 
-    override fun startDownload(key: String) {
-        when {
-            key.startsWith("voice-") -> open(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA), Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
-            key == "gemma" -> open(PickedModel(act).browserIntent())
+    private fun shown(c: app.bharosa.setup.OnboardingController, v: StepView, it: SetupItems?) {
+        if (c !== ctl) return
+        view = v
+        if (it != null) items = it
+        val o = only
+        if (o != null && v.step != o) {
+            // One permission on its own: it came on (or was skipped); say so, and stop here.
+            if (o.perm?.let { p -> PhoneProbe.granted(act, p) } == true) speak(PlanWords.granted(o).pick(lang))
+            end()
         }
-    }
-
-    override val finished: Boolean get() = FirstRun.done(act)
-    override fun finish() { FirstRun.markDone(act); listeners.fire() }
-    override fun observe(onChange: () -> Unit): Unsubscribe = listeners.add(onChange)
-
-    private fun open(vararg intents: Intent) {
-        for (i in intents) try { act.startActivity(i); return } catch (_: ActivityNotFoundException) { } catch (_: SecurityException) { }
-    }
-}
-
-/**
- * Trusted people picked from the phone's contacts (the picker grants read
- * access to the one number picked; no contacts permission). Kept in this
- * app's preferences, never sent anywhere. Asking opens WhatsApp or SMS with
- * the message ready; the person presses Send.
- */
-class ContactsTrusted(private val act: Activity) : TrustedPeople {
-    private val listeners = Listeners()
-    private val prefs = act.getSharedPreferences("trusted", Context.MODE_PRIVATE)
-    private class Row(val p: TrustedPerson, val number: String)
-
-    private fun rows(): List<Row> = prefs.getString("people", "").orEmpty().lines().filter { it.isNotBlank() }.mapNotNull { l ->
-        val f = l.split('\t')
-        if (f.size < 5) null else Row(TrustedPerson(f[0], f[1], f[2].ifBlank { null }, runCatching { Channel.valueOf(f[3]) }.getOrDefault(Channel.SMS)), f[4])
-    }
-
-    private fun save(r: List<Row>) {
-        prefs.edit().putString("people", r.joinToString("\n") { listOf(it.p.id, clean(it.p.name), clean(it.p.relation.orEmpty()), it.p.channel.name, clean(it.number)).joinToString("\t") }).apply()
         listeners.fire()
     }
 
-    private fun clean(s: String) = s.replace('\t', ' ').replace('\n', ' ')
-
-    override fun list(): List<TrustedPerson> = rows().map { it.p }
-
-    override fun addFromContacts() {
-        try { @Suppress("DEPRECATION") act.startActivityForResult(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), Session.REQ_CONTACT) }
-        catch (_: ActivityNotFoundException) { }
+    private fun end() {
+        ctl?.destroy()
+        ctl = null
+        view = null
+        only = null
     }
 
-    /** The picker's answer: the name and number of one phone entry. WhatsApp when it is installed, else SMS. */
-    fun onPicked(uri: Uri?) {
-        uri ?: return
-        val cols = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
-        val (name, number) = try {
-            act.contentResolver.query(uri, cols, null, null, null)?.use { c -> if (c.moveToFirst()) (c.getString(0) ?: "") to (c.getString(1) ?: "") else null }
-        } catch (_: Exception) { null } ?: return
-        if (number.isBlank()) return
-        val wa = try { act.packageManager.getPackageInfo("com.whatsapp", 0); true } catch (_: PackageManager.NameNotFoundException) { false }
-        save(rows() + Row(TrustedPerson(System.currentTimeMillis().toString(), name.ifBlank { number }, null, if (wa) Channel.WHATSAPP else Channel.SMS), number))
+    override fun permissions(): List<PermissionItem> {
+        val p = PhoneProbe.read(act)
+        return PlanStep.entries.filter { it.perm != null && it.perm !in p.unavailable }.map {
+            PermissionItem(it.name, PlanWords.title(it).words(), PlanWords.why(it).words(), it.perm in p.granted, it.optional)
+        }
+    }
+
+    override fun guide(key: String) {
+        val step = runCatching { PlanStep.valueOf(key) }.getOrNull() ?: return
+        val perm = step.perm ?: return
+        if (PhoneProbe.granted(act, perm)) return
+        val c = ctl
+        if (c != null && only == null && c.plan.current == step) { c.primary(); return }
+        // Straight to that step: its intro is not said; the page opens with its own line.
+        begin(step, quiet = true)
+        ctl?.primary()
+    }
+
+    override fun guideOne(key: String, langTag: String) {
+        val step = runCatching { PlanStep.valueOf(key) }.getOrNull() ?: return
+        val perm = step.perm ?: return
+        if (PhoneProbe.granted(act, perm)) return
+        lang = langTag.take(2)
+        begin(step, quiet = true, one = step)
+        ctl?.primary()
+    }
+
+    override fun enter(step: SetupStep, langTag: String) {
+        lang = langTag.take(2)
+        val now = ctl?.plan?.current?.let(::stepOf)
+        if (only == null && now == step) { listeners.fire(); return }
+        when (step) {
+            SetupStep.PERMISSIONS -> {
+                val p = PhoneProbe.read(act)
+                val waiting = PlanStep.entries.firstOrNull { it.perm != null && it.perm !in p.granted && it.perm !in p.unavailable }
+                if (waiting == null) { end(); speak(ScreenWords.ALL_ALLOWED.get(lang)) } else begin(waiting, quiet = false)
+            }
+            SetupStep.DOWNLOADS -> begin(PlanStep.DOWNLOADS, quiet = false)
+            else -> end()
+        }
+        listeners.fire()
+    }
+
+    override fun step(): SetupStep? = if (only != null) null else ctl?.plan?.current?.let(::stepOf)
+
+    override fun current(): GuideCard? {
+        val v = view ?: return null
+        if (ctl == null || only != null || (v.step.perm == null && v.step != PlanStep.DOWNLOADS)) return null
+        return GuideCard(v.step.name, v.title.words(), v.caption.words(), v.primary?.words(), v.showAgain, v.showSkip, v.picture.map { it.words() })
+    }
+
+    override fun primary() { ctl?.primary() }
+    override fun again() { ctl?.again() }
+    override fun skip() { ctl?.skip() }
+
+    override fun downloads(langTag: String): List<DownloadItem> {
+        val list = items
+        return SetupId.entries.map { id ->
+            val i = list?.get(id) ?: SetupItem(id)
+            val line = SetupWords.line(i).words()
+            val state = when (i.state) {
+                ItemState.UNKNOWN, ItemState.CHECKING, ItemState.WORKING -> DownloadState.RUNNING
+                ItemState.NEEDED -> DownloadState.WAITING
+                ItemState.READY, ItemState.DONE -> DownloadState.DONE
+                ItemState.FAILED -> DownloadState.FAILED
+                ItemState.NOT_POSSIBLE, ItemState.SKIPPED -> DownloadState.NOT_ON_PHONE
+            }
+            val note = when (i.state) {
+                ItemState.FAILED, ItemState.NOT_POSSIBLE, ItemState.SKIPPED, ItemState.CHECKING, ItemState.UNKNOWN -> line
+                ItemState.WORKING -> line.takeIf { i.progress == null }
+                else -> null
+            }
+            DownloadItem(id.name, SetupWords.label(id).words(), state, i.progress, null, note)
+        }
+    }
+
+    /** "Download everything" was pressed on this downloads step. */
+    val downloadsStarted: Boolean get() = ctl?.plan?.let { it.current == PlanStep.DOWNLOADS && it.downloadsStarted } == true
+
+    override fun startDownload(key: String) {
+        if (ctl?.plan?.current != PlanStep.DOWNLOADS) begin(PlanStep.DOWNLOADS, quiet = true)
+        val c = ctl ?: return
+        if (!c.plan.downloadsStarted) c.primary()
+        else runCatching { SetupId.valueOf(key) }.getOrNull()?.let { c.retry(it) }
+    }
+
+    override val finished: Boolean get() = FirstRun.done(act)
+    override fun finish() { end(); FirstRun.markDone(act); listeners.fire() }
+    override fun observe(onChange: () -> Unit): Unsubscribe = listeners.add(onChange)
+
+    // From the activity.
+    fun resume() { ctl?.resume() }
+    fun permissionResult(requestCode: Int) { ctl?.permissionResult(requestCode) }
+    fun destroy() = end()
+}
+
+// ---- trusted people ----------------------------------------------------------------------
+
+/**
+ * Trusted people over trusted/AskTrusted: the list in its store (on the phone
+ * only), picked with the system contact picker (no contacts permission), and
+ * the ask: WhatsApp with the photo when there is one, else SMS, addressed to
+ * the person. The elder reads it and presses Send; nothing is sent here.
+ */
+class TrustedAdapter(private val act: Activity, private val langTag: () -> String) : TrustedPeople {
+    private val asker = AskTrusted(act)
+    private val listeners = Listeners()
+    /** A check to ask about once the contact picker gives a person. */
+    private var afterPick: CheckOutcome? = null
+    /** The ask that waited for the picker, once it is opened. */
+    var onAsked: (AskResult) -> Unit = {}
+
+    private fun people() = asker.store.load().people
+
+    override fun list(): List<TrustedPerson> = people().map { p ->
+        TrustedPerson(p.waNumber, p.name, if (p.relation == Relation.OTHER) null else p.relation.say.get(langTag()),
+            if (p.channel == app.bharosa.core.trusted.Channel.WHATSAPP) Channel.WHATSAPP else Channel.SMS)
+    }
+
+    private fun index(id: String) = people().indexOfFirst { it.waNumber == id }
+
+    override fun addFromContacts() { afterPick = null; pick() }
+
+    private fun pick(): Boolean = try {
+        @Suppress("DEPRECATION") act.startActivityForResult(ContactPick.intent(), ContactPick.REQ); true
+    } catch (_: RuntimeException) { false }
+
+    /** The contact picker's answer (ContactPick.REQ). */
+    fun onPicked(data: Intent?) {
+        val wanted = afterPick
+        afterPick = null
+        val p = ContactPick.person(act, data) ?: return
+        val list = asker.store.add(p)
+        listeners.fire()
+        val check = wanted?.takeIf { fresh(it) } ?: return
+        val what = what(check) ?: return
+        val i = list.people.indexOfFirst { it.waNumber == p.waNumber }.coerceAtLeast(0)
+        onAsked(result(asker.open(list.people[i], i, what, langTag())))
     }
 
     override fun move(id: String, up: Boolean) {
-        val r = rows().toMutableList()
-        val i = r.indexOfFirst { it.p.id == id }
-        val j = if (up) i - 1 else i + 1
-        if (i < 0 || j !in r.indices) return
-        r[i] = r[j].also { r[j] = r[i] }
-        save(r)
+        val i = index(id)
+        if (i < 0) return
+        asker.store.move(i, if (up) i - 1 else i + 1)
+        listeners.fire()
     }
 
-    override fun remove(id: String) = save(rows().filter { it.p.id != id })
+    override fun remove(id: String) {
+        val i = index(id)
+        if (i < 0) return
+        asker.store.remove(i)
+        listeners.fire()
+    }
 
-    override fun prepareAsk(person: TrustedPerson, about: TrustedAsk.About, message: String): Boolean {
-        val n = rows().firstOrNull { it.p.id == person.id }?.number ?: return false
-        val digits = n.filter { it.isDigit() || it == '+' }
-        val i = when (person.channel) {
-            // WhatsApp's own send link, handled inside WhatsApp: the chat opens with the text typed in, not sent.
-            Channel.WHATSAPP -> Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?phone=${digits.trimStart('+')}&text=${Uri.encode(message)}")).setPackage("com.whatsapp")
-            Channel.SMS -> Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$digits")).putExtra("sms_body", message)
+    override fun isAsk(said: String): Boolean = app.bharosa.core.trusted.TrustedAsk.isAsk(said, asker.store.load())
+
+    override fun ask(check: CheckOutcome, person: TrustedPerson?, said: String?, langTag: String): AskResult {
+        val what = what(check) ?: return AskResult.Failed(check.spoken.get(langTag))
+        val o = when {
+            said != null -> asker.askBySaying(said, what, langTag)
+            person != null -> index(person.id).let { i -> if (i < 0) asker.askFirst(what, langTag) else asker.open(people()[i], i, what, langTag) }
+            else -> asker.askSomeoneElse(what, langTag)
         }
-        return try { act.startActivity(i); true } catch (_: ActivityNotFoundException) { false }
+        if (o is AskTrusted.Outcome.PickContact) {
+            afterPick = check
+            if (!pick()) { afterPick = null; return AskResult.Failed(o.say) }
+        }
+        return result(o)
+    }
+
+    private fun result(o: AskTrusted.Outcome): AskResult = when (o) {
+        is AskTrusted.Outcome.Opened -> AskResult.Opened(o.say, o.log)
+        is AskTrusted.Outcome.PickContact -> AskResult.PickContact(o.say)
+        is AskTrusted.Outcome.Failed -> AskResult.Failed(o.say)
+    }
+
+    private fun fresh(c: CheckOutcome) = System.currentTimeMillis() - c.atMillis < AskTrusted.FRESH_MS
+
+    /** What the message is about: the words checked, or the picture (sent along on WhatsApp). Null when nothing was read. */
+    private fun what(c: CheckOutcome): AskTrusted.What? = when (val k = c.checked) {
+        is Checked.Message -> AskTrusted.What.Text(k.text, c.scam, c.atMillis)
+        // A picture goes along up to 8 MB (it is saved once for WhatsApp to read); a bigger one is described instead.
+        is Checked.Photo -> AskTrusted.What.Photo(k.bytes?.takeIf { it.size <= MAX_ASK_PHOTO_BYTES }, c.photo, c.atMillis)
+        Checked.Nothing -> if (c.about == TrustedAsk.About.AI_PHOTO && c.photo != null) AskTrusted.What.Photo(null, c.photo, c.atMillis) else null
     }
 
     override fun observe(onChange: () -> Unit): Unsubscribe = listeners.add(onChange)
+
+    private companion object { const val MAX_ASK_PHOTO_BYTES = 8 * 1024 * 1024 }
 }
 
+// ---- scam check and AI-or-not ---------------------------------------------------------------
+
 /**
- * The scam check and AI-or-not through core/check, as MainActivity does them:
- * the checklist first, then the on-phone model's opinion ([opinion], blocking,
- * may be null) which can only add a warning. The screen behind Bharosa is read
- * through the accessibility service; a screen with a password field is not read.
+ * The checks: another app's screen through the accessibility service
+ * (BharosaAccess.checkScreen: its words through the scam checklist and, with
+ * Gemma on the phone, one screenshot for its look, which can only add a
+ * warning); a shared message through the checklist and the model's one-word
+ * opinion ([opinion], blocking, may be null); a photo's AI labels. [note]
+ * writes each result's readout to the step log (never the words).
  */
-class BasicCheck(private val act: Activity, private val opinion: (String) -> ScamCheck.Verdict?) : ScreenCheck {
-    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+class CheckAdapter(
+    private val act: Activity,
+    private val langTag: () -> String,
+    private val opinion: (String) -> ScamCheck.Verdict?,
+    private val note: (String) -> Unit,
+) : ScreenCheck {
+    private val main = Handler(Looper.getMainLooper())
 
-    override fun checkScreen(done: (CheckOutcome) -> Unit) {
-        val fw = app.bharosa.access.BharosaAccess.frontWords()
-        when {
-            fw == null -> done(nothing(ScamCheck.NOTHING_TO_READ))
-            fw.privateScreen || fw.text == null -> done(nothing(ScamCheck.PRIVATE_SCREEN))
-            else -> checkText(fw.text, fromScreen = true, done = done)
+    override fun checkScreen(ask: ScreenAsk, done: (CheckOutcome) -> Unit): Boolean =
+        app.bharosa.access.BharosaAccess.checkScreen(ask, langTag(), allowCloudImage = false, returnToBharosa = true) { v ->
+            v.scam?.let { note("${it.readout} · on the screen of ${v.pkg}") }
+            note(v.readout)
+            if (!act.isDestroyed) done(outcome(v))
         }
-    }
 
-    private fun nothing(w: Words) = CheckOutcome(TrustedAsk.About.SCAM, Checked.Nothing,
-        app.bharosa.core.ui.Verdict(app.bharosa.core.ui.ScreenWords.CANT_CHECK, app.bharosa.core.ui.Tone.PLAIN, listOf(w)), w)
+    private fun outcome(v: ScreenVerdict) = CheckOutcome(
+        about = if (v.ask == ScreenAsk.AI_IMAGE) TrustedAsk.About.AI_PHOTO else TrustedAsk.About.SCAM,
+        checked = v.text?.let { Checked.Message(it, fromScreen = true) } ?: Checked.Nothing,
+        verdict = CheckVerdict.of(v), spoken = v.say, scam = v.scam, photo = v.labels,
+    )
 
     override fun checkText(text: String, fromScreen: Boolean, done: (CheckOutcome) -> Unit) {
         val rules = ScamCheck.check(text)
         Thread {
-            val r = ScamCheck.withModel(rules, try { opinion(text) } catch (_: Exception) { null })
-            main.post { if (!act.isDestroyed) done(CheckOutcome(TrustedAsk.About.SCAM, Checked.Message(text, fromScreen), CheckVerdict.of(r), ScamCheck.words(r))) }
+            val said = try { opinion(text) } catch (_: Exception) { null }
+            val r = ScamCheck.withModel(rules, said)
+            main.post {
+                note("${r.readout} · from ${if (fromScreen) "the screen" else "a shared message"} · " + if (said != null) "the model on this phone said $said" else "checklist only")
+                if (!act.isDestroyed) done(CheckOutcome(TrustedAsk.About.SCAM, Checked.Message(text, fromScreen), CheckVerdict.of(r), ScamCheck.words(r), scam = r))
+            }
         }.start()
     }
 
     override fun checkPhoto(bytes: ByteArray, fromScreen: Boolean, done: (CheckOutcome) -> Unit) {
         val r = AiCheck.check(bytes)
-        done(CheckOutcome(TrustedAsk.About.AI_PHOTO, Checked.Photo(bytes, fromScreen), CheckVerdict.of(r), AiCheck.words(r)))
+        note("${r.readout} · ${bytes.size / 1024} KB picture, read on this phone")
+        done(CheckOutcome(TrustedAsk.About.AI_PHOTO, Checked.Photo(bytes, fromScreen), CheckVerdict.of(r), AiCheck.words(r), photo = r))
     }
+
+    /** "I can't see other apps yet": the screen check's answer when the accessibility service is off. */
+    fun needsAccess(ask: ScreenAsk) = CheckOutcome(
+        if (ask == ScreenAsk.AI_IMAGE) TrustedAsk.About.AI_PHOTO else TrustedAsk.About.SCAM, Checked.Nothing,
+        app.bharosa.core.ui.Verdict(ScreenWords.CANT_CHECK, app.bharosa.core.ui.Tone.PLAIN, listOf(ScreenWords.CHECK_NEEDS_ACCESS)),
+        ScreenWords.CHECK_NEEDS_ACCESS)
 }

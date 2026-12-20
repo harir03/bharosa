@@ -2,6 +2,7 @@ package app.bharosa.core.ui
 
 import app.bharosa.core.check.AiCheck
 import app.bharosa.core.check.ScamCheck
+import app.bharosa.core.check.ScreenVerdict
 import app.bharosa.core.flow.Words
 
 /**
@@ -32,5 +33,22 @@ object CheckVerdict {
         AiCheck.Verdict.EDITED_WITH_AI -> Verdict(ScreenWords.EDITED_AI, Tone.WARN, listOfNotNull(EDIT_LABEL, tool(r.tool)))
         AiCheck.Verdict.CREDENTIALS_NO_AI, AiCheck.Verdict.NO_LABEL -> Verdict(ScreenWords.NO_AI_LABEL, Tone.PLAIN, listOf(LOST, ScreenWords.STILL_ASK))
         AiCheck.Verdict.NOT_AN_IMAGE -> Verdict(ScreenWords.CANT_CHECK, Tone.PLAIN, listOf(AiCheck.words(r)))
+    }
+
+    /**
+     * A check of another app's screen (core/check/ScreenJudge): its own title,
+     * the tone from its level, and as reasons the scam signs found (else the
+     * scam line) followed by the AI line, when one was asked for.
+     */
+    fun of(v: ScreenVerdict): Verdict {
+        val tone = when (v.level) {
+            ScreenVerdict.Level.DANGER -> Tone.BAD
+            ScreenVerdict.Level.CAREFUL -> Tone.WARN
+            ScreenVerdict.Level.NO_SIGNS, ScreenVerdict.Level.CANNOT_READ -> Tone.PLAIN
+        }
+        val signs = v.scam?.signs.orEmpty().map { it.say }
+        // With a scam result the first line is its spoken paragraph; the signs say the same, shorter.
+        val reasons = if (signs.isNotEmpty()) signs + v.lines.drop(1) else v.lines
+        return Verdict(v.title, tone, reasons)
     }
 }

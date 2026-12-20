@@ -179,4 +179,28 @@ object ScreenWords {
 
     /** "Ask Ravi (son)", or "Ask Ravi" when no relation is saved. */
     val ASK_NAMED = Words("Ask %s", "%s से पूछो", "%sని అడుగు")                                         // needs native check
+
+    // Wiring of the full parts (20 Dec). Hindi and Telugu: needs native check.
+    val WAY_WIDGET = Words("Home-screen button: Ask Bharosa", "होम स्क्रीन बटन: भरोसा से पूछो", "హోమ్ స్క్రీన్ బటన్: భరోసాను అడుగు")   // needs native check
+    val WIDGET_HELP = Words(
+        "Touch and hold an empty part of your home screen, tap Widgets, find Bharosa, and drag it onto the screen.",
+        "होम स्क्रीन की ख़ाली जगह को दबाकर रखिए, विजेट दबाइए, भरोसा ढूँढिए और उसे स्क्रीन पर खींचिए।",                  // needs native check
+        "హోమ్ స్క్రీన్‌లో ఖాళీ చోట నొక్కి పట్టుకోండి, విడ్జెట్స్ నొక్కండి, భరోసాను వెతికి స్క్రీన్‌పైకి లాగండి.")           // needs native check
+    val CHECK_NEEDS_ACCESS = Words(
+        "I can't see other apps yet. Share the message to Bharosa, or turn on Bharosa in Settings, Accessibility, and ask me again.",
+        "मैं अभी दूसरे ऐप नहीं देख सकता। मैसेज भरोसा पर शेयर कीजिए, या सेटिंग, सुलभता में भरोसा चालू करके फिर पूछिए।",       // needs native check
+        "నేను ఇంకా ఇతర యాప్‌లను చూడలేను. మెసేజ్‌ను భరోసాకు షేర్ చేయండి, లేదా సెట్టింగ్స్, యాక్సెసిబిలిటీలో భరోసాను ఆన్ చేసి మళ్ళీ అడగండి.") // needs native check
+    val STOPPED = Words("Stopped.", "रोक दिया।", "ఆపేశాను.")                                                         // needs native check
+    val LET_GO = Words("Listening. Let go when you're done.", "सुन रहा हूँ। बोलकर छोड़ दीजिए।", "వింటున్నాను. చెప్పాక వదలండి.") // needs native check
+    val READING = Words("Reading it aloud. Say stop to stop.", "पढ़कर सुना रहा हूँ। रोकने के लिए 'रुको' कहिए।",
+        "చదివి వినిపిస్తున్నాను. ఆపాలంటే 'ఆపు' అనండి.")                                                                // needs native check
+    val CODE_HIDDEN = Words("a code", "एक कोड", "ఒక కోడ్")                                                           // needs native check
+    val READ_MESSAGES_STOPPED = Words("I won't read your messages aloud any more.",
+        "अब मैं आपके संदेश नहीं पढ़ूँगा।", "ఇక మీ సందేశాలు చదవను.")                                                     // needs native check
+    val READ_MESSAGES_ACCESS = Words(
+        "One more step: on the next page, turn on Bharosa so it can see new messages.",
+        "एक कदम और: अगले पेज पर भरोसा चालू कीजिए ताकि वह नए संदेश देख सके।",                                             // needs native check
+        "ఇంకో అడుగు: తర్వాతి పేజీలో భరోసాను ఆన్ చేయండి, అప్పుడు కొత్త సందేశాలు చూడగలదు.")                            // needs native check
+    val AGAIN = Words("Again", "फिर से", "మళ్ళీ")                                                                    // needs native check
+    val ALL_ALLOWED = Words("Everything is allowed. Tap Next.", "सब कुछ चालू है। आगे दबाइए।", "అన్నీ అనుమతించారు. తర్వాత నొక్కండి.") // needs native check
 }

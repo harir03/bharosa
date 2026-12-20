@@ -34,7 +34,8 @@ fun Frame(s: UiStore, a: UiActions, tab: Tab?, onTab: (Tab) -> Unit, showBar: Bo
                 if (showBar) {
                     if (tab == Tab.HOME) MicCaption(s, a)
                     BottomBar(tab, { onTab(it) }) {
-                        MicButton(listening = s.phase == Phase.LISTENING, onStart = { a.micStart() }, onFinish = { a.micFinish() })
+                        MicButton(listening = s.phase == Phase.LISTENING, onStart = { a.micStart() }, onFinish = { a.micFinish() },
+                            onHush = { a.hush() }, onHolding = { a.holding(it) })
                     }
                 }
             }

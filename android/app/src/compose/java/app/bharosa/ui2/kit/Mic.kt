@@ -50,24 +50,42 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.bharosa.core.flow.Words
-import app.bharosa.core.ui.MicGesture
+import app.bharosa.core.voice.HoldToTalk
+import kotlinx.coroutines.withTimeoutOrNull
 import app.bharosa.core.ui.ScreenWords
 import app.bharosa.ui2.theme.Ink
 import app.bharosa.ui2.theme.Size
 
 /**
- * The big white mic. Tap: listening starts and carries on until the person stops
- * talking or taps again (it shows a Stop square then). Hold: push to talk,
- * listening finishes on release (core/ui/MicGesture decides). TalkBack's double
- * tap acts as a tap.
+ * The big white mic (core/voice/HoldToTalk decides). Press: Bharosa stops
+ * talking first (barge-in) and listening starts at once. Let go after a hold:
+ * what was heard is sent. A short tap: listening goes on until the person
+ * stops talking; a tap while listening ends it and keeps what was heard (it
+ * shows a Stop square then). TalkBack's double tap toggles listening.
  */
 @Composable
-fun MicButton(listening: Boolean, onStart: () -> Unit, onFinish: () -> Unit, size: Dp = 84.dp) {
+fun MicButton(
+    listening: Boolean,
+    onStart: () -> Unit,
+    onFinish: () -> Unit,
+    size: Dp = 84.dp,
+    onHush: () -> Unit = {},
+    onHolding: (Boolean) -> Unit = {},
+) {
     val now by rememberUpdatedState(listening)
     val start by rememberUpdatedState(onStart)
     val finish by rememberUpdatedState(onFinish)
+    val hush by rememberUpdatedState(onHush)
+    val hold by rememberUpdatedState(onHolding)
+    val logic = remember { HoldToTalk() }
     val label = (if (listening) ScreenWords.STOP else ScreenWords.MIC).t()
     val halo = if (listening) 0.14f else 0.06f
+    fun run(a: HoldToTalk.Act) = when (a) {
+        HoldToTalk.Act.HUSH -> hush()
+        HoldToTalk.Act.START -> start()
+        HoldToTalk.Act.SEND, HoldToTalk.Act.STOP -> finish()
+        HoldToTalk.Act.KEEP -> {}
+    }
     Box(
         Modifier.size(size + 36.dp)
             .drawBehind {
@@ -78,7 +96,7 @@ fun MicButton(listening: Boolean, onStart: () -> Unit, onFinish: () -> Unit, siz
                 role = Role.Button
                 contentDescription = label
                 onClick(label) {
-                    if (MicGesture.onPress(now) == MicGesture.Act.START) start() else finish()
+                    if (now) finish() else { hush(); start() }
                     true
                 }
             },
@@ -88,11 +106,18 @@ fun MicButton(listening: Boolean, onStart: () -> Unit, onFinish: () -> Unit, siz
             Modifier.size(size).clip(CircleShape).background(Ink.White)
                 .pointerInput(Unit) {
                     detectTapGestures(onPress = {
-                        val wasListening = now
-                        val t0 = System.currentTimeMillis()
-                        if (MicGesture.onPress(wasListening) == MicGesture.Act.START) start()
-                        tryAwaitRelease()
-                        if (MicGesture.onRelease(wasListening, System.currentTimeMillis() - t0) == MicGesture.Act.FINISH) finish()
+                        // Speaking is not known here: HUSH is always asked for, and the session stops only what talks.
+                        val acts = logic.down(System.currentTimeMillis(), now, speaking = true)
+                        if (acts.isEmpty()) return@detectTapGestures
+                        acts.forEach(::run)
+                        var released = withTimeoutOrNull(logic.holdMs) { tryAwaitRelease() }
+                        if (released == null) {
+                            if (logic.holding(System.currentTimeMillis())) hold(true)
+                            released = tryAwaitRelease()
+                            hold(false)
+                        }
+                        val t = System.currentTimeMillis()
+                        (if (released) logic.up(t) else logic.cancel(t))?.let(::run)
                     })
                 },
             contentAlignment = Alignment.Center,

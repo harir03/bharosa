@@ -28,6 +28,8 @@ object TaskDetails {
         val answeredBy: String,
         /** Measured decode speed, when the engine reports one. */
         val tokensPerSecond: Double?,
+        /** [tokensPerSecond] counts estimated tokens (core/model/TokenRate), not ones the engine reported. */
+        val tokensEstimated: Boolean = false,
     )
 
     /** Total ms per stage, in the order the stages first happened; stages with no time are left out. */
@@ -51,6 +53,6 @@ object TaskDetails {
         i.ram?.let { add(Row("RAM", Readout.ram(it).removePrefix("RAM: "))) }
         add(Row("NETWORK CALLS", i.networkCalls.toString()))
         add(Row("ANSWERED BY", i.answeredBy))
-        add(Row("TOKENS/S", i.tokensPerSecond?.let { String.format(Locale.US, "%.1f", it) } ?: "not measured"))
+        add(Row("TOKENS/S", i.tokensPerSecond?.let { String.format(Locale.US, "%.1f", it) + if (i.tokensEstimated) " (estimate)" else "" } ?: "not measured"))
     }
 }
