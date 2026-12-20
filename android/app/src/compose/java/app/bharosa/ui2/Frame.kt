@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -28,7 +29,7 @@ import app.bharosa.ui2.theme.blueprint
 fun Frame(s: UiStore, a: UiActions, tab: Tab?, onTab: (Tab) -> Unit, showBar: Boolean, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalLang provides s.lang) {
         Box(Modifier.fillMaxSize().blueprint()) {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { content() }
                 if (showBar) {
                     if (tab == Tab.HOME) MicCaption(s, a)
@@ -37,7 +38,7 @@ fun Frame(s: UiStore, a: UiActions, tab: Tab?, onTab: (Tab) -> Unit, showBar: Bo
                     }
                 }
             }
-            s.result?.let { ResultSheet(s, it, a) }
+            s.result?.let { Box(Modifier.fillMaxSize().safeDrawingPadding()) { ResultSheet(s, it, a) } }
         }
     }
 }

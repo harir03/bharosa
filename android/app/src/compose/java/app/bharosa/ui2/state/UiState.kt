@@ -76,6 +76,8 @@ class UiStore {
     var downloads by mutableStateOf<List<DownloadItem>>(emptyList())
     /** The app opens on setup until it is finished once. */
     var setupDone by mutableStateOf(false)
+    /** A screen the session wants shown (a route name); the navigation clears it once shown. */
+    var route by mutableStateOf<String?>(null)
 }
 
 /** What the screens can ask for. The session does the work; nothing here changes the phone without a yes. */

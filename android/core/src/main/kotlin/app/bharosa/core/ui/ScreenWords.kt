@@ -159,6 +159,24 @@ object ScreenWords {
         "मैं मैसेज तैयार करके चैट खोलूँगा। भेजें आप दबाइए।",                                    // needs native check
         "మెసేజ్ సిద్ధం చేసి చాట్ తెరుస్తాను. పంపు మీరే నొక్కండి.")                                 // needs native check
 
+    // Said while Bharosa works in other apps, or when it can't (same as the old screen's lines; Settings instead of the menu).
+    val DRIVING = Words(
+        "I'm doing it on the screen now. Watch the bar at the top: press Do it for each step, or Stop.",
+        "मैं अभी स्क्रीन पर कर रहा हूँ। ऊपर की पट्टी देखिए: हर कदम के लिए 'करो' दबाइए, या रोकें।",          // needs native check
+        "ఇప్పుడు స్క్రీన్‌పై చేస్తున్నాను. పైన ఉన్న పట్టీ చూడండి: ప్రతి అడుగుకు 'చెయ్యి' నొక్కండి, లేదా ఆపు.")  // needs native check
+    val NEED_ACCESS = Words(
+        "To do things inside apps, turn on Bharosa in Settings, Accessibility. Open Settings here, then Permissions.",
+        "ऐप के अंदर काम करने के लिए सेटिंग, सुलभता में भरोसा चालू कीजिए। यहाँ सेटिंग, फिर अनुमतियाँ खोलिए।",          // needs native check
+        "యాప్‌లలో పనులు చేయడానికి సెట్టింగ్స్, యాక్సెసిబిలిటీలో భరోసాను ఆన్ చేయండి. ఇక్కడ సెట్టింగ్స్, తర్వాత అనుమతులు తెరవండి.")  // needs native check
+    val PICK_PHOTO = Words(
+        "Pick the photo you want me to check.",
+        "जिस फ़ोटो को जाँचना है उसे चुनिए।",                                                   // needs native check
+        "చూడాల్సిన ఫోటోను ఎంచుకోండి.")                                                         // needs native check
+    val TILE_HELP = Words(
+        "Swipe down from the top twice, press the pencil, and drag Ask Bharosa into your tiles.",
+        "ऊपर से दो बार नीचे खींचिए, पेंसिल दबाइए, और 'भरोसा से पूछो' को अपनी टाइलों में खींचिए।",          // needs native check
+        "పై నుండి రెండుసార్లు కిందికి లాగండి, పెన్సిల్ నొక్కండి, 'భరోసాను అడుగు'ను మీ టైల్స్‌లోకి లాగండి.")    // needs native check
+
     /** "Ask Ravi (son)", or "Ask Ravi" when no relation is saved. */
     val ASK_NAMED = Words("Ask %s", "%s से पूछो", "%sని అడుగు")                                         // needs native check
 }

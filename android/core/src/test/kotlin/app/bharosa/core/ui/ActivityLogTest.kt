@@ -38,4 +38,12 @@ class ActivityLogTest {
         val lines = (1..10).flatMap { listOf(heard(it * 10L, "r$it"), meter(it * 10L + 1, it, "TORCH_ON", "DONE")) }
         assertEquals(listOf("r10", "r9", "r8"), ActivityLog.parse(lines, limit = 3).map { it.heard })
     }
+
+    @Test fun everyEndingHasAStatusInThreeLanguages() {
+        for (e in app.bharosa.core.flow.Ending.entries) {
+            val w = ActivityLog.status(e.name)
+            assertTrue(w.en.isNotBlank() && w.hi.isNotBlank() && w.te.isNotBlank(), e.name)
+        }
+        assertEquals("You said no", ActivityLog.status("DECLINED").en)
+    }
 }
