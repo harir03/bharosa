@@ -54,6 +54,7 @@
         <activity
             android:name="app.bharosa.ui2.app.ComposeMainActivity"
             android:exported="true"
+            android:theme="@style/Bharosa.Paper"
             android:configChanges="fontScale|density|uiMode|locale|layoutDirection|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"

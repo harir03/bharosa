@@ -32,6 +32,12 @@ import app.bharosa.core.voice.VoiceOption
 import app.bharosa.core.voice.VoiceWords
 import app.bharosa.ui2.contracts.VoiceListState
 import app.bharosa.ui2.kit.Eyebrow
+import app.bharosa.ui2.kit.Headline
+import app.bharosa.ui2.kit.PlusBox
+import app.bharosa.ui2.kit.Segmented
+import app.bharosa.ui2.kit.overPaper
+import app.bharosa.ui2.theme.Size
+import androidx.compose.ui.draw.drawBehind
 import app.bharosa.ui2.kit.Glyph
 import app.bharosa.ui2.kit.Ico
 import app.bharosa.ui2.kit.PrimaryButton
@@ -67,11 +73,10 @@ fun ColumnScope.VoiceChoices(s: UiStore, a: UiActions) {
             Spacer(Modifier.height(12.dp))
             Eyebrow(VoiceWords.SPEED.t(), modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(8.dp))
-            // One under another: side by side, "Normal" with its tick was cut to "Norma" (and Hindi at big text more so).
-            for (p in SpeechPace.entries) {
-                LangButton(p.words.t(), p == v.pace) { a.choosePace(p) }
-                Spacer(Modifier.height(8.dp))
-            }
+            // One strip, the chosen speed filled ink (no tick, so "Normal" is not cut; words may take two lines).
+            val paces = SpeechPace.entries
+            Segmented(paces.map { it.words.t() }, paces.indexOf(v.pace), { a.choosePace(paces[it]) })
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -79,25 +84,25 @@ fun ColumnScope.VoiceChoices(s: UiStore, a: UiActions) {
 /** One voice: its number, a plain note, Play, and Use this voice (a tick and "Chosen" once it is the one). */
 @Composable
 private fun VoiceCard(o: VoiceOption, chosen: Boolean, playing: Boolean, a: UiActions) {
-    // Chosen: a white edge, as the chosen language is shown.
+    // Chosen: a blue edge and a blue tick, as the draft; the others a quiet rule.
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(Radius).background(if (chosen) Ink.Raised2 else Ink.Raised.copy(alpha = 0.92f))
-            .border(if (chosen) 2.dp else 1.dp, if (chosen) Ink.White else Ink.Line, Radius).padding(16.dp)
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).background(Ink.Raised)
+            .border(if (chosen) 2.dp else 1.dp, if (chosen) Ink.Blue else Ink.Line2).padding(16.dp)
             .semantics { selected = chosen },
     ) {
         Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-            Text(o.label.t(), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.weight(1f))
-            if (chosen) { Glyph(Ico.CHECK, Ink.Green); Spacer(Modifier.width(6.dp)); Eyebrow(VoiceWords.CHOSEN.t(), color = Ink.Green) }
+            Text(o.label.t(), style = MaterialTheme.typography.titleLarge.copy(fontFamily = MaterialTheme.typography.titleMedium.fontFamily, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = Ink.Text, modifier = Modifier.weight(1f))
+            if (chosen) { Glyph(Ico.CHECK, Ink.Blue); Spacer(Modifier.width(6.dp)); Eyebrow(VoiceWords.CHOSEN.t(), color = Ink.Blue) }
             else if (playing) Glyph(Ico.SPEAKER, Ink.Muted)
         }
         o.note?.let { Text(it.t(), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted) }
         Spacer(Modifier.height(10.dp))
         // One height for both: "Use this voice" takes two lines and Play stood shorter beside it.
         Row(Modifier.height(IntrinsicSize.Min)) {
-            SecondaryButton(VoiceWords.PLAY.t(), onClick = { a.playVoice(o.name) }, modifier = Modifier.weight(1f).fillMaxHeight(), icon = Ico.SPEAKER)
+            SecondaryButton(VoiceWords.PLAY.t(), onClick = { a.playVoice(o.name) }, modifier = Modifier.weight(1f).fillMaxHeight(), icon = Ico.PLAY, arrow = false)
             if (!chosen) {
                 Spacer(Modifier.width(10.dp))
-                SecondaryButton(VoiceWords.USE.t(), onClick = { a.chooseVoice(o.name) }, modifier = Modifier.weight(1f).fillMaxHeight())
+                SecondaryButton(VoiceWords.USE.t(), onClick = { a.chooseVoice(o.name) }, modifier = Modifier.weight(1f).fillMaxHeight(), arrow = false)
             }
         }
     }
@@ -105,9 +110,7 @@ private fun VoiceCard(o: VoiceOption, chosen: Boolean, playing: Boolean, a: UiAc
 
 @Composable
 private fun NoVoice(line: String, canGet: Boolean, a: UiActions) {
-    Column(
-        Modifier.fillMaxWidth().clip(Radius).background(Ink.Amber.copy(alpha = 0.06f)).border(1.dp, Ink.Amber.copy(alpha = 0.5f), Radius).padding(16.dp),
-    ) {
+    PlusBox(edge = Ink.Amber, fill = Ink.Amber.copy(alpha = 0.06f).overPaper()) {
         Text(line, style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
         if (canGet) {
             Spacer(Modifier.height(12.dp))
@@ -121,16 +124,20 @@ private fun NoVoice(line: String, canGet: Boolean, a: UiActions) {
 fun VoiceScreen(s: UiStore, a: UiActions, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(VoiceWords.VOICE.t(), onBack)
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(8.dp))
-            Text(VoiceWords.TITLE.t(), style = MaterialTheme.typography.headlineSmall, color = Ink.Text, modifier = Modifier.semantics { heading() })
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Size.Pad)) {
+            Spacer(Modifier.height(18.dp))
+            Headline(VoiceWords.TITLE.t(), style = MaterialTheme.typography.headlineSmall)
             VoiceWords.TITLE.helper()?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted) }
             if (s.voice.state == VoiceListState.READY) { Spacer(Modifier.height(8.dp)); Text(VoiceWords.WHY.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted) }
             Spacer(Modifier.height(16.dp))
             VoiceChoices(s, a)
             Spacer(Modifier.height(20.dp))
         }
-        Column(Modifier.fillMaxWidth().padding(20.dp)) { PrimaryButton(ScreenWords.DONE_LABEL.t(), onClick = onBack) }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = Size.Rail).background(Ink.Page)
+                .drawBehind { drawLine(Ink.Line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx()) }
+                .padding(horizontal = Size.Pad - Size.Rail, vertical = 16.dp),
+        ) { PrimaryButton(ScreenWords.DONE_LABEL.t(), onClick = onBack) }
     }
 }
 

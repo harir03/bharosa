@@ -36,7 +36,8 @@ class MicBubble(private val ctx: Context) {
 
     private class Face(ctx: Context) : View(ctx) {
         private val d = ctx.resources.displayMetrics.density
-        private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(240, 0, 105, 92) }
+        // Bharosa blue, as the app's mic (the paper look, 20 Dec).
+        private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(245, 0x1d, 0x55, 0xe0) }
         private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3 * d; strokeCap = Paint.Cap.ROUND }
 

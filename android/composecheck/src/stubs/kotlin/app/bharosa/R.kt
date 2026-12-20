@@ -5,7 +5,11 @@
 package app.bharosa
 
 object R {
-    object font { const val geist_regular = 1; const val geist_medium = 2; const val geist_semibold = 3; const val geist_mono_regular = 4 }
+    object font {
+        const val inter_tight_bold = 1; const val inter_tight_extrabold = 2
+        const val inter_regular = 3; const val inter_medium = 4; const val inter_semibold = 5
+        const val jetbrains_mono_medium = 6
+    }
     object drawable { const val ic_bharosa = 10 }
     object string { const val app_name = 20 }
 }

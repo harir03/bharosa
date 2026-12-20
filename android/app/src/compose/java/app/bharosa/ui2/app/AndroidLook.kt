@@ -12,14 +12,21 @@ import app.bharosa.ui2.kit.IconSource
 import app.bharosa.ui2.theme.Fonts
 import com.composables.icons.lucide.R as Lucide
 
-/** Geist Sans and Mono from res/font (app/src/compose/res, OFL-1.1). Telugu and Hindi fall back to the phone's own fonts. */
-val GeistFonts = Fonts(
-    FontFamily(
-        Font(R.font.geist_regular, FontWeight.Normal),
-        Font(R.font.geist_medium, FontWeight.Medium),
-        Font(R.font.geist_semibold, FontWeight.SemiBold),
+/**
+ * Inter Tight (headlines), Inter (words) and JetBrains Mono (labels) from res/font
+ * (app/src/compose/res, OFL-1.1). Telugu and Hindi fall back to the phone's own fonts.
+ */
+val PaperFonts = Fonts(
+    display = FontFamily(
+        Font(R.font.inter_tight_bold, FontWeight.Bold),
+        Font(R.font.inter_tight_extrabold, FontWeight.ExtraBold),
     ),
-    FontFamily(Font(R.font.geist_mono_regular, FontWeight.Normal)),
+    sans = FontFamily(
+        Font(R.font.inter_regular, FontWeight.Normal),
+        Font(R.font.inter_medium, FontWeight.Medium),
+        Font(R.font.inter_semibold, FontWeight.SemiBold),
+    ),
+    mono = FontFamily(Font(R.font.jetbrains_mono_medium, FontWeight.Medium)),
 )
 
 /** Lucide icons from the com.composables:icons-lucide-android drawables. */
@@ -59,5 +66,7 @@ object LucideIcons : IconSource {
         Ico.DOWNLOAD -> Lucide.drawable.lucide_ic_download
         Ico.PEOPLE -> Lucide.drawable.lucide_ic_users
         Ico.RETRY -> Lucide.drawable.lucide_ic_rotate_cw
+        Ico.ARROW_RIGHT -> Lucide.drawable.lucide_ic_arrow_right
+        Ico.PLAY -> Lucide.drawable.lucide_ic_play
     }
 }

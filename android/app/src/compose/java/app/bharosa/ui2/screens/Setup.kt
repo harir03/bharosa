@@ -29,7 +29,14 @@ import app.bharosa.ui2.contracts.DownloadState
 import app.bharosa.ui2.contracts.GuideCard
 import app.bharosa.ui2.contracts.PermissionItem
 import app.bharosa.ui2.contracts.SetupStep
+import app.bharosa.ui2.kit.CapsText
 import app.bharosa.ui2.kit.Eyebrow
+import app.bharosa.ui2.kit.Hairline
+import app.bharosa.ui2.kit.Headline
+import app.bharosa.ui2.kit.PlusBox
+import app.bharosa.ui2.kit.overPaper
+import app.bharosa.ui2.theme.Size
+import androidx.compose.ui.draw.drawBehind
 import app.bharosa.ui2.kit.Glyph
 import app.bharosa.ui2.kit.Ico
 import app.bharosa.ui2.kit.LANGS
@@ -63,9 +70,9 @@ fun SetupScreen(s: UiStore, a: UiActions) {
     val n = step.ordinal + 1
     Column(Modifier.fillMaxSize()) {
         TopBar(ScreenWords.SETUP.t(), onBack = if (step != SetupStep.LANGUAGE) ({ a.setupGo(ORDER[step.ordinal - 1]) }) else null) {
-            Tag(ScreenWords.STEP_OF.get("en-IN").format(n, ORDER.size))
+            Tag(ScreenWords.STEP_OF.get("en-IN").format(n, ORDER.size), boxed = false)
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Size.Pad)) {
             when (step) {
                 SetupStep.LANGUAGE -> LanguageStep(s, a)
                 SetupStep.VOICE -> VoiceStep(s, a)
@@ -75,7 +82,14 @@ fun SetupScreen(s: UiStore, a: UiActions) {
                 SetupStep.DONE -> DoneStep()
             }
         }
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // The step's buttons over a rule, on paper. Next and Start are ink (the draft's setup); a step's
+        // own main action (Download everything) is blue.
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = Size.Rail).background(Ink.Page)
+                .drawBehind { drawLine(Ink.Line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx()) }
+                .padding(horizontal = Size.Pad - Size.Rail, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             val next = ORDER.getOrNull(step.ordinal + 1)
             when {
                 step == SetupStep.DONE -> PrimaryButton(ScreenWords.START.t(), onClick = { a.finishSetup() })
@@ -86,7 +100,7 @@ fun SetupScreen(s: UiStore, a: UiActions) {
                 }
                 step == SetupStep.DOWNLOADS -> {
                     val ready = s.downloads.none { it.state == DownloadState.RUNNING || it.state == DownloadState.WAITING }
-                    PrimaryButton((if (ready) ScreenWords.NEXT else ScreenWords.CONTINUE_WHEN_DONE).t(), onClick = { a.setupGo(next!!) }, enabled = ready)
+                    PrimaryButton((if (ready) ScreenWords.NEXT else ScreenWords.CONTINUE_WHEN_DONE).t(), onClick = { a.setupGo(next!!) }, enabled = ready, ink = true)
                     if (!ready) SecondaryButton(ScreenWords.SKIP.t(), onClick = { a.setupGo(next!!) })
                 }
                 step == SetupStep.PERMISSIONS -> {
@@ -96,20 +110,23 @@ fun SetupScreen(s: UiStore, a: UiActions) {
                     // The guide has its own Skip (this one permission); this one leaves the step, so it says so.
                     if (guiding) SecondaryButton((if (needed) ScreenWords.NEXT else ScreenWords.SKIP_REST).t(), onClick = { a.setupGo(next!!) })
                     else {
-                        PrimaryButton(ScreenWords.NEXT.t(), onClick = { a.setupGo(next!!) }, enabled = needed)
+                        PrimaryButton(ScreenWords.NEXT.t(), onClick = { a.setupGo(next!!) }, enabled = needed, ink = true)
                         if (!needed) SecondaryButton(ScreenWords.SKIP_REST.t(), onClick = { a.setupGo(next!!) })
                     }
                 }
-                next != null -> PrimaryButton(ScreenWords.NEXT.t(), onClick = { a.setupGo(next) })
+                next != null -> PrimaryButton(ScreenWords.NEXT.t(), onClick = { a.setupGo(next) }, ink = true)
             }
         }
     }
 }
 
+/** A step's headline in capitals, under the step's blue number "[02]" (the website's numbering; the header's cell says "STEP 2 OF 6"). */
 @Composable
-private fun Heading(title: String, sub: String?, why: String) {
-    Spacer(Modifier.height(16.dp))
-    Text(title, style = MaterialTheme.typography.displaySmall, color = Ink.Text, modifier = Modifier.semantics { heading() })
+private fun Heading(title: String, sub: String?, why: String, num: Int) {
+    Spacer(Modifier.height(18.dp))
+    Eyebrow("", num = num)
+    Spacer(Modifier.height(10.dp))
+    Headline(title)
     sub?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted) }
     // No line under the title (the voice step with no voice): no empty gap either.
     if (why.isNotBlank()) { Spacer(Modifier.height(8.dp)); Text(why, style = MaterialTheme.typography.bodyLarge, color = Ink.Muted) }
@@ -118,7 +135,7 @@ private fun Heading(title: String, sub: String?, why: String) {
 
 @Composable
 private fun ColumnScope.LanguageStep(s: UiStore, a: UiActions) {
-    Heading(ScreenWords.CHOOSE_LANGUAGE.t(), ScreenWords.CHOOSE_LANGUAGE.helper(), "")
+    Heading(ScreenWords.CHOOSE_LANGUAGE.t(), ScreenWords.CHOOSE_LANGUAGE.helper(), "", 1)
     for ((tag, label) in LANGS) {
         LangButton(label, tag == s.lang, Modifier.fillMaxWidth()) { a.chooseLang(tag) }
         Spacer(Modifier.height(10.dp))
@@ -129,17 +146,18 @@ private fun ColumnScope.LanguageStep(s: UiStore, a: UiActions) {
 @Composable
 private fun ColumnScope.VoiceStep(s: UiStore, a: UiActions) {
     Heading(app.bharosa.core.voice.VoiceWords.TITLE.t(), app.bharosa.core.voice.VoiceWords.TITLE.helper(),
-        if (s.voice.state == app.bharosa.ui2.contracts.VoiceListState.READY) app.bharosa.core.voice.VoiceWords.WHY.t() else "")
+        if (s.voice.state == app.bharosa.ui2.contracts.VoiceListState.READY) app.bharosa.core.voice.VoiceWords.WHY.t() else "", SetupStep.VOICE.ordinal + 1)
     VoiceChoices(s, a)
     Spacer(Modifier.height(12.dp))
 }
 
 @Composable
 private fun PermissionsStep(s: UiStore, a: UiActions) {
-    Heading(ScreenWords.ALLOW_TITLE.t(), ScreenWords.ALLOW_TITLE.helper(), ScreenWords.ALLOW_WHY.t())
+    Heading(ScreenWords.ALLOW_TITLE.t(), ScreenWords.ALLOW_TITLE.helper(), ScreenWords.ALLOW_WHY.t(), SetupStep.PERMISSIONS.ordinal + 1)
     val g = s.guide?.takeIf { g -> s.permissions.any { it.key == g.key } }
     g?.let { GuidePanel(it, a) }
     // The permission the guide is on is the panel above; listing it again (with its own Show me) was a second way to do one thing.
+    Hairline()
     for (p in s.permissions) if (p.key != g?.key) PermissionRow(p) { a.guide(p.key) }
 }
 
@@ -150,9 +168,10 @@ private fun PermissionsStep(s: UiStore, a: UiActions) {
  */
 @Composable
 private fun GuidePanel(g: GuideCard, a: UiActions) {
-    // The step on now: a white edge marks it as the one being done (the rows under it are the list).
-    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(Radius).background(Ink.Raised2).border(2.dp, Ink.Edge, Radius).padding(16.dp)) {
-        Text(g.title.t(), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.semantics { heading() })
+    // The step on now: the website's box with blue "+" corners and a blue edge, as the pointer's
+    // box on the settings page is blue (the rows under it are the list).
+    PlusBox(Modifier.padding(bottom = 18.dp), edge = Ink.Blue, thick = 1.5.dp) {
+        CapsText(g.title.t(), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(6.dp))
         Text(g.caption.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
         // The picture lines come numbered from core/setup/PlanWords ("1. …"); numbering them here too said "1. 1. …".
@@ -165,10 +184,10 @@ private fun GuidePanel(g: GuideCard, a: UiActions) {
         if (g.again || g.skip) {
             Spacer(Modifier.height(8.dp))
             Row {
-                if (g.again) SecondaryButton(GUIDE_AGAIN.t(), onClick = { a.guideAgain() }, modifier = Modifier.weight(1f))
+                if (g.again) SecondaryButton(GUIDE_AGAIN.t(), onClick = { a.guideAgain() }, modifier = Modifier.weight(1f), icon = Ico.SPEAKER, arrow = false)
                 if (g.again && g.skip) Spacer(Modifier.width(10.dp))
                 // The words the guide says ("…or tap Skip") name these buttons, so their labels come from the same place (PlanWords).
-                if (g.skip) SecondaryButton(GUIDE_SKIP.t(), onClick = { a.guideSkip() }, modifier = Modifier.weight(1f), color = Ink.Muted)
+                if (g.skip) SecondaryButton(GUIDE_SKIP.t(), onClick = { a.guideSkip() }, modifier = Modifier.weight(1f), color = Ink.Muted, arrow = false)
             }
         }
     }
@@ -176,7 +195,9 @@ private fun GuidePanel(g: GuideCard, a: UiActions) {
 
 @Composable
 private fun PermissionRow(p: PermissionItem, onShow: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(Radius).background(Ink.Raised.copy(alpha = 0.92f)).border(1.dp, Ink.Line, Radius).padding(16.dp)) {
+    // A ruled row: the permission, why, and Show me while it is not allowed yet.
+    Column(Modifier.fillMaxWidth().drawBehind { drawLine(Ink.Line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) }
+        .padding(horizontal = 4.dp, vertical = 14.dp)) {
         Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
             Text(p.title.t(), style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.weight(1f))
             if (p.granted) { Glyph(Ico.CHECK, Ink.Green); Spacer(Modifier.width(6.dp)); Eyebrow(ScreenWords.ALLOWED.t(), color = Ink.Green) }
@@ -189,16 +210,20 @@ private fun PermissionRow(p: PermissionItem, onShow: () -> Unit) {
 
 @Composable
 private fun DownloadsStep(s: UiStore, a: UiActions) {
-    Heading(ScreenWords.DOWNLOADS_TITLE.t(), ScreenWords.DOWNLOADS_TITLE.helper(), ScreenWords.DOWNLOADS_WHY.t())
+    Heading(ScreenWords.DOWNLOADS_TITLE.t(), ScreenWords.DOWNLOADS_TITLE.helper(), ScreenWords.DOWNLOADS_WHY.t(), SetupStep.DOWNLOADS.ordinal + 1)
+    Hairline()
     for (d in s.downloads) DownloadRow(d) { a.startDownload(d.key) }
 }
 
 @Composable
 fun DownloadRow(d: DownloadItem, onStart: () -> Unit) {
     val failed = d.state == DownloadState.FAILED
+    // A ruled row; a failed one is outlined in red.
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(Radius).background(if (failed) Ink.Red.copy(alpha = 0.06f) else Ink.Raised.copy(alpha = 0.92f))
-            .border(1.dp, if (failed) Ink.Red.copy(alpha = 0.5f) else Ink.Line, Radius).padding(16.dp),
+        Modifier.fillMaxWidth().then(
+            if (failed) Modifier.padding(vertical = 8.dp).background(Ink.Red.copy(alpha = 0.05f).overPaper()).border(1.5.dp, Ink.Red)
+            else Modifier.drawBehind { drawLine(Ink.Line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) },
+        ).padding(horizontal = if (failed) 14.dp else 4.dp, vertical = 14.dp),
     ) {
         Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
             Text(d.title.t(), style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.weight(1f))
@@ -215,7 +240,7 @@ fun DownloadRow(d: DownloadItem, onStart: () -> Unit) {
         d.note?.let { Text(it.t(), style = MaterialTheme.typography.bodyMedium, color = if (d.state == DownloadState.FAILED) Ink.Red else Ink.Muted) }
         when (d.state) {
             DownloadState.RUNNING -> { Spacer(Modifier.height(10.dp)); ProgressLine(d.progress ?: 0.05f) }
-            DownloadState.DONE -> { Spacer(Modifier.height(10.dp)); ProgressLine(1f) }
+            DownloadState.DONE -> { Spacer(Modifier.height(10.dp)); ProgressLine(1f, color = Ink.Green) }
             DownloadState.WAITING -> { Spacer(Modifier.height(10.dp)); SecondaryButton(ScreenWords.DOWNLOAD.t(), onClick = onStart, icon = Ico.DOWNLOAD) }
             DownloadState.FAILED -> { Spacer(Modifier.height(10.dp)); SecondaryButton(ScreenWords.TRY_AGAIN.t(), onClick = onStart, icon = Ico.RETRY) }
             DownloadState.NOT_ON_PHONE -> {}
@@ -225,5 +250,5 @@ fun DownloadRow(d: DownloadItem, onStart: () -> Unit) {
 
 @Composable
 private fun DoneStep() {
-    Heading(ScreenWords.READY_TITLE.t(), ScreenWords.READY_TITLE.helper(), ScreenWords.READY_WHY.t())
+    Heading(ScreenWords.READY_TITLE.t(), ScreenWords.READY_TITLE.helper(), ScreenWords.READY_WHY.t(), SetupStep.DONE.ordinal + 1)
 }
