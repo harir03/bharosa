@@ -878,6 +878,131 @@ function Footer() {
   )
 }
 
+
+/* ---------------- loading screen (drafting sheet that draws itself) ---------------- */
+
+// Shared between the loading screen and the page's motion: the page's opening
+// timeline waits, paused, until the loading screen has wiped away.
+const M: { lenis?: Lenis; hero?: gsap.core.Timeline; loaded?: boolean } = {}
+function startPage() {
+  M.loaded = true
+  M.lenis?.start()
+  M.hero?.play()
+}
+
+function Loader() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [gone, setGone] = useState(false)
+  const steps = ["Load the sheet", "Draw the phone", "List the tested fixes", "Mark what is tested", "Set the yes gate", "No internet permission", "Ready"]
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const finish = () => {
+      setGone(true)
+      startPage()
+    }
+    if (reduced) {
+      const id = window.setTimeout(finish, 400)
+      return () => window.clearTimeout(id)
+    }
+    const fonts = Promise.race([document.fonts.ready, new Promise((r) => window.setTimeout(r, 2500))])
+    const ctx = gsap.context(() => {
+      const pct = el.querySelector<HTMLElement>(".ld-pct")!
+      const xs = el.querySelector<HTMLElement>(".ld-x")!
+      const ys = el.querySelector<HTMLElement>(".ld-y")!
+      const counter = { v: 0 }
+      const title = SplitText.create(el.querySelector(".ld-title"), { type: "lines", mask: "lines" })
+      const strokes = el.querySelectorAll(".ld-art .ln:not(.dash), .ld-art .ln2, .ld-art .dim:not(.dash)")
+      const fills = el.querySelectorAll(".ld-art .fblue, .ld-art .fink, .ld-art text, .ld-art .hatch, .ld-art [fill^='url']")
+      gsap.set(fills, { autoAlpha: 0 })
+      const tl = gsap.timeline({ paused: true })
+      tl.to(counter, {
+        v: 100,
+        duration: 2.6,
+        ease: "power2.inOut",
+        onUpdate: () => {
+          const v = Math.round(counter.v)
+          pct.textContent = `${v}%`
+          xs.textContent = String(Math.round(240 + v * 9.31))
+          ys.textContent = String(Math.round(1131 - v * 4.2))
+        },
+      })
+        .fromTo(".ld-bar", { scaleX: 0 }, { scaleX: 1, duration: 2.6, ease: "power2.inOut" }, 0)
+        .from(".ld-rule", { scaleX: 0, transformOrigin: "left", duration: 0.9, ease: "expo.out", stagger: 0.08 }, 0)
+        .from(".ld-vrule", { scaleY: 0, transformOrigin: "top", duration: 0.9, ease: "expo.out" }, 0.1)
+        .from(strokes, { drawSVG: 0, duration: 1.6, ease: "power2.inOut", stagger: { amount: 0.9 } }, 0.15)
+        .to(fills, { autoAlpha: 1, duration: 0.5, stagger: { amount: 0.4 } }, 1.7)
+        .from(title.lines, { yPercent: 110, duration: 0.9, ease: "expo.out", stagger: 0.08 }, 0.35)
+        .from(".ld-spec > *", { autoAlpha: 0, y: 6, duration: 0.3, stagger: 0.06 }, 0.5)
+        .from(".ld-step", { autoAlpha: 0, duration: 0.15, stagger: 0.3 }, 0.6)
+      tl.play()
+      Promise.all([fonts, new Promise((r) => tl.eventCallback("onComplete", r))]).then(() => {
+        gsap
+          .timeline({ onComplete: finish })
+          .to(".ld-fade", { autoAlpha: 0, duration: 0.4, ease: "power2.in" })
+          .to(el, { yPercent: -100, duration: 0.9, ease: "expo.inOut" }, "-=0.05")
+      })
+    }, el)
+    return () => ctx.revert()
+  }, [])
+  if (gone) return null
+  return (
+    <div ref={ref} className="rk-loader" role="status" aria-label="Loading Bharosa">
+      <div className="rk-paper !absolute" aria-hidden="true" />
+      <div className="ld-fade absolute inset-0">
+        {/* rules and the crosshair */}
+        <span className="ld-rule absolute top-[52%] right-0 left-0 h-px bg-[var(--rule)]" />
+        <span className="ld-rule absolute top-[18%] right-0 left-0 h-px border-t border-dashed border-[var(--rule)]" />
+        <span className="ld-vrule absolute top-0 bottom-0 left-[62%] w-px bg-[var(--rule)]" />
+        <span className="ld-bar absolute top-[52%] left-0 h-px w-full origin-left bg-[var(--blue)]" />
+        <span className="ld-pct rk-mono absolute top-[52%] left-5 mt-2 text-[var(--blue)]">0%</span>
+        <div className="rk-mono rk-muted absolute top-5 left-5 grid gap-1 sm:left-8">
+          <span>
+            X: <span className="ld-x">240</span> px
+          </span>
+          <span>
+            Y: <span className="ld-y">1131</span> px
+          </span>
+        </div>
+        <span className="rk-mono rk-muted absolute top-5 right-5 sm:right-8">DWG BHR-01 · Sheet 1 of 1</span>
+
+        {/* the drawing */}
+        <div className="ld-art absolute inset-x-0 top-[6%] mx-auto h-[62svh] max-w-[760px]">
+          <IsoPhone kind="fix" sun={false} className="h-full w-full" />
+        </div>
+
+        {/* title and the spec sheet */}
+        <div className="absolute right-5 bottom-6 left-5 flex flex-col gap-6 sm:right-8 sm:left-8 lg:flex-row lg:items-end lg:justify-between">
+          <p className="ld-title rk-display text-[clamp(1.8rem,3.4vw,3rem)] leading-[0.95] tracking-[-0.045em]">
+            Bharosa.
+            <br />
+            The phone that
+            <br />
+            fixes itself.
+          </p>
+          <div className="hidden gap-10 sm:flex">
+            <div className="ld-spec rk-mono grid w-[300px] gap-1.5 text-[10px]">
+              <p className="border-b border-dashed border-[var(--rule)] pb-1.5">Welcome to Bharosa</p>
+              <p className="grid grid-cols-[72px_10px_1fr]"><span className="rk-muted">Type</span><span>:</span><span>Offline voice helper for elders</span></p>
+              <p className="grid grid-cols-[72px_10px_1fr]"><span className="rk-muted">Event</span><span>:</span><span>iQOO Builders Cup 2026 · Smart Living</span></p>
+              <p className="grid grid-cols-[72px_10px_1fr]"><span className="rk-muted">Focus</span><span>:</span><span>Fixing phone problems after a spoken yes</span></p>
+              <p className="grid grid-cols-[72px_10px_1fr]"><span className="rk-muted">Build</span><span>:</span><span>Round 2 prototype, multilingual</span></p>
+            </div>
+            <ol className="rk-mono grid content-start gap-1 text-[10px]">
+              {steps.map((t, i) => (
+                <li key={t} className="ld-step">
+                  <span className="rk-blue">00{i + 1}</span> {t}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /* ---------------- motion ---------------- */
 
 function useMotion(root: React.RefObject<HTMLDivElement | null>) {
@@ -885,6 +1010,8 @@ function useMotion(root: React.RefObject<HTMLDivElement | null>) {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     if (reduced || !root.current) return
     const lenis = new Lenis({ duration: 1.1, smoothWheel: true })
+    M.lenis = lenis
+    if (!M.loaded) lenis.stop()
     lenis.on("scroll", ScrollTrigger.update)
     const raf = (t: number) => lenis.raf(t * 1000)
     gsap.ticker.add(raf)
@@ -905,7 +1032,8 @@ function useMotion(root: React.RefObject<HTMLDivElement | null>) {
     const ctx = gsap.context(() => {
       // Hero: headline rises line by line, the drawing draws itself, the sun grows.
       const h1 = SplitText.create(".hero-h1", { type: "lines", mask: "lines" })
-      const tl = gsap.timeline({ delay: 0.35 })
+      const tl = gsap.timeline({ paused: !M.loaded, delay: 0.05 })
+      M.hero = tl
       tl.from(h1.lines, { yPercent: 110, duration: 1, ease: "expo.out", stagger: 0.08 })
         .from(".hero-fade", { autoAlpha: 0, y: 18, duration: 0.8, ease: "power3.out", stagger: 0.08 }, 0.25)
         .from(".hero-art .rk-draw .dash", { autoAlpha: 0, duration: 1.2 }, 0.6)
@@ -971,6 +1099,8 @@ function useMotion(root: React.RefObject<HTMLDivElement | null>) {
       document.removeEventListener("click", onClick)
       gsap.ticker.remove(raf)
       lenis.destroy()
+      M.lenis = undefined
+      M.hero = undefined
     }
   }, [root])
 }
@@ -981,6 +1111,7 @@ export default function Remake() {
   return (
     <div ref={root} className="rk">
       <div className="rk-paper" aria-hidden="true" />
+      <Loader />
       <Header />
       <main>
         <Hero />
