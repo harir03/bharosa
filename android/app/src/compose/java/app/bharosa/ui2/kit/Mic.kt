@@ -217,10 +217,12 @@ private fun TabItem(me: Tab, icon: Ico, words: Words, now: Tab?, onTab: (Tab) ->
     val on = me == now
     val c = if (on) Ink.Blue else Ink.Muted
     val label = words.t()
+    // Icons on one line whatever the label: each tab is the same height and starts its icon at the same
+    // place, so a one-line label ("HOME") and a two-line one ("ALL / TASKS") no longer sit at different heights.
     Column(
-        modifier.heightIn(min = 72.dp).clickable(role = Role.Tab) { onTab(me) }
-            .semantics { selected = on }.padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        modifier.heightIn(min = 108.dp).clickable(role = Role.Tab) { onTab(me) }
+            .semantics { selected = on }.padding(top = 30.dp, bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top,
     ) {
         Glyph(icon, c, 26.dp)
         Spacer(Modifier.height(5.dp))
@@ -228,10 +230,10 @@ private fun TabItem(me: Tab, icon: Ico, words: Words, now: Tab?, onTab: (Tab) ->
         // growing at 1.15x (the icon and the screen's own text still follow the phone's size).
         val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
         val k = if (fs > 1.15f) 1.15f / fs else 1f
-        // Latin: mono capitals at 14 sp, no extra spacing, not grown with the phone's text size:
-        // "SETTINGS" is 67 dp wide and a tab is 68 dp.
+        // Latin: mono capitals at 13 sp, no extra spacing, not grown with the phone's text size:
+        // "SETTINGS" is 62 dp wide in a 68 dp tab (at 14 sp it touched the page's side rule).
         val latin = isLatin(label)
-        val st = if (latin) MaterialTheme.typography.labelSmall.copy(fontSize = 14.sp / fs.coerceAtLeast(1f), lineHeight = 17.sp / fs.coerceAtLeast(1f), letterSpacing = 0.sp)
+        val st = if (latin) MaterialTheme.typography.labelSmall.copy(fontSize = 13.sp / fs.coerceAtLeast(1f), lineHeight = 16.sp / fs.coerceAtLeast(1f), letterSpacing = 0.sp)
         else MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp * k, lineHeight = 17.sp * k)
         CapsText(label, style = st, color = c, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.fillMaxWidth())
     }

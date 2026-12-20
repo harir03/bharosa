@@ -148,6 +148,11 @@ object ScreenWords {
         "Don't click or reply. Not sure? Ask someone you trust.",
         "क्लिक या जवाब मत दीजिए। शक हो तो किसी भरोसेमंद से पूछिए।",                              // needs native check
         "క్లిక్ చేయకండి, జవాబు ఇవ్వకండి. అనుమానం ఉంటే నమ్మకమైన వారిని అడగండి.")                     // needs native check
+    /** Under a photo or recording verdict: nothing there to click or reply to, only the doubt. */
+    val NOT_SURE_ONLY = Words(
+        "Not sure? Ask someone you trust.",
+        "शक हो तो किसी भरोसेमंद से पूछिए।",                                                     // needs native check
+        "అనుమానం ఉంటే నమ్మకమైన వారిని అడగండి.")                                                // needs native check
     val STILL_ASK = Words(
         "I can be wrong. If you have any doubt, ask someone you trust.",
         "मुझसे गलती हो सकती है। ज़रा भी शक हो तो किसी भरोसेमंद से पूछिए।",                        // needs native check

@@ -99,7 +99,7 @@ object PlanWords {
     /** The line under the title while the step waits, and what is said when the page opens. */
     fun instruction(s: PlanStep, cursor: Boolean, appName: String): Tri = when (s.kind) {
         PlanKind.ACCESS_FIRST -> accessGo(appName)
-        PlanKind.DIALOG -> Tri("Tap ${ALLOW.en} below. Android will ask; ${dialogSay(s.perm!!).en}",
+        PlanKind.DIALOG -> Tri("Tap ${ALLOW.en} below. When Android asks, ${dialogSay(s.perm!!).en.replaceFirstChar { it.lowercase() }}",
             "नीचे '${ALLOW.hi}' दबाइए। Android पूछेगा; ${dialogSay(s.perm).hi}",                                  // needs native check
             "కింద '${ALLOW.te}' నొక్కండి. Android అడుగుతుంది; ${dialogSay(s.perm).te}")                         // needs native check
         PlanKind.SETTINGS_PAGE -> if (cursor) Tri("I will open the page and point at what to tap.",

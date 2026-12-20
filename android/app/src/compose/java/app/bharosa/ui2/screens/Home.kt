@@ -97,7 +97,7 @@ fun MicCaption(s: UiStore, a: UiActions) {
         // While Bharosa talks or reads, the mic stops it first: say so, in ink so it is seen.
         val line = when { listening -> ScreenWords.TAP_TO_STOP; s.speaking -> ScreenWords.TAP_TO_INTERRUPT; else -> ScreenWords.TAP_TO_SPEAK }.t()
         CapsText(line, style = if (isLatin(line)) MaterialTheme.typography.labelSmall.copy(fontSize = 16.sp) else MaterialTheme.typography.bodyMedium,
-            color = if (s.speaking && !listening) Ink.Text else Ink.Muted, modifier = Modifier.weight(1f, fill = false))
+            color = if (s.speaking && !listening) Ink.Text else Ink.Muted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
         Spacer(Modifier.width(10.dp))
         LanguageChip(s.lang) { a.chooseLang(it) }
     }
