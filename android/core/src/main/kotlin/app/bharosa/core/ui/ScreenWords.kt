@@ -22,6 +22,8 @@ object ScreenWords {
     val FIX_MY_PHONE = Words("Fix my phone", "मेरा फ़ोन ठीक करो", "నా ఫోన్ సరిచేయి")                            // needs native check
     val EVERYDAY = Words("Everyday", "रोज़ के काम", "రోజువారీ పనులు")                                    // needs native check
     val CHECK_MY_SCREEN = Words("Check my screen", "मेरी स्क्रीन जाँचो", "నా స్క్రీన్ చూడు")                    // needs native check
+    val EXPLAIN_SCREEN = Words("What is on this screen?", "इस स्क्रीन पर क्या है?", "ఈ స్క్రీన్‌పై ఏముంది?")                // needs native check
+    val CAMERA_EXPLAIN = Words("Point the camera: what do I do here?", "कैमरा दिखाइए: यहाँ क्या करूँ?", "కెమెరా చూపించండి: ఇక్కడ ఏం చేయాలి?")  // needs native check
     val TAP_TO_SPEAK = Words("Tap to speak", "बोलने के लिए दबाइए", "మాట్లాడటానికి నొక్కండి")                     // needs native check
     val TAP_TO_STOP = Words("Tap to stop", "रोकने के लिए दबाइए", "ఆపడానికి నొక్కండి")                         // needs native check
     val HOLD_TO_TALK = Words("Or hold while you talk", "या बोलते समय दबाए रखिए", "లేదా మాట్లాడేటప్పుడు నొక్కి ఉంచండి")  // needs native check
