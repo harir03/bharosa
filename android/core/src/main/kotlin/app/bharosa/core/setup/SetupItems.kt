@@ -190,7 +190,8 @@ object SetupWords {
             else Tri("Downloading…", "डाउनलोड हो रहा है…", "డౌన్‌లోడ్ అవుతోంది…")                               // needs native check
         ItemState.READY -> if (i.id == SetupId.CLOUD_AI) Tri("✓ Connected", "✓ जुड़ा है", "✓ కనెక్ట్ అయింది")   // needs native check
             else Tri("✓ Ready", "✓ तैयार", "✓ సిద్ధం")                                                             // needs native check
-        ItemState.DONE -> Tri("✓ Done", "✓ हो गया", "✓ అయిపోయింది")                                              // needs native check
+        ItemState.DONE -> if (i.id == SetupId.CLOUD_AI) Tri("✓ Connected", "✓ जुड़ा है", "✓ కనెక్ట్ అయింది")    // needs native check
+            else Tri("✓ Done", "✓ हो गया", "✓ అయిపోయింది")                                                         // needs native check
         ItemState.FAILED -> when (i.reason) {
             FailReason.NO_NETWORK -> Tri("✗ No internet. Try again later.", "✗ इंटरनेट नहीं। बाद में फिर कोशिश करें।", "✗ ఇంటర్నెట్ లేదు. తర్వాత మళ్ళీ ప్రయత్నించండి.") // needs native check
             FailReason.NO_SPACE -> Tri("✗ Not enough space on the phone.", "✗ फ़ोन में जगह कम है।", "✗ ఫోన్‌లో స్థలం సరిపోదు.")           // needs native check

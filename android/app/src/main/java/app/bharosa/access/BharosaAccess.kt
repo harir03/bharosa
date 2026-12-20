@@ -59,6 +59,16 @@ class BharosaAccess : AccessibilityService() {
         /** The service is on and bound (the person turned Bharosa on in Accessibility settings). */
         fun connected(): Boolean = running != null
 
+        /** Called on the main thread each time the service binds (onboarding moves on and brings Bharosa back). */
+        @Volatile var onBound: (() -> Unit)? = null
+
+        /** Bring Bharosa's screen back to the front (a bound service may start it from the background). False when the service is off. */
+        fun bringBack(): Boolean {
+            val s = running ?: return false
+            s.main.post { s.backToBharosa() }
+            return true
+        }
+
         /**
          * The words on the app that was in front when the floating mic was
          * tapped (kept 2 minutes), or on the app in front now, for "is this a
@@ -177,6 +187,7 @@ class BharosaAccess : AccessibilityService() {
             ttsReady = st == TextToSpeech.SUCCESS
             main.post { pendingSay?.let { pendingSay = null; say(it) } }
         }
+        main.post { onBound?.invoke() }
     }
 
     override fun onUnbind(intent: Intent?): Boolean { stopAll(); return super.onUnbind(intent) }
@@ -381,7 +392,7 @@ class BharosaAccess : AccessibilityService() {
         t.speak(text, TextToSpeech.QUEUE_ADD, null, "bharosa-guide")
     }
 
-    private fun backToBharosa() {
+    internal fun backToBharosa() {
         try {
             startActivity(Intent(this, MainActivity::class.java).addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP))

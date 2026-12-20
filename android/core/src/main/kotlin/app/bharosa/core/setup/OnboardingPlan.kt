@@ -232,11 +232,11 @@ class OnboardingPlan(
         return turn(p, cmds)
     }
 
-    /** The downloads step settled (every item done, failed or skipped): move on. */
-    fun downloadsSettled(p: PhoneState): Turn {
+    /** The downloads step settled (every item done, failed or skipped): say [said] (what is ready, what failed) and move on. */
+    fun downloadsSettled(p: PhoneState, said: Tri = PlanWords.DOWNLOADS_DONE): Turn {
         if (current != PlanStep.DOWNLOADS) return turn(p, emptyList())
         states[PlanStep.DOWNLOADS] = StepState.DONE
-        return turn(p, listOf(PlanCmd.Say(PlanWords.DOWNLOADS_DONE)) + enter(next(PlanStep.DOWNLOADS), p))
+        return turn(p, listOf(PlanCmd.Say(said)) + enter(next(PlanStep.DOWNLOADS), p))
     }
 
     fun view(p: PhoneState): StepView {
