@@ -502,7 +502,7 @@ class MainActivity : Activity() {
         }
         val detail = listOfNotNull(picked.name, m?.status).joinToString(" · ")
         if (m is app.bharosa.model.CloudEngine) {
-            line.text = listOfNotNull(note?.let(::say), CLOUD_ON.get(lang.tag), m.status).joinToString("\n\n"); return
+            line.text = listOfNotNull(note?.let(::say), CLOUD_ON.get(lang.tag), app.bharosa.core.model.CloudHealth.line()).joinToString("\n\n"); return
         }
         line.text = listOfNotNull(note?.let(::say), say(words), detail.takeIf { it.isNotEmpty() }).joinToString("\n\n")
     }

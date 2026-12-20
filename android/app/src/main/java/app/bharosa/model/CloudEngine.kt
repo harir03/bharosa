@@ -2,6 +2,7 @@ package app.bharosa.model
 
 import android.content.Context
 import app.bharosa.core.model.CloudAi
+import app.bharosa.core.model.CloudHealth
 import app.bharosa.core.model.GemmaPrompt
 import java.net.HttpURLConnection
 import java.net.URL
@@ -30,7 +31,7 @@ class CloudEngine(@Suppress("unused") private val ctx: Context) : ModelEngine {
 
     private fun post(body: String): String? {
         val t0 = System.nanoTime()
-        val c = try { URL(CloudAi.ENDPOINT).openConnection() as HttpURLConnection } catch (e: Exception) { status = "cloud AI: ${e.javaClass.simpleName}"; return null }
+        val c = try { URL(CloudAi.ENDPOINT).openConnection() as HttpURLConnection } catch (e: Exception) { return fail(CloudHealth.why(e.javaClass.simpleName, e.message)) }
         // Counted before it connects, so the readout's "network calls" and the log never say less than was tried.
         app.bharosa.core.flow.NetCalls.sent()
         return try {
@@ -44,17 +45,25 @@ class CloudEngine(@Suppress("unused") private val ctx: Context) : ModelEngine {
             val code = c.responseCode
             val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
             val ms = (System.nanoTime() - t0) / 1e6
-            if (code !in 200..299) { status = "cloud AI failed: ${CloudAi.error(code, text)}"; return null }
-            CloudAi.reply(text).also {
-                status = if (it != null) "cloud AI replied in ${"%.0f".format(ms)} ms (internet)" else "cloud AI: empty reply"
-                // A count when the endpoint sends one, else the estimate; the time includes the network.
-                lastRate = app.bharosa.core.model.TokenRate.of(it, ms, "${CloudAi.NAME}, includes network time",
-                    app.bharosa.core.model.TokenCount.reported(text), System.currentTimeMillis())
-            }
+            if (code !in 200..299) return fail(CloudAi.error(code, text))
+            val reply = CloudAi.reply(text) ?: return fail("empty reply (HTTP $code)")
+            status = "cloud AI replied in ${"%.0f".format(ms)} ms (internet)"
+            CloudHealth.succeeded(ms, System.currentTimeMillis())
+            // A count when the endpoint sends one, else the estimate; the time includes the network.
+            lastRate = app.bharosa.core.model.TokenRate.of(reply, ms, "${CloudAi.NAME}, includes network time",
+                app.bharosa.core.model.TokenCount.reported(text), System.currentTimeMillis())
+            reply
         } catch (e: Exception) {
-            status = "cloud AI: no connection (${e.javaClass.simpleName})"
-            null
+            fail(CloudHealth.why(e.javaClass.simpleName, e.message))
         } finally { c.disconnect() }
+    }
+
+    /** Every failure is kept, with its reason, for Settings and the log ("Cloud AI: last call failed: …"). */
+    private fun fail(why: String): String? {
+        status = "cloud AI failed: $why"
+        CloudHealth.failed(why, System.currentTimeMillis())
+        android.util.Log.w("Bharosa", "cloud AI failed: $why")
+        return null
     }
 
     override fun close() {}

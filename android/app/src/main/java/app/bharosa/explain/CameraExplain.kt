@@ -53,7 +53,7 @@ class CameraExplain(private val ctx: Context, private val lang: () -> String) {
 
     /** Null when a photo can be explained now; else the words to say instead (no model, or a model that cannot see). */
     fun blocker(): String? {
-        val m = ModelEngine.shared
+        val m = ModelEngine.current(ctx)
         return if (m == null || !m.ready || !m.sees) w(NEED_MODEL) else null
     }
 
@@ -85,7 +85,7 @@ class CameraExplain(private val ctx: Context, private val lang: () -> String) {
         photo = null
         if (uri == null) { done(w(NO_PHOTO)); return }
         if (!ok) { delete(uri); done(w(NO_PHOTO)); return }
-        val m = ModelEngine.shared
+        val m = ModelEngine.current(ctx)
         if (m == null || !m.ready || !m.sees) { delete(uri); done(w(NEED_MODEL)); return }
         val language = lang()
         worker.execute {

@@ -64,7 +64,7 @@ internal class ExplainRunner(
         touring = ring
         val app = ExplainTour.appName(s.pkg, label)
         val local = { ExplainTour.local(s, page, app, lang) }
-        val engine = ModelEngine.shared
+        val engine = ModelEngine.current(svc)
         if (engine == null || !engine.ready) return play(local(), ring)
         svc.caption(w(ExplainWords.READING))
         val user = ExplainTour.user(app, page, lang)

@@ -88,10 +88,11 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
         val page = snap?.let { StepPage.of(it.screen) }
         if (page?.private == true) return end(w(PRIVATE))
         pl.local(page)?.let { return handle(it, page, snap) }
-        val engine = ModelEngine.shared
+        val engine = ModelEngine.current(svc)
         if (engine == null || !engine.ready) {
             // No model in this build or no model file: the local route is all there is.
             return if (pl.app != null) end(w(LOCAL_DONE)) else pause(w(NEED_MODEL))
+            // (With the cloud AI on, ModelEngine.current always gives an engine, so this is cloud AI off and no Gemma.)
         }
         show(w(THINKING))
         val user = StepPrompt.user(pl.goal, pl.app?.name, pl.history(), page?.text.orEmpty())
@@ -100,7 +101,9 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
             main.post {
                 if (id != epoch || planner !== pl) return@post
                 pl.countModelStep()
-                val p = Proposal.parse(reply) ?: return@post pause(w(NO_ANSWER))
+                // A cloud call that failed says so (no internet, timeout…), not "couldn't work out the next step".
+                val p = Proposal.parse(reply) ?: return@post pause(
+                    if (reply == null && engine is app.bharosa.model.CloudEngine) app.bharosa.core.model.CloudHealth.DOWN.get(lang) else w(NO_ANSWER))
                 handle(p, page, snap)
             }
         }

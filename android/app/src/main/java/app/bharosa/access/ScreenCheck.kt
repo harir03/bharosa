@@ -69,7 +69,7 @@ internal class ScreenCheck(
         when {
             privateScreen -> deliver(ScreenJudge.blocked(pkg, ask, ScreenBlock.PRIVATE_SCREEN))
             text == null -> deliver(ScreenJudge.blocked(pkg, ask, ScreenBlock.NOTHING_ON_IT))
-            else -> { val m = ModelEngine.shared; finish(pkg, text, null, m != null && m !is CloudEngine && m.ready, m) }
+            else -> { val m = ModelEngine.current(svc); finish(pkg, text, null, m != null && m !is CloudEngine && m.ready, m) }
         }
     }
 
@@ -82,7 +82,7 @@ internal class ScreenCheck(
         }
         val text = ScamCheck.textOf(screen)
         val label = try { svc.packageManager.getApplicationLabel(svc.packageManager.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { null }
-        val m = ModelEngine.shared
+        val m = ModelEngine.current(svc)
         val local = m != null && m !is CloudEngine && m.ready
         val sees = m != null && m.ready && m.sees && (m !is CloudEngine || allowCloudImage)
         val refusal = Guard.refuse(screen)

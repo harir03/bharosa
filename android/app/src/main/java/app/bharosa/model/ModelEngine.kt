@@ -49,17 +49,42 @@ interface ModelEngine {
         @Volatile var shared: ModelEngine? = null
 
         /**
-         * The on-phone model when its file is on the phone (GemmaEngine when it is
-         * compiled in, else NativeGemmaEngine when its libraries are in the APK);
-         * else the cloud AI when it is on (20 Dec, labelled, uses the internet);
-         * else the on-phone engine waiting for a file, or null.
+         * The cloud AI when its switch is on (on by default, Hari 20 Dec; labelled,
+         * uses the internet); else the on-phone model (GemmaEngine when it is
+         * compiled in, else NativeGemmaEngine when its libraries are in the APK),
+         * which waits for its file; else null (keywords).
+         *
+         * Fix 20 Dec: before, a Gemma file on the phone (setup downloads it) won over
+         * the switch, so with "Cloud AI" on the cloud was never asked and a Gemma
+         * that could not load left the app on keywords. The switch now decides.
          */
         fun create(ctx: Context): ModelEngine? {
-            val local = byName("app.bharosa.model.GemmaEngine", ctx)
-                ?: if (NativeGemmaEngine.present(ctx)) byName("app.bharosa.model.NativeGemmaEngine", ctx) else null
-            if (local != null && PickedModel(ctx).there) return local
             if (CloudEngine.enabled(ctx)) return CloudEngine(ctx)
-            return local
+            return byName("app.bharosa.model.GemmaEngine", ctx)
+                ?: if (NativeGemmaEngine.present(ctx)) byName("app.bharosa.model.NativeGemmaEngine", ctx) else null
+        }
+
+        /**
+         * The engine for parts that run without the screen (the accessibility
+         * service's step task, screen tour and screen check, the camera): the one the
+         * screen made, else, when the cloud AI is on, a cloud engine made here.
+         * Fix 20 Dec: [shared] was set only when Bharosa's screen opened, so after
+         * Android restarted the app for the accessibility service (or the floating
+         * mic, tile or side key started it) the step task said it needed a model
+         * and the tour fell back to keywords, with no cloud call at all.
+         * An on-phone Gemma is never loaded here (seconds and gigabytes); the screen does that.
+         */
+        fun current(ctx: Context): ModelEngine? {
+            shared?.let { return it }
+            if (!CloudEngine.enabled(ctx)) return null
+            synchronized(this) {
+                shared?.let { return it }
+                val c = CloudEngine(ctx.applicationContext ?: ctx)
+                c.load()
+                shared = c
+                app.bharosa.core.model.ModelLabel.now = label(c)
+                return c
+            }
         }
 
         /** Readout name of an engine: the on-phone Gemma, or the labelled cloud AI. */

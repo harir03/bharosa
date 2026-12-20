@@ -94,6 +94,8 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     private val picked = PickedModel(act)
     private var model: ModelEngine? = ModelEngine.create(act)
     private val modelAnswers = ConcurrentHashMap<String, String>()
+    /** Sentences whose cloud AI call failed: answered with CloudHealth.DOWN instead of "I didn't understand". */
+    private val cloudDown = ConcurrentHashMap.newKeySet<String>()
     private val modelThread = Executors.newSingleThreadExecutor()
     @Volatile private var modelLoading = false
     // Rung 2 (embedding) only when ONNX Runtime and its model file are on the phone; see embed/EmbedEngine.
@@ -205,6 +207,8 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         if (voiceOpened) voicePick.refresh()
         feed.refresh()
         s.settings = s.settings.copy(readAloud = app.bharosa.notify.MessageReader.enabled(act))
+        // The step task and the screen tour (accessibility service) call the cloud too: show how their last call went.
+        refreshCloud()
         headset.on()
         // A Gemma download that ended while no setup screen ran (review, 20 Dec): move it into place and load it.
         if (setup.idle) app.bharosa.setup.SetupRunner.adoptFinishedGemma(act)?.let { onModelFile(it) }
@@ -446,12 +450,16 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
             main.post {
                 if (destroyed) return@post
                 if (raw != null) modelAnswers[said] = raw
+                val failed = raw == null && m is CloudEngine
+                if (failed) cloudDown += said
                 try {
                     flow.heard(text, source, listenMs, listOfNotNull(detail,
                         "${ModelEngine.label(m)} ${if (raw != null) "replied" else "gave no reply"} in ${"%.0f".format(ms)} ms" +
                             (if (raw != null) m.lastRate?.label()?.let { ", $it" } ?: "" else "") +
-                            (if (m is CloudEngine) " (over the internet)" else "")).joinToString(" · "))
-                } finally { modelAnswers.remove(said) }
+                            (if (m is CloudEngine) " (over the internet)" else "") +
+                            (if (failed) " · ${app.bharosa.core.model.CloudHealth.line()}" else "")).joinToString(" · "))
+                } finally { modelAnswers.remove(said); cloudDown.remove(said) }
+                refreshCloud()
             }
         }.start()
     }
@@ -473,6 +481,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         override fun missing(id: RecipeId, slots: Map<String, String>) = app.bharosa.core.fix.FollowUp.of(id, slots)
         override fun later(ms: Long, then: () -> Unit) { main.postDelayed({ if (!destroyed) then() }, ms) }
         override fun freeAnswer(heard: String): String? = modelAnswers[heard.trim()]?.let { GemmaReply.parse(it)?.answer }
+            ?: if (heard.trim() in cloudDown) app.bharosa.core.model.CloudHealth.DOWN.get(lang.tag) else null
         override fun say(text: String, then: () -> Unit) { if (!destroyed) tell(text, then) }
 
         /** Listens for haan / avunu / yes; the Yes and No buttons answer too. Silence never acts. */
@@ -936,7 +945,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
             app.bharosa.core.model.ModelFile.State.READY -> w.MODEL_READY
             app.bharosa.core.model.ModelFile.State.FAILED -> w.MODEL_FAILED
         }
-        val line = if (m is CloudEngine) listOfNotNull(note, m.status).joinToString(" · ")
+        val line = if (m is CloudEngine) listOfNotNull(note, app.bharosa.core.model.CloudHealth.line()).joinToString(" · ")
         else listOfNotNull(note, words.get(lang), listOfNotNull(picked.name, m?.status).joinToString(" · ").takeIf { it.isNotEmpty() }).joinToString("\n")
         s.cloud = cloud()
         s.settings = s.settings.copy(cloud = CloudEngine.enabled(act), modelLine = line)
