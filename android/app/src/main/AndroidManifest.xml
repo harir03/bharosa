@@ -121,6 +121,36 @@
             </intent-filter>
         </service>
 
+        <!-- Bharosa as the digital assistant app (assist/): holding the side key opens a sheet over
+             the current app that listens at once and can read that screen for the scam check.
+             Only the system can bind these (BIND_VOICE_INTERACTION). The recognition service is
+             required for the role and only passes requests on to the phone's own recognizer. -->
+        <service
+            android:name=".assist.BharosaAssist"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/voice_interaction_service" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".assist.BharosaSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <service
+            android:name=".assist.BharosaRecognition"
+            android:exported="true"
+            android:label="@string/app_name"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+        </service>
+
         <!-- Presses one named Settings switch after the elder's yes (access/BharosaAccess.kt).
              Only the system can bind it (BIND_ACCESSIBILITY_SERVICE); events limited to the
              Settings apps in res/xml/bharosa_access.xml. On Android 13+ a sideloaded APK must

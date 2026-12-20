@@ -31,7 +31,7 @@ class ShortcutTest {
     @Test fun everyLineHasThreeLanguages() {
         val all = Shortcut.entries.flatMap { listOf(it.label, it.sentence) } +
             listOf(EntryWords.LISTENING, EntryWords.TAP_TO_SPEAK, EntryWords.NOT_HEARD, EntryWords.NO_MIC,
-                EntryWords.NO_RECOGNIZER, EntryWords.OPEN, EntryWords.ASK, EntryWords.CLOSE, ScreenAi.LABEL_FOUND, ScreenAi.NO_LABEL)
+                EntryWords.NO_RECOGNIZER, EntryWords.OPEN, EntryWords.ASK, EntryWords.CLOSE, EntryWords.LOCKED, ScreenAi.LABEL_FOUND, ScreenAi.NO_LABEL)
         for (w in all) assertTrue(w.en.isNotBlank() && w.hi.isNotBlank() && w.te.isNotBlank(), w.en)
     }
 }
@@ -134,5 +134,15 @@ class RecognizerPickTest {
         assertNull(RecognizerPick.parse(""))
         assertNull(RecognizerPick.parse("nopkg"))
         assertNull(RecognizerPick.parse("pkg/"))
+    }
+}
+
+class ShotPromptTest {
+    @Test fun cleansTheModelsWords() {
+        assertEquals("Your account is blocked", ShotPrompt.clean("```text\nYour account is blocked\n```"))
+        assertEquals("KYC now", ShotPrompt.clean("  KYC now "))
+        assertNull(ShotPrompt.clean("   "))
+        assertNull(ShotPrompt.clean(null))
+        assertEquals(ScamCheck.MAX_TEXT, ShotPrompt.clean("a".repeat(ScamCheck.MAX_TEXT + 50))!!.length)
     }
 }

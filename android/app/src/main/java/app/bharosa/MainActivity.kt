@@ -95,6 +95,8 @@ class MainActivity : Activity() {
     private var modelLoadNoted = false
     private val meter = Meter()
     private val main = Handler(Looper.getMainLooper())
+    /** A headset's button starts and stops listening while Bharosa is in front (entry/HeadsetButton). */
+    private val headset by lazy { app.bharosa.entry.HeadsetButton(this) { start -> onHeadset(start) } }
 
     private var firstRun: FirstRun? = null
     /** The Languages screen from the menu (null when it isn't showing). */
@@ -242,12 +244,51 @@ class MainActivity : Activity() {
      * is running, and not before the first-run screen is done.
      */
     private fun listenIfAsked(i: Intent?) {
+        val ask = Entry.read(i)
+        if (ask != null && (ask.heard != null || ask.task != null)) { onEntry(ask, i); return }
+        // The tile, the widget's mic or the floating mic: a request about another screen than the side key's.
+        if (ask != null && ask.from != Entry.FROM_ASSISTANT) Entry.forgetScreen()
         val asked = i?.action == Intent.ACTION_ASSIST || i?.action == Intent.ACTION_VOICE_COMMAND || i?.getBooleanExtra(EXTRA_LISTEN, false) == true
         if (!asked || firstRun != null || flow.busy) return
         i?.removeExtra(EXTRA_LISTEN)
         flow.note(if (i?.action == Intent.ACTION_ASSIST || i?.action == Intent.ACTION_VOICE_COMMAND) "Opened from the assistant key: listening" else "Opened from the Ask Bharosa tile: listening")
         main.postDelayed({ if (!destroyed && !flow.busy) mic() }, 300)
     }
+
+    /**
+     * Words said in the side-key assistant sheet, or a widget shortcut (Entry):
+     * heard as if said here, so the usual "Shall I…?" and yes still come first.
+     * Words said in the sheet can answer a question Bharosa is waiting on; a
+     * shortcut never does.
+     */
+    private fun onEntry(ask: Entry.Ask, i: Intent?) {
+        Entry.clear(i)
+        if (firstRun != null) return
+        if (ask.heard != null) { if (Entry.freshScreen() == null && ask.screen != null) Entry.keepScreen(ask.screen, null) } else Entry.forgetScreen()
+        val said = ask.heard ?: ask.task!!.sentence.get(lang.tag)
+        if (awaiting != null) {
+            if (ask.heard != null) deliver(Reply.Spoken(said, "the assistant sheet"))
+            else flow.note("Widget shortcut \"${ask.task?.id}\" ignored: Bharosa is waiting for a yes or no")
+            return
+        }
+        if (flow.busy) { flow.note("Ignored while busy: \"$said\" from the ${ask.from}"); return }
+        main.post {
+            if (destroyed) return@post
+            if (ask.heard != null) hear(said, "voice", null, "said in the side-key assistant sheet")
+            else hear(said, "tapped", null, "the home-screen widget's ${ask.task?.id} shortcut")
+        }
+    }
+
+    /** A headset button while Bharosa is in front (entry/HeadsetButton): start or stop listening. */
+    private fun onHeadset(start: Boolean) {
+        if (destroyed || firstRun != null) return
+        if (!start) { voices.input.stop(); flow.note("Headset button: stopped listening"); return }
+        flow.note("Headset button: listening")
+        val waiting = awaiting
+        if (waiting != null) port.askYes(waiting) else if (!flow.busy) mic()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = headset.onKey(event) || super.dispatchKeyEvent(event)
 
     /** A line from the voice engines; they may call from a background thread. */
     private fun line(t: String) = runOnUiThread { if (!destroyed) flow.note(t) }
@@ -284,9 +325,11 @@ class MainActivity : Activity() {
         readEngine()
         main.removeCallbacks(ticker)
         main.post(ticker)
+        headset.on()
     }
 
     override fun onPause() {
+        headset.off()
         flow.left()
         main.removeCallbacks(ticker)
         super.onPause()
@@ -680,13 +723,37 @@ class MainActivity : Activity() {
      */
     private fun onCheck(said: String): Boolean {
         if (app.bharosa.core.check.AiCheck.isAsk(said)) {
+            // Asked from the side key over a post: some apps print an AI label on it (core/entry/ScreenAi).
+            Entry.freshScreen()?.takeIf { !it.privateScreen && it.text != null }?.let { sc ->
+                val found = app.bharosa.core.entry.ScreenAi.labelled(sc.text)
+                flow.note("Heard: \"$said\" · AI-or-not on the screen of ${sc.pkg}: " + if (found) "an AI label is shown" else "no AI label shown")
+                tell(if (found) app.bharosa.core.entry.ScreenAi.LABEL_FOUND else app.bharosa.core.entry.ScreenAi.NO_LABEL)
+                return true
+            }
             flow.note("Heard: \"$said\" · AI-or-not: share a photo to Bharosa to check it")
             tell(app.bharosa.core.check.AiCheck.SHARE_A_PHOTO)
             return true
         }
         if (!app.bharosa.core.check.ScamCheck.isAsk(said)) return false
-        val fw = app.bharosa.access.BharosaAccess.frontWords()
+        // The screen the side key was held on (assistant sheet) comes first; else the floating mic's.
+        val fw = Entry.freshScreen()?.let { app.bharosa.access.FrontWords(it.pkg, it.text, it.privateScreen) }
+            ?: app.bharosa.access.BharosaAccess.frontWords()
+        val shot = Entry.freshShot()
+        val m = model
         when {
+            fw != null && fw.text == null && !fw.privateScreen && shot != null && m != null && m.ready && m.sees && !cloud() && !hot() -> {
+                // No words to read (a picture of a message): Gemma on this phone copies them out of the screenshot.
+                caption.text = THINKING.get(lang.tag)
+                modelThread.execute {
+                    val words = app.bharosa.core.entry.ShotPrompt.clean(m.askImage(app.bharosa.core.entry.ShotPrompt.SYSTEM,
+                        app.bharosa.core.entry.ShotPrompt.USER, shot, app.bharosa.core.entry.ShotPrompt.MAX_OUTPUT_TOKENS))
+                    main.post {
+                        if (destroyed) return@post
+                        if (words == null) { flow.note("Heard: \"$said\" · scam check: no words read from the screen picture of ${fw.pkg}"); tell(app.bharosa.core.check.ScamCheck.NOTHING_TO_READ) }
+                        else scamCheck(words, "a picture of the screen of ${fw.pkg}, its words copied out by ${GemmaPrompt.MODEL} on this phone")
+                    }
+                }
+            }
             fw == null -> {
                 flow.note("Heard: \"$said\" · scam check: no other app's screen to read (floating mic not used, or accessibility off)")
                 tell(app.bharosa.core.check.ScamCheck.NOTHING_TO_READ)

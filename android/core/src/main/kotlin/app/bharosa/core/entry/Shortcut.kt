@@ -44,5 +44,6 @@ object EntryWords {
     val NO_RECOGNIZER = Words("This phone can't listen here. Opening Bharosa.", "यह फ़ोन यहाँ सुन नहीं सकता। भरोसा खोल रहा हूँ।", "ఈ ఫోన్ ఇక్కడ వినలేదు. భరోసా తెరుస్తున్నాను.")  // needs native check
     val OPEN = Words("Open Bharosa", "भरोसा खोलिए", "భరోసా తెరవండి")                                                    // needs native check
     val ASK = Words("Ask Bharosa", "भरोसा से पूछिए", "భరోసాను అడగండి")                                                  // needs native check
+    val LOCKED = Words("Unlock your phone first, then hold the side key again.", "पहले फ़ोन खोलिए, फिर साइड बटन दबाकर रखिए।", "ముందు ఫోన్ అన్‌లాక్ చేసి, మళ్ళీ సైడ్ బటన్ నొక్కి పట్టండి.")  // needs native check
     val CLOSE = Words("Close", "बंद करें", "మూసివేయి")                                                                // needs native check
 }

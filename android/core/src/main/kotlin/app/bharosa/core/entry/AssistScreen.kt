@@ -112,3 +112,24 @@ object ScreenAi {
         "इस स्क्रीन पर AI का कोई निशान नहीं दिखा। निशान न होने से यह सच साबित नहीं होता। तस्वीर जाँचनी हो तो भरोसा पर शेयर कीजिए।",  // needs native check
         "ఈ స్క్రీన్‌పై AI గుర్తు కనిపించలేదు. గుర్తు లేకపోతే నిజమని కాదు. ఫోటో చూడాలంటే భరోసాకు షేర్ చేయండి.")  // needs native check
 }
+
+/**
+ * A screen with no readable words (a picture of a message, a post drawn as
+ * an image): when Gemma on the phone can see, it copies out the words of the
+ * screenshot Android gave the assistant, and the scam checklist reads those.
+ * Never sent to the cloud AI. The model can misread, so this can only add a
+ * warning; the checklist never says "safe" either way.
+ */
+object ShotPrompt {
+    const val MAX_OUTPUT_TOKENS = 384
+    val SYSTEM: String =
+        "You read a screenshot of a phone screen for an elderly person in India. Copy out the words of the message or post " +
+            "shown on it, as plain text, in the language they are written in. Do not explain, translate, judge or add anything."
+    const val USER = "Copy out the words on this screen."
+
+    /** The model's words, ready for the checklist; null when it gave none. */
+    fun clean(raw: String?): String? {
+        val t = raw?.trim()?.removePrefix("```text")?.removePrefix("```")?.removeSuffix("```")?.trim().orEmpty()
+        return t.takeLast(ScamCheck.MAX_TEXT).ifBlank { null }
+    }
+}
