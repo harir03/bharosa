@@ -141,12 +141,15 @@ class SherpaSpeechIn(
         val t0 = SystemClock.elapsedRealtime()
         log("Listening (sherpa-onnx, ${model.label}, ${lang.tag}, up to ${limits.maxMs / 1000} s)")
         val load: Future<Long?> = asr.submit<Long?> { ensureLoaded(model) }
+        val level = app.bharosa.entry.Level.start()
         mic.execute {
             val rec = try {
                 record(my)
             } catch (e: Exception) {
                 log("Microphone failed: ${e.javaClass.simpleName}: ${e.message}")
                 null
+            } finally {
+                app.bharosa.entry.Level.end(level)
             }
             if (session != my) return@execute
             if (rec?.samples == null) {
@@ -162,6 +165,7 @@ class SherpaSpeechIn(
 
     override fun stop() {
         session++
+        app.bharosa.entry.Level.end()
     }
 
     /** Stops listening and frees the model, the VAD and both threads. The object can't be used after. */
@@ -205,6 +209,7 @@ class SherpaSpeechIn(
                 if (n <= 0) { log("Microphone read error $n"); break }
                 val room = minOf(n, audio.size - ep.total)
                 for (i in 0 until n) floats[i] = chunk[i] / 32768.0f
+                app.bharosa.entry.Level.samples(floats, n)
                 if (room > 0) System.arraycopy(floats, 0, audio, ep.total, room)
                 val speech = if (v != null) {
                     v.acceptWaveform(if (n == window) floats else floats.copyOf(n))

@@ -222,13 +222,13 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
         val keep = pending
         epoch++
         mic?.destroy(); mic = null
-        if (!SpeechRecognizer.isRecognitionAvailable(svc) ||
+        if (!app.bharosa.assist.Recognizers.available(svc) ||
             svc.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             label?.text = w(NO_EAR); return
         }
         label?.text = w(LISTENING)
         val id = epoch
-        val r = SpeechRecognizer.createSpeechRecognizer(svc)
+        val r = app.bharosa.assist.Recognizers.create(svc)
         mic = r
         r.setRecognitionListener(object : RecognitionListener {
             override fun onResults(results: Bundle?) {

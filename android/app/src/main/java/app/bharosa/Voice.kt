@@ -39,8 +39,11 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
     private val main = Handler(Looper.getMainLooper())
     /** Bumped by listen() and stop(), so a retry posted before stop() does not start listening again. */
     private var session = 0
+    /** This listen's number in entry/Level (the floating mic's bars, the headset route). */
+    private var level = 0
 
-    override val available: Boolean get() = SpeechRecognizer.isRecognitionAvailable(ctx)
+    /** Bharosa's own pass-through recognizer (assist/BharosaRecognition) doesn't count: it needs a real one behind it. */
+    override val available: Boolean get() = app.bharosa.assist.Recognizers.available(ctx)
 
     override var lastTiming: ListenTiming? = null
         private set
@@ -65,8 +68,9 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
         rec?.destroy()
         val onDevice = preferOnDevice && Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)
         val r = if (onDevice && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
-        else SpeechRecognizer.createSpeechRecognizer(ctx)
+        else app.bharosa.assist.Recognizers.create(ctx)
         rec = r
+        level = app.bharosa.entry.Level.start()
         val t0 = SystemClock.elapsedRealtime()
         var speechEnded: Long? = null
         log("Listening (${if (onDevice) "on-device recognizer" else "system recognizer, offline preferred"}, ${lang.tag})")
@@ -77,6 +81,7 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
                 val t = ListenTiming(Engine.ANDROID, totalMs = now - t0, afterSpeechMs = speechEnded?.let { now - it })
                 lastTiming = t
                 log(t.line())
+                app.bharosa.entry.Level.end(level)
                 onText(text)
             }
             override fun onError(error: Int) {
@@ -88,12 +93,13 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
                     val p = VoiceHelp.fromError(error)
                     lastProblem = p.takeIf { VoiceHelp.tellsPerson(it) }
                     log("Speech error $error: ${p.readout}")
+                    app.bharosa.entry.Level.end(level)
                     onText(null)
                 }
             }
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) { app.bharosa.entry.Level.rms(rmsdB) }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { speechEnded = SystemClock.elapsedRealtime() }
             override fun onPartialResults(partialResults: Bundle?) {}
@@ -106,7 +112,7 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1))
     }
 
-    override fun stop() { session++; rec?.destroy(); rec = null }
+    override fun stop() { session++; rec?.destroy(); rec = null; app.bharosa.entry.Level.end() }
 }
 
 /**
