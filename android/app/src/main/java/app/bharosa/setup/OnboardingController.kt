@@ -41,8 +41,10 @@ import java.io.File
  * (Tri.pick); the downloads list is [SetupItems] with [SetupWords].
  *
  * Accessibility, before the cursor can work: the picture guide is spoken in
- * Bharosa first (StepView.picture), then Bharosa's own page opens (Android
- * 13+), with [SettingsHint] over it when "display over other apps" is
+ * Bharosa first (StepView.picture: find Bharosa, tap it, turn it on), then the
+ * accessibility list opens on every Android version (the one-service page is
+ * a system API apps can't open; PermissionPages.accessibility asks Settings to
+ * highlight Bharosa's row, phone-only), with [SettingsHint] over it when "display over other apps" is
  * already allowed; the moment the service binds, Bharosa comes back to the
  * front by itself. Every later page or dialog gets the real cursor (the
  * service's GuideJob on the exact control). A runtime permission Android no
@@ -168,7 +170,7 @@ class OnboardingController(
         val perm = c.step.perm ?: return
         when (c.step.kind) {
             PlanKind.ACCESS_FIRST -> {
-                val page = if (c.appInfo) PermissionPages.appInfo(activity) else PermissionPages.accessibility(activity, c.detailsPage)
+                val page = if (c.appInfo) PermissionPages.appInfo(activity) else PermissionPages.accessibility(activity, c.highlight)
                 PermissionPages.open(activity, page, PermissionPages.fallbacks(activity, perm))
                 if (c.hint) main.postDelayed({ hint.show(plan.view(PhoneProbe.read(activity)).caption.pick(lang)) }, 600)
             }

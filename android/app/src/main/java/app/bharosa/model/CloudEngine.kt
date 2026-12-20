@@ -31,6 +31,8 @@ class CloudEngine(@Suppress("unused") private val ctx: Context) : ModelEngine {
     private fun post(body: String): String? {
         val t0 = System.nanoTime()
         val c = try { URL(CloudAi.ENDPOINT).openConnection() as HttpURLConnection } catch (e: Exception) { status = "cloud AI: ${e.javaClass.simpleName}"; return null }
+        // Counted before it connects, so the readout's "network calls" and the log never say less than was tried.
+        app.bharosa.core.flow.NetCalls.sent()
         return try {
             c.requestMethod = "POST"
             c.connectTimeout = 6_000

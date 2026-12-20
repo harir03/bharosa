@@ -18,7 +18,7 @@ class GuideLabelsTest {
     }
 
     @Test fun pictureLinesComeNumberedOnce() {
-        val lines = PlanWords.accessPicture(false, "Bharosa")
+        val lines = PlanWords.accessPicture("Bharosa")
         lines.forEachIndexed { i, t ->
             assertTrue(t.en.startsWith("${i + 1}. "), t.en)
             assertTrue(!t.en.startsWith("${i + 1}. ${i + 1}."), t.en)

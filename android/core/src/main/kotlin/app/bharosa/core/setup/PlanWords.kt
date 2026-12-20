@@ -97,8 +97,8 @@ object PlanWords {
     }
 
     /** The line under the title while the step waits, and what is said when the page opens. */
-    fun instruction(s: PlanStep, cursor: Boolean, details: Boolean, appName: String): Tri = when (s.kind) {
-        PlanKind.ACCESS_FIRST -> accessGo(details, appName)
+    fun instruction(s: PlanStep, cursor: Boolean, appName: String): Tri = when (s.kind) {
+        PlanKind.ACCESS_FIRST -> accessGo(appName)
         PlanKind.DIALOG -> Tri("Tap ${ALLOW.en} below. Android will ask; ${dialogSay(s.perm!!).en}",
             "नीचे '${ALLOW.hi}' दबाइए। Android पूछेगा; ${dialogSay(s.perm).hi}",                                  // needs native check
             "కింద '${ALLOW.te}' నొక్కండి. Android అడుగుతుంది; ${dialogSay(s.perm).te}")                         // needs native check
@@ -130,7 +130,7 @@ object PlanWords {
 
     /** Said when the step comes up: the title, why, and what to do. */
     fun intro(s: PlanStep, cursor: Boolean, appName: String): Tri {
-        val t = title(s); val w = why(s); val i = instruction(s, cursor, details = true, appName = appName)
+        val t = title(s); val w = why(s); val i = instruction(s, cursor, appName)
         if (s == PlanStep.ACCESSIBILITY) {
             val a = ACCESS_INTRO
             return Tri("${t.en}. ${w.en} ${a.en}", "${t.hi}। ${w.hi} ${a.hi}", "${t.te}. ${w.te} ${a.te}")
@@ -153,18 +153,17 @@ object PlanWords {
         "चित्र देखिए। फिर 'सेटिंग खोलें' दबाइए, मैं यहीं इंतज़ार करूँगा।",                                          // needs native check
         "చిత్రాలు చూడండి. తర్వాత 'సెట్టింగ్ తెరవండి' నొక్కండి, నేను ఇక్కడే వేచి ఉంటాను.")                              // needs native check
 
-    /** Said as the page opens. */
-    fun accessGo(details: Boolean, appName: String): Tri = if (details) Tri(
-        "On the next page, turn on 'Use $appName' at the top, then tap Allow.",
-        "अगले पेज पर सबसे ऊपर 'Use $appName' चालू कीजिए, फिर 'अनुमति दें' दबाइए।",                                 // needs native check
-        "తర్వాతి పేజీలో పైన 'Use $appName' ఆన్ చేసి, తర్వాత 'అనుమతించు' నొక్కండి.")                                  // needs native check
-    else Tri(
+    /**
+     * Said as the page opens, and the hint over Settings. The page is the accessibility list on every
+     * Android version (the one-service page is a system API apps can't open), so the person finds Bharosa first.
+     */
+    fun accessGo(appName: String): Tri = Tri(
         "On the next page, find '$appName' under Downloaded apps or Installed apps, tap it, turn on its switch, then tap Allow.",
         "अगले पेज पर 'डाउनलोड किए गए ऐप' या 'इंस्टॉल किए गए ऐप' में '$appName' ढूँढकर दबाइए, उसका स्विच चालू कीजिए, फिर 'अनुमति दें' दबाइए।", // needs native check
         "తర్వాతి పేజీలో 'డౌన్‌లోడ్ చేసిన యాప్‌లు' లేదా 'ఇన్‌స్టాల్ చేసిన యాప్‌లు'లో '$appName' వెతికి నొక్కండి, దాని స్విచ్ ఆన్ చేసి, 'అనుమతించు' నొక్కండి.") // needs native check
 
-    /** The picture guide shown in Bharosa before leaving, one line per picture, numbered. */
-    fun accessPicture(details: Boolean, appName: String): List<Tri> {
+    /** The picture guide shown in Bharosa before leaving, one line per picture, numbered: find, tap, turn on, Allow, back. */
+    fun accessPicture(appName: String): List<Tri> {
         val find = listOf(
             Tri("Find '$appName' under Downloaded apps or Installed apps.",
                 "'डाउनलोड किए गए ऐप' या 'इंस्टॉल किए गए ऐप' में '$appName' ढूँढिए।",                                   // needs native check
@@ -177,7 +176,7 @@ object PlanWords {
                 "పూర్తి నియంత్రణ ఇవ్వాలా అని Android అడుగుతుంది: 'అనుమతించు' నొక్కండి."),                                   // needs native check
             Tri("Bharosa comes back by itself.", "भरोसा अपने आप वापस आ जाएगा।", "భరోసా తనంతట తానే తిరిగి వస్తుంది."),         // needs native check
         )
-        return ((if (details) emptyList() else find) + turnOn).mapIndexed { i, t -> numbered(i + 1, t) }
+        return (find + turnOn).mapIndexed { i, t -> numbered(i + 1, t) }
     }
 
     private fun numbered(n: Int, t: Tri) = Tri("$n. ${t.en}", "$n. ${t.hi}", "$n. ${t.te}")

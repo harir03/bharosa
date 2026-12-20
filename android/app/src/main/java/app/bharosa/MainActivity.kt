@@ -34,6 +34,7 @@ import app.bharosa.core.flow.FlowPort
 import app.bharosa.core.flow.Found
 import app.bharosa.core.flow.Meter
 import app.bharosa.core.flow.MeterSample
+import app.bharosa.core.flow.NetCalls
 import app.bharosa.core.flow.Readout
 import app.bharosa.core.flow.Reply
 import app.bharosa.core.flow.Summary
@@ -145,6 +146,10 @@ class MainActivity : Activity() {
     private var readAt = 0L
     private var atStart = PhoneMeter.Reading(null, null, null)
     private var lastTotalMs: Double? = null
+    /** NetCalls.total when hear() handed a sentence on (before the model's request), for the request it starts. */
+    private var netMark: Int? = null
+    /** NetCalls.total when the running request began; the meter line gets the difference. */
+    private var netAtStart = 0
 
     private val onHome get() = home != null && firstRun == null && languageCard == null && modelScreen == null
 
@@ -636,6 +641,8 @@ class MainActivity : Activity() {
         override fun started(request: Int) {
             atStart = phone.read()
             reading = atStart; readAt = System.currentTimeMillis()
+            netAtStart = netMark ?: NetCalls.total
+            netMark = null
             main.removeCallbacks(ticker); main.post(ticker)
         }
 
@@ -652,7 +659,7 @@ class MainActivity : Activity() {
             val sample = MeterSample(
                 System.currentTimeMillis(), summary.request, summary.pick?.recipe?.name, summary.ending.name,
                 summary.totalMs, atStart.batteryPct, end.batteryPct, atStart.thermal, end.thermal, atStart.tempC, end.tempC,
-                rate?.perSecond, rate?.estimated ?: false,
+                rate?.perSecond, rate?.estimated ?: false, NetCalls.total - netAtStart,
             )
             meter.add(sample)
             log.append(sample.toJsonLine())
@@ -693,7 +700,8 @@ class MainActivity : Activity() {
     }
 
     private fun refreshHeader() {
-        header.text = Readout.header(reading.thermal, reading.batteryPct, reading.tempC, lastTotalMs, flow.elapsedMs(), ram, model?.lastRate)
+        header.text = Readout.header(reading.thermal, reading.batteryPct, reading.tempC, lastTotalMs, flow.elapsedMs(), ram, model?.lastRate,
+            NetCalls.total, cloud())
         status.text = VoiceClaims.status(lang.label, engineKind,
             model?.takeIf { it.ready }?.let { if (cloud()) "${ModelEngine.label(it)} (${it.status})" else "${GemmaPrompt.MODEL} on this phone (${it.status})" }, cloud = cloud())
     }
@@ -1104,6 +1112,7 @@ class MainActivity : Activity() {
         if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onCheck(said)) return
         if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onExplain(said)) return
         if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onScreenTask(said, source)) return
+        netMark = NetCalls.total
         if (m == null || !m.ready || kw == null || kw.refused.isNotEmpty() || kw.matches.size > 1 || hot()) {
             flow.heard(text, source, listenMs, detail); return
         }

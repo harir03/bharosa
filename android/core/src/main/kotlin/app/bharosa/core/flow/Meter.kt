@@ -25,6 +25,8 @@ data class MeterSample(
     val tokensPerSec: Double? = null,
     /** [tokensPerSec] counts estimated tokens (TokenCount.estimate), not ones the engine reported. */
     val tokensEstimated: Boolean = false,
+    /** Bharosa's network calls (cloud AI requests, [NetCalls]) this request made, the model's read of the sentence included. */
+    val cloudCalls: Int = 0,
 ) {
     fun toJsonLine(): String = buildString {
         append("{\"t\":").append(atMillis)
@@ -40,7 +42,7 @@ data class MeterSample(
         append(",\"tempCStart\":").append(tempCStart?.let { fmt(it) } ?: "null")
         append(",\"tempCEnd\":").append(tempCEnd?.let { fmt(it) } ?: "null")
         if (tokensPerSec != null) append(",\"tokPerSec\":").append(fmt(tokensPerSec)).append(",\"tokEstimate\":").append(tokensEstimated)
-        append(",\"cloudCalls\":0")
+        append(",\"cloudCalls\":").append(cloudCalls)
         append('}')
     }
 

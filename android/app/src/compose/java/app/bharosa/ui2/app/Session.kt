@@ -32,6 +32,7 @@ import app.bharosa.core.flow.FlowPort
 import app.bharosa.core.flow.Found
 import app.bharosa.core.flow.Meter
 import app.bharosa.core.flow.MeterSample
+import app.bharosa.core.flow.NetCalls
 import app.bharosa.core.flow.Parts
 import app.bharosa.core.flow.Reply
 import app.bharosa.core.flow.Summary
@@ -107,8 +108,10 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     /** The recipe the running part is about (set by detect), for "Will change" and the English gloss. */
     private var current: RecipeId? = null
     private var lastSaid = ""
-    /** Requests that went over the internet for the request now running (the cloud AI). */
-    private var netCalls = 0
+    /** NetCalls.total when the sentence now running was heard: the requests since then went over the internet (the cloud AI). */
+    private var netAtHeard = NetCalls.total
+    /** Bharosa's network calls (cloud AI requests, from any part of the app) since the running request was heard. */
+    private val netCalls get() = NetCalls.total - netAtHeard
     /** The last scam or AI check, for the sheet's Ask buttons and a spoken "ask my son" (fresh for AskTrusted.FRESH_MS). */
     private var lastResult: CheckOutcome? = null
     /** The last recording shared or picked, for "is this recording real?" and "ask my son" (fresh for AskTrusted.FRESH_MS). */
@@ -421,7 +424,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         if (app.bharosa.core.voice.StopWords.isStop(said)) { stopAll(source, said); return }
         s.live = said
         s.phase = Phase.THINKING
-        netCalls = 0
+        netAtHeard = NetCalls.total
         val kw = if (said.isEmpty()) null else Matcher.read(said)
         if (said.isNotEmpty()) app.bharosa.access.BharosaAccess.stopExplain()
         val plain = kw != null && kw.matches.isEmpty() && kw.refused.isEmpty()
@@ -437,7 +440,6 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         s.caption = ScreenWords.THINKING.now()
         val t0 = System.nanoTime()
         val job = modelThread.submit<String?> { m.ask(said) }
-        if (m is CloudEngine) netCalls++
         Thread {
             val raw = try { job.get(if (cloud()) app.bharosa.core.model.CloudAi.WAIT_MS else MODEL_WAIT_MS, TimeUnit.MILLISECONDS) } catch (_: Exception) { job.cancel(true); null }
             val ms = (System.nanoTime() - t0) / 1e6
@@ -522,7 +524,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
             val sample = MeterSample(
                 System.currentTimeMillis(), summary.request, summary.pick?.recipe?.name, summary.ending.name,
                 summary.totalMs, atStart.batteryPct, end.batteryPct, atStart.thermal, end.thermal, atStart.tempC, end.tempC,
-                rate?.perSecond, rate?.estimated ?: false,
+                rate?.perSecond, rate?.estimated ?: false, netCalls,
             )
             meter.add(sample)
             log.append(sample.toJsonLine())
