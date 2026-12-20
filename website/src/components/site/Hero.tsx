@@ -63,8 +63,7 @@ export function Hero() {
             The phone that fixes itself when an elder asks.
           </h1>
           <p className="mt-7 max-w-xl text-lg text-pretty text-muted-foreground sm:text-xl">
-            Say what's wrong in <span className="font-indic text-foreground">తెలుగు</span>, <span className="font-indic text-foreground">हिंदी</span> or
-            English. Bharosa finds the cause, asks for a spoken yes, fixes it, then checks the fix held. It all runs on the phone, with no internet.
+            Say what's wrong in Telugu, Hindi or English. Bharosa finds the cause, asks for a spoken yes, fixes it, then checks the fix held. It all runs on the phone, with no internet.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <Button asChild size="lg" className="h-12 px-6 text-base">
@@ -182,9 +181,8 @@ function PhoneMock() {
               </div>
             </div>
             <div className={cn("relative mt-5 ml-8 rounded-2xl rounded-tr-md bg-primary px-4 py-3 text-white transition-all duration-500", step >= 1 ? "opacity-100" : "translate-y-2 opacity-0")}>
-              <p className="text-[11px] font-medium tracking-wide text-white/75 uppercase">You said · Telugu</p>
-              <p className="mt-1 font-indic text-[17px] leading-snug font-semibold">నా వాట్సాప్ మెసేజులు రావట్లేదు</p>
-              <p className="mt-1 text-xs text-white/80">My WhatsApp messages stopped coming</p>
+              <p className="text-[11px] font-medium tracking-wide text-white/75 uppercase">You said</p>
+              <p className="mt-1 text-[17px] leading-snug font-semibold">My WhatsApp messages stopped coming</p>
             </div>
             <p className={cn("mt-5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase transition-opacity duration-500", step >= 2 ? "opacity-100" : "opacity-0")}>
               Reading the phone

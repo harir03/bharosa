@@ -22,7 +22,7 @@ export function Problem() {
             <li><span className="text-muted-foreground">Friday:</span> “When is my eye doctor?”</li>
           </ul>
         </Reveal>
-        <Figure tag="Fig. 2.1 · One fix, two ways" caption="One fix, two ways. On the right, the elder says “my WhatsApp messages aren't coming” in Telugu.">
+        <Figure tag="Fig. 2.1 · One fix, two ways" caption="One fix, two ways. On the right, the elder says “my WhatsApp messages aren't coming.”">
           <ProblemDiagram />
         </Figure>
       </div>
