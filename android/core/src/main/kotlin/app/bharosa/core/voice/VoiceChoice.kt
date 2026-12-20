@@ -107,6 +107,9 @@ data class VoiceSaved(val voices: Map<String, String> = emptyMap(), val pace: Sp
     }
 }
 
+/** Where "Get voice" goes: the speech engine [pkg]'s own page, or (null) whichever app answers. */
+data class GetVoice(val pkg: String?)
+
 object VoiceChoice {
     /** The most voices shown: more is a list nobody can compare by ear. */
     const val MAX = 6
@@ -176,6 +179,30 @@ object VoiceChoice {
         if (parts.isEmpty()) return null
         return Words(parts.joinToString(" · ") { it.en }, parts.joinToString(" · ") { it.hi }, parts.joinToString(" · ") { it.te })
     }
+
+    /**
+     * Which app "Get voice" opens (review V6). ACTION_INSTALL_TTS_DATA is
+     * implicit: with two speech engines it could open the other engine's page, or
+     * a chooser. Aimed at [engine] (the engine Bharosa speaks with) when that
+     * engine has the page; else any app that has it ([GetVoice.pkg] null); null
+     * when no app has it, so the button is not shown. [opens] says whether an app
+     * answers the page when aimed at that package (null: any package).
+     */
+    fun getVoice(engine: String?, opens: (pkg: String?) -> Boolean): GetVoice? {
+        val own = engine?.trim()?.takeIf { it.isNotEmpty() }
+        if (own != null && opens(own)) return GetVoice(own)
+        return GetVoice(null).takeIf { opens(null) }
+    }
+
+    /**
+     * The voice part of the Settings row: the chosen voice's label ("Voice 2"),
+     * the phone's usual voice when none is chosen, or "Your chosen voice" when a
+     * voice is chosen but the list has not been read yet (review V9: the row
+     * showed only the speed until the voice page had been opened once).
+     */
+    fun summary(options: List<VoiceOption>, chosen: String?): Words =
+        if (chosen.isNullOrEmpty()) VoiceWords.USUAL
+        else options.firstOrNull { it.name == chosen }?.label ?: VoiceWords.YOUR_CHOICE
 
     /**
      * The saved voice for [langTag] when the phone still has it, else null (the

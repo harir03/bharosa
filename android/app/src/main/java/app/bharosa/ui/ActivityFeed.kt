@@ -6,6 +6,7 @@ import app.bharosa.Lang
 import app.bharosa.Recipes
 import app.bharosa.core.RecipeId
 import app.bharosa.core.flow.ActivityLog
+import app.bharosa.core.flow.Latest
 import app.bharosa.core.flow.Words
 import java.io.File
 import java.io.RandomAccessFile
@@ -30,15 +31,21 @@ class ActivityFeed(
     private val undo: () -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
+    /** Review O9: each load runs on its own thread; only the newest one's rows reach the screen. */
+    private val latest = Latest()
 
     /** One row for a screen. */
     data class Row(val entry: ActivityLog.Entry, val line: String, val approval: String, val canUndo: Boolean, val canOpen: Boolean)
 
-    /** Reads the log off the main thread and calls [then] on it with today's rows, newest first. */
+    /**
+     * Reads the log off the main thread and calls [then] on it with today's rows, newest first.
+     * A load that finishes after a newer one was asked for is dropped (core [Latest]).
+     */
     fun load(lang: Lang, then: (List<Row>) -> Unit) {
+        val ticket = latest.ask()
         Thread {
             val rows = try { rows(lang, System.currentTimeMillis()) } catch (_: Exception) { emptyList() }
-            main.post { then(rows) }
+            main.post { if (latest.isLatest(ticket)) then(rows) }
         }.start()
     }
 

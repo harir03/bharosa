@@ -14,6 +14,8 @@ open class NavController {
     fun navigate(route: String, builder: NavOptionsBuilder.() -> Unit): Unit = TODO()
     fun navigate(route: String): Unit = TODO()
     open fun popBackStack(): Boolean = TODO()
+    fun popBackStack(route: String, inclusive: Boolean, saveState: Boolean = false): Boolean = TODO()
+    fun getBackStackEntry(route: String): NavBackStackEntry = TODO()
 }
 open class NavHostController : NavController()
 class NavGraphBuilder

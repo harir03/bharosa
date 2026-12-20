@@ -48,6 +48,25 @@ private fun NavHostController.toTab(route: String) = navigate(route) {
     restoreState = true
 }
 
+/** Shows the screen the session asked for ([want]); [from] is the route shown now. */
+internal fun NavHostController.goTo(want: String, from: String?) = when {
+    want == Routes.SETUP || want == Routes.TRUSTED || want == Routes.VOICE -> navigate(want) { launchSingleTop = true }
+    from == Routes.SETUP -> leaveSetup(want)
+    else -> toTab(want)
+}
+
+/**
+ * Leaving setup: setup leaves the back stack, so Back does not return to it. Setup run again from
+ * Settings has Home under it already: go back to that Home (review O15: a second Home was pushed on
+ * Settings, so Back from Home went to Settings). On the first run setup is the start: it is replaced.
+ */
+private fun NavHostController.leaveSetup(want: String) {
+    val homeBelow = try { getBackStackEntry(Routes.HOME); true } catch (_: IllegalArgumentException) { false }
+    if (!homeBelow) { navigate(want) { popUpTo(Routes.SETUP) { inclusive = true }; launchSingleTop = true }; return }
+    popBackStack(Routes.HOME, inclusive = false)
+    if (want != Routes.HOME) toTab(want)
+}
+
 @Composable
 fun AppRoot(s: UiStore, a: UiActions) {
     val nav = rememberNavController()
@@ -59,12 +78,7 @@ fun AppRoot(s: UiStore, a: UiActions) {
     LaunchedEffect(s.route) {
         val want = s.route ?: return@LaunchedEffect
         s.route = null
-        when {
-            want == Routes.SETUP || want == Routes.TRUSTED || want == Routes.VOICE -> nav.navigate(want) { launchSingleTop = true }
-            // Leaving setup: setup leaves the back stack, so Back does not return to it.
-            route == Routes.SETUP -> nav.navigate(want) { popUpTo(Routes.SETUP) { inclusive = true }; launchSingleTop = true }
-            else -> nav.toTab(want)
-        }
+        nav.goTo(want, from = route)
     }
     // A request on screen is the home tab's; a new one shows there.
     LaunchedEffect(s.phase) { if (s.phase != Phase.IDLE && route != Routes.HOME && route != Routes.SETUP && route != null) nav.toTab(Routes.HOME) }
