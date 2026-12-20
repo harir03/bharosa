@@ -279,15 +279,14 @@ object MoreWords {
         for (i in tk.indices) {
             val u = unitOf(tk[i]) ?: continue
             // A digit joined to its unit: "10min", "30sec".
-            val num = numberAt(tk, i - 1) ?: (if (i >= 2 && tk[i - 1] in setOf("a", "an", "ek")) 1 else null)
-                ?: (if (tk.getOrNull(i - 1) in halfWords || tk.getOrNull(i - 2) in halfWords) 0 else null)
+            // "half an hour", "aadha ghanta", "అర గంట": half of the unit.
             val half = tk.getOrNull(i - 1) in halfWords || tk.getOrNull(i - 2) in halfWords
+            // "10 minutes", "a minute", "ek minute": the number before the unit.
+            val num = numberAt(tk, i - 1) ?: (if (tk.getOrNull(i - 1) in setOf("a", "an", "ek")) 1 else null)
             val secs = when (u) { 'h' -> 3600; 'm' -> 60; else -> 1 }
             when {
-                half && (num == null || num == 0) -> { total += secs / 2; any = true }
+                half && numberAt(tk, i - 1) == null -> { total += secs / 2; any = true }
                 num != null -> { total += num * secs; any = true }
-                // "a minute", "minute bhar": one.
-                tk.getOrNull(i - 1) == "a" || tk.getOrNull(i - 1) == "an" -> { total += secs; any = true }
             }
         }
         if (!any) Regex("^(\\d{1,3})(min|mins|m|sec|secs|s)$").let { re ->
