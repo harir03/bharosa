@@ -1,0 +1,36 @@
+package app.bharosa.core.ui
+
+import app.bharosa.core.check.AiCheck
+import app.bharosa.core.check.ScamCheck
+import app.bharosa.core.flow.Words
+
+/**
+ * The verdict box on the result sheet for the scam check and AI-or-not. It never
+ * says "safe": the best a check can say is that it found no signs, and the
+ * sheet always offers to ask a trusted person.
+ */
+data class Verdict(val title: Words, val tone: Tone, val reasons: List<Words>)
+
+object CheckVerdict {
+    fun of(r: ScamCheck.Result): Verdict = when (r.verdict) {
+        ScamCheck.Verdict.LIKELY_SCAM -> Verdict(ScreenWords.LOOKS_LIKE_SCAM, Tone.BAD, r.signs.map { it.say })
+        ScamCheck.Verdict.CAREFUL -> Verdict(ScreenWords.BE_CAREFUL, Tone.WARN, r.signs.map { it.say })
+        ScamCheck.Verdict.NO_SIGNS -> Verdict(ScreenWords.NO_SIGNS, Tone.PLAIN, listOf(ScreenWords.STILL_ASK))
+    }
+
+    private val LABEL = Words("It carries an \"AI generated\" label", "इसमें \"AI से बना\" का निशान है", "ఇందులో \"AI తో చేసింది\" అనే గుర్తు ఉంది")   // needs native check
+    private val EDIT_LABEL = Words("It carries an \"edited with AI\" label", "इसमें \"AI से बदला\" का निशान है", "ఇందులో \"AI తో మార్చింది\" అనే గుర్తు ఉంది")  // needs native check
+    private val LOST = Words(
+        "Labels are lost on WhatsApp and in screenshots",
+        "WhatsApp और स्क्रीनशॉट में निशान मिट जाते हैं",                                   // needs native check
+        "WhatsApp, స్క్రీన్‌షాట్‌లలో గుర్తులు పోతాయి")                                         // needs native check
+
+    private fun tool(t: String?) = t?.let { Words("Made with $it", "$it से बना", "$it తో చేసింది") }   // needs native check
+
+    fun of(r: AiCheck.Result): Verdict = when (r.verdict) {
+        AiCheck.Verdict.MADE_BY_AI -> Verdict(ScreenWords.PROBABLY_AI, Tone.WARN, listOfNotNull(LABEL, tool(r.tool)))
+        AiCheck.Verdict.EDITED_WITH_AI -> Verdict(ScreenWords.EDITED_AI, Tone.WARN, listOfNotNull(EDIT_LABEL, tool(r.tool)))
+        AiCheck.Verdict.CREDENTIALS_NO_AI, AiCheck.Verdict.NO_LABEL -> Verdict(ScreenWords.NO_AI_LABEL, Tone.PLAIN, listOf(LOST, ScreenWords.STILL_ASK))
+        AiCheck.Verdict.NOT_AN_IMAGE -> Verdict(ScreenWords.CANT_CHECK, Tone.PLAIN, listOf(AiCheck.words(r)))
+    }
+}

@@ -47,6 +47,24 @@ These seven files are byte-for-byte copies (not modified), the same set that ups
 | Gemma 4 E2B instruction-tuned, `gemma-4-E2B-it.litertlm` (2.58 GB, not in the APK; copied to the phone with adb, or downloaded by the person in their browser and picked in the app's "Gemma model" screen) | Hugging Face litert-community/gemma-4-E2B-it-litert-lm (weights from google/gemma-4-E2B) | Apache-2.0 | model card google/gemma-4-E2B, read 18 Dec 2026. Apache-2.0 asks us to keep the licence text and any NOTICE with the weights and to mark changes; we ship the file unchanged |
 | ONNX Runtime for Android, `com.microsoft.onnxruntime:onnxruntime-android:1.32.0` (embedding rung, `embed/OnnxEmbedder.kt`). **compileOnly**: not in any APK yet; shipping it adds `libonnxruntime.so`, about 36 MB for arm64-v8a | Maven Central | MIT, Microsoft Corporation (the AAR carries no licence file; MIT per its POM and microsoft/onnxruntime) | POM read 20 Dec 2026. Reproduce the MIT notice in the about screen if it ships |
 
+## The new Compose UI (Gradle build only, 20 Dec 2026)
+
+`android/app/src/compose` (package `app.bharosa.ui2`) is compiled only by the Gradle build. The no-SDK APK (`tools/apk-nosdk`) does not include any of this.
+
+| What | From | Licence | Copyright | Checked |
+|---|---|---|---|---|
+| Jetpack Compose UI and Foundation 1.13.0 (`androidx.compose.ui:ui`, `androidx.compose.foundation:foundation`) | Google's Maven | Apache-2.0 | The Android Open Source Project | Version read from the Maven Central POMs of JetBrains Compose 1.13.0, which depend on these. Google's Maven was not reachable here, so the laptop build is the first to download them |
+| Material 3 1.5.0 (`androidx.compose.material3:material3`) | Google's Maven | Apache-2.0 | The Android Open Source Project | Same way (JetBrains material3 1.13.0 POM) |
+| activity-compose 1.10.1, lifecycle-viewmodel-compose 2.11.0, navigation-compose 2.10.0 | Google's Maven | Apache-2.0 | The Android Open Source Project | lifecycle and navigation versions from the JetBrains 2.11.0 and 2.10.0 POMs. activity-compose 1.10.1 was not checked here |
+| Compose compiler plugin 2.4.21 (`org.jetbrains.kotlin.plugin.compose`) | Maven Central / Gradle plugin portal | Apache-2.0 | JetBrains s.r.o. | Present on Maven Central (checked) |
+| Compose Icons, Lucide for Android 2.2.1 (`com.composables:icons-lucide-android`): Lucide icons as vector drawables | Maven Central | MIT (the POM), Composable Horizons | The licence file itself was not read here | The icons inside are Lucide's (next row) |
+| Lucide icons | https://lucide.dev (via the AAR above) | ISC. Icons that came from Feather are MIT | Copyright (c) 2026 Lucide Icons and Contributors. Feather icons: Copyright (c) 2013-present Cole Bemis | LICENSE read from the npm package `lucide-static` 1.94.0. The same text ships in the app as `assets/licences/Lucide-ISC.txt` |
+| Geist Sans (Regular, Medium, SemiBold) and Geist Mono (Regular) fonts, as `res/font/geist_*.ttf` | npm package `geist` 1.10.0 (`dist/fonts`) | SIL Open Font License 1.1 | Copyright (c) 2023 Vercel, in collaboration with basement.studio | The OFL text ships in the app as `assets/licences/Geist-OFL-1.1.txt`. The fonts are unchanged and not sold on their own. "Geist" is the font's name. Bharosa does not use Vercel's logo |
+
+Checked but not used: Compose Unstyled (`com.composables:composeunstyled` 2.11.0, MIT). It needs Compose 1.12 or newer, and its sources could not be compiled or looked at on a screen here. Material 3 already has the switch, the buttons and the menu the screens need.
+
+Tools only, not in the app: `android/composecheck` compiles the screens against JetBrains Compose for desktop 1.5.12 and Skiko 0.7.85.4 (Apache-2.0, Maven Central) and renders PNG previews.
+
 ## Native libraries in the no-SDK APK (tools/apk-nosdk/build.sh, 19 Dec 2026)
 
 `build.sh` downloads these into `tools/apk-nosdk/build/native/` (git-ignored), checks each by SHA-256, and packs the two `.so` files under `lib/arm64-v8a/` of the APK. None of them is committed. `app/model/NativeGemmaEngine.kt` and `LiteRtLm.kt` call them; no source code from either project is copied into the app (the C function names and signatures are taken from LiteRT-LM's published headers).

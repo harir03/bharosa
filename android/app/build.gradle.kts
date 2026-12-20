@@ -10,6 +10,8 @@ buildscript {
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    // Compose compiler for the new UI in src/compose (same version as Kotlin, settings.gradle.kts).
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
@@ -29,6 +31,19 @@ android {
     // sherpa-onnx native libraries come from tools/models/fetch_models.* into a
     // git-ignored folder, so the .so files are never committed by accident.
     sourceSets["main"].jniLibs.srcDir("../../tools/models/out/jniLibs")
+
+    // The new Compose UI (package app.bharosa.ui2) lives in its own folder so the no-SDK APK
+    // script (tools/apk-nosdk), which compiles src/main only and has no Compose, is unaffected.
+    sourceSets["main"].java.srcDir("src/compose/java")
+    sourceSets["main"].res.srcDir("src/compose/res")          // Geist fonts (OFL-1.1)
+    sourceSets["main"].assets.srcDir("src/compose/assets")    // the fonts' licence text
+    // src/main has one manifest per source set, so the overlay that makes the Compose screen the
+    // launcher sits in the build types' source sets (both point at the same file); the merger
+    // lays it over src/main/AndroidManifest.xml.
+    sourceSets["debug"].manifest.srcFile("src/compose/AndroidManifest.xml")
+    sourceSets["release"].manifest.srcFile("src/compose/AndroidManifest.xml")
+
+    buildFeatures { compose = true }
 
     buildTypes {
         release {
@@ -63,6 +78,19 @@ dependencies {
     // ONNX Runtime (MIT, Maven Central) for the embedding rung, embed/OnnxEmbedder.kt. compileOnly: not in the
     // APK yet, so EmbedEngine reports "not available". Switch to implementation to ship it (about 36 MB for arm64-v8a).
     compileOnly("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+
+    // The new UI (src/compose). Versions read on 20 Dec 2026 from the AndroidX artifacts that
+    // JetBrains Compose 1.13.0 and its lifecycle 2.11 / navigation 2.10 depend on (Maven Central
+    // poms); Google's Maven itself was not reachable from the cloud computer, so the laptop
+    // build is the first to resolve them. All Apache-2.0.
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.compose.ui:ui:1.13.0")
+    implementation("androidx.compose.foundation:foundation:1.13.0")
+    implementation("androidx.compose.material3:material3:1.5.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
+    implementation("androidx.navigation:navigation-compose:2.10.0")
+    // Lucide icons as Android vector drawables (Maven Central). Wrapper MIT, icons ISC.
+    implementation("com.composables:icons-lucide-android:2.2.1")
     // Robolectric tests in app/src/test, run on a machine with the SDK: ./gradlew :app:testDebugUnitTest
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
