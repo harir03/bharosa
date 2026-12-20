@@ -43,6 +43,12 @@ data class ScreenVerdict(
     val say: Words,
     /** One line for the step log; never the screen's own words. */
     val readout: String,
+    /**
+     * The screen's visible words that were checked (never typed text, never a
+     * password screen), for the result sheet's quote and for a message to a
+     * trusted person. Null when not read. Kept in memory only, never logged.
+     */
+    val text: String? = null,
 ) {
     enum class Level { DANGER, CAREFUL, NO_SIGNS, CANNOT_READ }
 }
@@ -151,7 +157,7 @@ object ScreenJudge {
             if (text == null) append(" · words not read")
         }
         return ScreenVerdict(pkg, ask, level, scam, labels, model, text != null, labels != null || model != null, modelName,
-            title, lines, say, readout)
+            title, lines, say, readout, text)
     }
 
     // ---- words (Hindi and Telugu need a native check) -----------------------------------
