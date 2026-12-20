@@ -65,7 +65,6 @@ fun AppRoot(s: UiStore, a: UiActions) {
     }
     // A request on screen is the home tab's; a new one shows there.
     LaunchedEffect(s.phase) { if (s.phase != Phase.IDLE && route != Routes.HOME && route != Routes.SETUP && route != null) nav.toTab(Routes.HOME) }
-    BackHandler(enabled = s.result != null) { a.closeResult() }
     CompositionLocalProvider(LocalIcons provides LucideIcons) {
         BharosaTheme(GeistFonts) {
             Frame(s, a, Routes.tab(route), { nav.toTab(Routes.of(it)) }, showBar = route != Routes.SETUP) {
@@ -77,6 +76,9 @@ fun AppRoot(s: UiStore, a: UiActions) {
                     composable(Routes.TRUSTED) { TrustedScreen(s, a) { nav.popBackStack() } }
                     composable(Routes.SETUP) { SetupScreen(s, a) }
                 }
+                // After the NavHost (review, 20 Dec): Back goes to the handler composed last, so placed before
+                // the NavHost it lost to the NavHost's own Back on any tab but Home and the sheet stayed open.
+                BackHandler(enabled = s.result != null) { a.closeResult() }
             }
         }
     }

@@ -42,6 +42,9 @@ class ComposeMainActivity : ComponentActivity() {
     override fun onResume() { super.onResume(); session.resumed() }
     override fun onPause() { session.paused(); super.onPause() }
     override fun onDestroy() { session.destroy(); super.onDestroy() }
+
+    /** A headset's button starts and stops listening while Bharosa is in front (entry/HeadsetButton). */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean = session.onKey(event) || super.dispatchKeyEvent(event)
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); session.save(outState) }
 
     /** configChanges in the manifest (as MainActivity): a font-size fix must not restart the request. Compose redraws by itself. */

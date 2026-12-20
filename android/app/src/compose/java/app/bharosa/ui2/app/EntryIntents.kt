@@ -45,7 +45,8 @@ object EntryIntents {
         if (i.action == Intent.ACTION_SEND) {
             val type = i.type.orEmpty()
             if (type.startsWith("text/")) {
-                val text = i.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return null
+                // A CharSequence (styled text from some apps reads as null through getStringExtra).
+                val text = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() } ?: return null
                 return EntryRequest.SharedText(text, readAloud = i.component?.className?.endsWith(READ_ALOUD_ALIAS) == true)
             }
             if (type.startsWith("image/")) {

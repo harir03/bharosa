@@ -330,14 +330,7 @@ class SetupRunner(
         val end = GemmaDownload.end(status.toInt(), reason.toInt()) ?: return
         prefs.edit().remove(KEY_DL).apply()
         if (!end.first) { partial().delete(); items.finished(SetupId.GEMMA, false, end.second, now); return }
-        val part = partial()
-        val target = model.pushed
-        val ok = part.isFile && GemmaDownload.keep(part.length()) && run {
-            target.parentFile?.mkdirs()
-            target.delete()
-            part.renameTo(target)
-        }
-        if (!ok) { part.delete(); items.finished(SetupId.GEMMA, false, FailReason.UNKNOWN, now); return }
+        val target = place(activity) ?: run { items.finished(SetupId.GEMMA, false, FailReason.UNKNOWN, now); return }
         items.finished(SetupId.GEMMA, true, nowMs = now)
         onModelFile(target)
     }
@@ -365,6 +358,43 @@ class SetupRunner(
     }
 
     companion object {
+        /**
+         * A Gemma download that ended while no SetupRunner was alive (review, 20 Dec).
+         * Only [pollGemma] moved the finished file into place, so leaving setup while
+         * the 2.5 GB file was still downloading left it unused as a .part file for good.
+         * Call when no SetupRunner runs (it would race this one). The model file once it
+         * is in place, else null: no download, still running, failed or gone.
+         */
+        fun adoptFinishedGemma(ctx: Context): File? {
+            val prefs = ctx.getSharedPreferences("setup", Context.MODE_PRIVATE)
+            val id = prefs.getLong(KEY_DL, -1L)
+            if (id < 0) return null
+            val row = try {
+                ctx.getSystemService(DownloadManager::class.java)?.query(DownloadManager.Query().setFilterById(id))?.use { c ->
+                    if (!c.moveToFirst()) null
+                    else c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) to c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                }
+            } catch (_: RuntimeException) { return null }   // can't tell now; asked again next time
+            if (row == null) { prefs.edit().remove(KEY_DL).apply(); return null }   // the download was cleared
+            val end = GemmaDownload.end(row.first, row.second) ?: return null      // still running
+            prefs.edit().remove(KEY_DL).apply()
+            if (!end.first) { File(ctx.getExternalFilesDir(null), GemmaDownload.PARTIAL).delete(); return null }
+            return place(ctx)
+        }
+
+        /** The finished .part file moved to the model's place; null (and the .part deleted) when it is missing, too small or can't be moved. */
+        private fun place(ctx: Context): File? {
+            val part = File(ctx.getExternalFilesDir(null), GemmaDownload.PARTIAL)
+            val target = PickedModel(ctx).pushed
+            val ok = part.isFile && GemmaDownload.keep(part.length()) && run {
+                target.parentFile?.mkdirs()
+                target.delete()
+                part.renameTo(target)
+            }
+            if (!ok) { part.delete(); return null }
+            return target
+        }
+
         private const val KEY_DL = "gemma_download_id"
         private const val PING_SYSTEM = "Connection check. Reply only with JSON {\"ok\": true}."
         private const val PING_SCHEMA = "{\"type\":\"object\",\"properties\":{\"ok\":{\"type\":\"boolean\"}},\"required\":[\"ok\"]}"

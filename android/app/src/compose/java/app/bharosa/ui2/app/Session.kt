@@ -126,6 +126,8 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     private val people = TrustedAdapter(act) { lang.tag }.also { it.onAsked = { r -> showAsk(r) } }
     private val check = CheckAdapter(act, { lang.tag }, ::scamOpinion) { line -> note(line) }
     private val subs = mutableListOf<Unsubscribe>()
+    /** A wired or Bluetooth headset's button starts and stops listening while this screen is in front (as MainActivity). */
+    private val headset = app.bharosa.entry.HeadsetButton(act) { start -> onHeadset(start) }
 
     init {
         ModelEngine.shared = model
@@ -134,6 +136,9 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         voices.input.prepare(lang)
         engineKind = voices.input.choice(lang).engine
         s.lang = lang.tag
+        // The store outlives this screen (ViewModel); a question or request from the screen before can't be answered here.
+        s.ask = null
+        if (s.phase != Phase.IDLE && s.phase != Phase.DONE) s.phase = Phase.IDLE
         s.setupDone = setup.finished
         s.tasks = taskList(Recipes.labels.mapValues { it.value.words() })
         s.settings = s.settings.copy(showDetails = prefs().getBoolean("details_open", true), readAloud = app.bharosa.notify.MessageReader.enabled(act))
@@ -186,12 +191,28 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         refreshSetup()
         feed.refresh()
         s.settings = s.settings.copy(readAloud = app.bharosa.notify.MessageReader.enabled(act))
+        headset.on()
+        // A Gemma download that ended while no setup screen ran (review, 20 Dec): move it into place and load it.
+        if (setup.idle) app.bharosa.setup.SetupRunner.adoptFinishedGemma(act)?.let { onModelFile(it) }
     }
 
-    fun paused() = flow.left()
+    fun paused() { headset.off(); flow.left() }
+
+    /** A key from the window (ComposeMainActivity.dispatchKeyEvent): true when it was a headset key, used up here. */
+    fun onKey(e: android.view.KeyEvent): Boolean = headset.onKey(e)
+
+    private fun onHeadset(start: Boolean) {
+        if (destroyed || !s.setupDone) return
+        if (!start) { micFinish(); flow.note("Headset button: stopped listening"); return }
+        flow.note("Headset button: listening")
+        // Waiting for a yes: listen for it again (the press after a missed answer), as MainActivity does.
+        val waiting = awaiting
+        if (waiting != null) port().askYes(waiting) else if (!flow.busy) micStart()
+    }
 
     fun destroy() {
         destroyed = true
+        headset.off()
         main.removeCallbacksAndMessages(null)
         awaiting = null
         LiveSpeech.onPartial = null; LiveSpeech.onLevel = null
@@ -577,17 +598,30 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         if (ask == app.bharosa.core.check.ScreenAsk.AI_IMAGE) pickPhoto() else showResult(check.needsAccess(ask))
     }
 
-    private fun showResult(o: CheckOutcome) {
+    private fun showResult(o: CheckOutcome) = show(o, null)
+
+    /** [photo]: the picture already decoded small off the main thread (readPhoto); else it is decoded here. */
+    private fun show(o: CheckOutcome, photo: androidx.compose.ui.graphics.ImageBitmap?) {
         if (destroyed) return
         lastResult = o
-        val photo = (o.checked as? Checked.Photo)?.bytes?.let { b ->
-            runCatching { android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size) }.getOrNull()?.asImageBitmap()
-        }
+        val photo = photo ?: (o.checked as? Checked.Photo)?.bytes?.let(::preview)
         s.result = ResultCard(o.about, (o.checked as? Checked.Message)?.text, photo,
             (o.checked as? Checked.Message)?.fromScreen ?: (o.checked as? Checked.Photo)?.fromScreen ?: true, o.verdict)
         s.phase = Phase.IDLE
         tell(o.spoken.now())
     }
+
+    /**
+     * The picture for the sheet, decoded at most PreviewSize.MAX_SIDE px (review, 20 Dec): a 50 MP
+     * photo decoded whole is hundreds of MB and more than the canvas draws. Null when unreadable.
+     */
+    private fun preview(b: ByteArray): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, bounds)
+        val n = app.bharosa.core.ui.PreviewSize.sample(bounds.outWidth, bounds.outHeight)
+        if (n == 0) null
+        else android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = n })?.asImageBitmap()
+    }.getOrNull()
 
     private fun pickPhoto() {
         s.phase = Phase.IDLE
@@ -608,11 +642,12 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
                     out.toByteArray()
                 }
             } catch (_: Exception) { null }
-            main.post {
-                if (destroyed) return@post
-                if (bytes == null) { flow.note("AI check: could not open the picture"); tell(AiCheck.SHARE_A_PHOTO.now()); return@post }
-                check.checkPhoto(bytes, fromScreen, ::showResult)
+            if (bytes == null) {
+                main.post { if (!destroyed) { flow.note("AI check: could not open the picture"); tell(AiCheck.SHARE_A_PHOTO.now()) } }
+                return@Thread
             }
+            // Review, 20 Dec: the label check reads up to 24 MB and the picture is decoded; both stay off the main thread.
+            check.checkPhoto(bytes, fromScreen) { o -> val img = preview(bytes); main.post { show(o, img) } }
         }.start()
     }
 

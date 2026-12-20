@@ -277,6 +277,8 @@ class GuidedSetup(
     }
 
     override val finished: Boolean get() = FirstRun.done(act)
+    /** No guide (and so no SetupRunner) is running now. */
+    val idle: Boolean get() = ctl == null
     override fun finish() { end(); FirstRun.markDone(act); listeners.fire() }
     override fun observe(onChange: () -> Unit): Unsubscribe = listeners.add(onChange)
 
@@ -326,8 +328,9 @@ class TrustedAdapter(private val act: Activity, private val langTag: () -> Strin
         listeners.fire()
         val check = wanted?.takeIf { fresh(it) } ?: return
         val what = what(check) ?: return
-        val i = list.people.indexOfFirst { it.waNumber == p.waNumber }.coerceAtLeast(0)
-        onAsked(result(asker.open(list.people[i], i, what, langTag())))
+        // The person picked is asked, also when a full list did not take them (index -1; review, 20 Dec).
+        val i = list.indexOf(p)
+        onAsked(result(asker.open(list.people.getOrNull(i) ?: p, i, what, langTag())))
     }
 
     override fun move(id: String, up: Boolean) {
