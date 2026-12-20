@@ -14,6 +14,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val robolectricDir = providers.gradleProperty("robolectricDir").orNull
+
 android {
     namespace = "app.bharosa"
     compileSdk = 36
@@ -54,6 +56,18 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
+        // Offline Robolectric for a machine that cannot download the instrumented android-all jar or the
+        // native runtime (both large files on Maven Central): pass -ProbolectricDir=<folder holding
+        // android-all-16-robolectric-13921718-2.jar>. Robolectric then instruments that jar itself and
+        // uses its legacy SQLite. Without the property the tests download what they need as usual.
+        robolectricDir?.let { dir ->
+            unitTests.all {
+                it.systemProperty("robolectric.offline", "true")
+                it.systemProperty("robolectric.dependency.dir", dir)
+                it.systemProperty("robolectric.usePreinstrumentedJars", "false")
+                it.systemProperty("robolectric.sqliteMode", "LEGACY")
+            }
+        }
     }
 
     compileOptions {
@@ -94,4 +108,11 @@ dependencies {
     // Robolectric tests in app/src/test, run on a machine with the SDK: ./gradlew :app:testDebugUnitTest
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
+}
+
+// See testOptions: offline runs skip the native runtime jar, which only native SQLite and graphics need.
+if (robolectricDir != null) {
+    configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+        exclude(group = "org.robolectric", module = "nativeruntime-dist-compat")
+    }
 }

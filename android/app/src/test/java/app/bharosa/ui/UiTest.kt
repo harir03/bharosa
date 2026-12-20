@@ -1,8 +1,4 @@
-// NOT RUN on the cloud computer: Robolectric needs androidx.test:monitor, which is
-// only on Google's Maven (blocked there). Run on the laptop with the Android SDK:
-//   ./gradlew :app:testDebugUnitTest
-// If Robolectric cannot find the app's manifest there, the app module needs
-// testOptions.unitTests.isIncludeAndroidResources = true (owned by the overseer).
+// Runs with the Android SDK: ./gradlew :app:testDebugUnitTest (first run 20 Dec, Robolectric SDK 36).
 package app.bharosa.ui
 
 import android.content.Context
@@ -15,6 +11,7 @@ import android.widget.EditText
 import android.widget.TextView
 import app.bharosa.MainActivity
 import app.bharosa.core.RecipeId
+import app.bharosa.model.CloudEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -32,7 +29,7 @@ import org.robolectric.shadows.ShadowTextToSpeech
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [36])
 class UiTest {
 
     private val app: Context get() = RuntimeEnvironment.getApplication()
@@ -40,6 +37,9 @@ class UiTest {
     @Before fun clean() {
         app.getSharedPreferences(FirstRun.PREFS, Context.MODE_PRIVATE).edit().clear().commit()
         File(app.filesDir, "steps.jsonl").delete()
+        // Cloud AI is on by default since 20 Dec. These tests check the offline path (keywords and
+        // checklists, no network), so turn it off as the model screen would; no test may use the internet.
+        CloudEngine.setEnabled(app, false)
     }
 
     private fun all(v: View): List<View> =

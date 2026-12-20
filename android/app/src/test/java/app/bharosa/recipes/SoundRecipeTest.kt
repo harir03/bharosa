@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 
 /** CALLS_SILENT through Robolectric's AudioManager and NotificationManager shadows. */
 @RunWith(RobolectricTestRunner::class)
-@Config(manifest = Config.NONE, sdk = [35])
+@Config(manifest = Config.NONE, sdk = [36])
 class SoundRecipeTest {
     private val app = RuntimeEnvironment.getApplication()
     private val nm = app.service<NotificationManager>()
