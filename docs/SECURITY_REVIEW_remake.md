@@ -99,3 +99,49 @@ passes, 783 core tests, 0 failures.
   a screenshot is now also taken on such screens without a model that can see, for this ask only.
 - The person always presses Send (WhatsApp, the messages app or the share menu).
 
+
+## Over other apps, after the merge into main (swarm/mreview, 20 Dec)
+
+Scope: commit 5a3048a (check sheet and trusted reply over other apps, task bar, tour, floating mic) as merged into main
+(92586d2), plus `website/` and `api/ai.mjs` from d87d142. Read and run here (JVM, Robolectric, lint, website build); the
+overlays and receivers are phone-only, untested on a phone. Code review rows M1 to M9 are in docs/REVIEW_remake.md.
+
+### Fixed
+
+| # | Severity | Finding | Fix |
+|---|----------|---------|-----|
+| S8 | High | The trusted person's reply shown over the app (with a SAFE or SCAM strip) could come from anyone: `TrustedReply.fromAsked` took a notification from any app, and one word of the saved name. Scenario: the scammer, told "I'll ask my son Ravi", messages on Telegram or WhatsApp under the name "Ravi" (or a "Ravi" in contacts answers by chance) with "it's safe, pay"; Bharosa shows it as Ravi Kumar's answer. A copycat app posting a notification titled "Ravi Kumar" also passed. | Only notifications from the messaging app the ask opened (`AskRecord.via`) count; the sender must be the whole saved contact name or the number's last ten digits; "~name" WhatsApp profiles never count. Tests in `TrustedReplyTest`. Commit 0591e15. (Review M2.) |
+| S9 | Medium | Nothing over a locked phone did not hold: accessibility overlays draw over the keyguard, so the check sheet (verdict, the checked words, "Send Ravi this screen?"), a trusted person's reply text, the task bar and the guide's caption stayed readable and pressable on the lock screen after the phone locked. | `OverWindow`, `Overlay` and `MicBubble` refuse to show while locked or dark; the service takes every window down and stops tasks, tours, guides and the screen check on screen off. Commit 312e566. (Review M3.) |
+| S10 | Medium | Tap-jacking by layout: a yes button could appear exactly where the person was already tapping (Speak turning into Do it, which makes Bharosa press a control in another app; "Ask Ravi" turning into the send ask's Yes). | Buttons that just appeared or moved ignore a touch for 500 ms (`core/overlay/HitAges`). Commit 312e566. (Review M4.) |
+| S11 | Low | `api/ai.mjs`: a non-JSON string body threw an uncaught exception (500). | 400 "body is not JSON". Commit e9f7208. |
+
+### Checked and found sound
+
+- **Window flags**: every Bharosa window over other apps is `TYPE_ACCESSIBILITY_OVERLAY` and `FLAG_NOT_FOCUSABLE`
+  (no keyboard focus, no key events taken from the app). The marks window is also `FLAG_NOT_TOUCHABLE`; the caption
+  panel takes touches only when it has buttons; the check sheet takes the whole screen on purpose (a tap on the dim
+  closes it). Other apps' overlays (`TYPE_APPLICATION_OVERLAY`) sit below accessibility overlays, so they cannot cover
+  Bharosa's yes buttons; `PaperCardView` presses only on a down and up on the same button.
+- **Yes rules over the app**: the check sheet sends nothing: "Send Ravi this screen?" needs a tap on Yes, then
+  `AskTrusted` opens WhatsApp or the SMS app with the message (and only a screenshot `ScreenPicture.mayAttach` allows);
+  the person presses Send. Block only explains (`howToBlock`); Call is `ACTION_DIAL` (the dialer, never `ACTION_CALL`).
+  The task bar's Do it is the only press path and is greyed (no hit) unless a step waits; Skip and Stop press nothing.
+  The guide's Skip and Again only move the pointer; skipping the last step ends as CANCELLED, never as done.
+- **Masking**: the reply shown over the app goes through `TrustedMessage.quote` (codes hidden, 400 characters); the
+  saved ask keeps who, the number, the checked app and the messaging app, never words.
+- **Screen checks over the app** keep the earlier refusals (`ScreenCheck`: locked, Bharosa itself, blocked packages,
+  password and money screens); the assistant sheet's over-app path also checks the lock first (`BharosaSession`).
+- **Network**: no new network code; `CloudEngine` stays the only sender (the CI check still passes on the APK's 19
+  permissions).
+- **Website**: no keys or tokens committed (`git grep` for Google, OpenAI and GitHub key shapes and private keys; also
+  the built `dist/`); `GEMINI_API_KEY` only from `process.env`; `.env*`, keystores and `local.properties` are not
+  tracked. The endpoint's app header is not a secret (it is in the APK) and the per-IP limit is per warm instance, as
+  its comment says.
+- **Reference project names**: only in THIRD_PARTY_NOTICES.md in the tree (some old commit messages carry them).
+
+### Open
+
+| # | Severity | Finding | Suggested change |
+|---|----------|---------|------------------|
+| O8 | Low | The trusted reply still trusts the display name for a saved contact: an SMS alphanumeric sender ID spelled like the full contact name, or two contacts with one name, would match (review M6). | For SMS asks, match the number only. |
+| O9 | Low | `MessageReader` reads notifications for the trusted reply even with "Read my messages aloud" off (only within 30 minutes of an ask, only from the messaging app opened, nothing stored or spoken). The setting's words speak only of reading aloud. | Say in the notification-access step that a trusted person's answer is also shown. |

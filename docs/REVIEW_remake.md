@@ -306,3 +306,53 @@ None of them is wrong. Security O1-O7 in docs/SECURITY_REVIEW_remake.md are also
 in their O6 is fixed (the APK declares it once); the rest of O6 stands.
 
 Hindi and Telugu lines added by this review: none. Code changed by this review: none.
+
+## Main after the merges: over-other-apps (5a3048a) and merges 92586d2, d87d142, 88d74a5
+
+Reviewer: swarm/mreview, 20 Dec, from main 88d74a5. Scope: `git show 5a3048a` (check sheet, trusted reply, task bar,
+numbered tour, floating mic, assistant sheet in the paper look), the app merge 92586d2 (build/remake + overlays), the
+website merge d87d142, the tidy 88d74a5, `website/` and `api/ai.mjs`. Product rules checked against the code; security
+findings are in docs/SECURITY_REVIEW_remake.md (section "Over other apps, after the merge into main").
+
+**Verdict: PASS WITH FIXES.** Four fixes on `swarm/mreview` (not pushed, not merged). Check after the fixes, from
+`android/` with the SDK:
+
+```
+gradle -q --offline :core:test :app:assembleDebug :app:testDebugUnitTest :app:lintDebug -ProbolectricDir=/home/claude/robolectric-jars
+```
+
+Green: `:core:test` 936 tests, 0 failures, 4 skipped (931 before, 5 new); `:app:testDebugUnitTest` 57 tests, 0 failures
+(3 new); `:app:lintDebug` 0 errors, 95 warnings, 1 hint (it was **10 errors** on 88d74a5: M1). APK: 19 permissions, the
+CI allow-list unchanged. Website: `npm ci && npm run build` green (one >500 kB chunk warning); `node --check api/ai.mjs`
+ok. Every Android-side fix is phone-only, untested on a phone: Robolectric and JVM tests only.
+
+### Fixed (swarm/mreview)
+
+| # | Severity | Where | Problem | Fix |
+|---|---|---|---|---|
+| M1 | High (crash, Android 10) | app/access/PaperPaint.kt `OverWindow.screen` (was :238), StepRunner.kt `screenRect` (was :299) | `WindowManager.maximumWindowMetrics` is API 30, minSdk is 29. `screen()` caught only RuntimeException; on Android 10 the call is a NoSuchMethodError (an Error), so the first check sheet, caption box or task bar shown by the accessibility service takes the service and the app down. StepRunner's copy (older, from before 5a3048a) does the same on every step press or scroll. Lint said so (10 NewApi errors, `:app:lintDebug` red on main). | New `screenBounds(ctx)` (display real size before API 30); the inset reads are version-guarded with the system dimens on Android 10. Robolectric `OverlayViewsTest.window_sizes_work_on_android_10` (sdk 29). Commit 572695f. |
+| M2 | High (safety) | core/trusted/TrustedReply.kt `fromAsked`; notify/MessageReader.kt `replyFromAsked` | The trusted person's answer over the app could be faked: a notification from **any** app counted, and one word of the saved name was enough. "Ravi" from Telegram or Instagram, a "Kumar Sir" on WhatsApp, or any app posting a notification titled with the name showed as "Ravi Kumar replied", with a SAFE strip on "safe hai, pay kar do". (Also a contact saved only as "Mom" or "Beta" could never match.) | The ask records the app it opened (`AskRecord.via`: WhatsApp, or the default SMS app); only that app's notifications count; the sender must be the whole saved name (any word order) or the number's last ten digits; WhatsApp "~name" profiles never count; an older record with no `via` matches nothing. JVM tests `TrustedReplyTest.another_sender_or_app_is_not_the_answer` and updated cases. Commit 0591e15. |
+| M3 | Medium-high (safety) | app/access/BharosaAccess.kt, PaperPaint.kt `OverWindow.show`, Overlay.kt, MicBubble.kt | Accessibility windows draw over the lock screen. The check sheet (with "Send Ravi this screen?" and its Yes), a trusted person's reply (their words), the task bar with Do it, the guide's caption and the floating mic all stayed up when the phone locked; only the reply checked the lock, and only when it arrived. | Windows refuse to show while locked or dark (`ScreenLock.lockedOrDark`); on screen off the service takes everything down and stops the task, tour, guide and screen check; the mic comes back on unlock or screen on with no lock. Robolectric `no_window_over_a_locked_phone_or_a_dark_screen`. The receiver path is phone-only. Commit 312e566. |
+| M4 | Medium (safety, tap-jacking by layout) | app/access/PaperPaint.kt `PaperCardView`; core/overlay/HitAges.kt | Cards change under the finger: the task bar turns Speak into **Do it** in the same place when a step arrives and jumps between the top and bottom; the check sheet turns "Ask Ravi" into "Send Ravi this screen?" with Yes; a sheet rises over an app being tapped. A tap meant for the old button became the yes. | A button that just appeared, moved or changed its words ignores a touch for 500 ms (`HitAges`, screen position included); buttons that stay put keep their age. A screen reader's click is unchanged. JVM `HitAgesTest` (4), Robolectric `a_button_that_just_appeared_under_the_finger_is_not_pressed`. Commit 312e566. |
+| M5 | Low | api/ai.mjs | A body that is a string but not JSON threw in `JSON.parse`: an uncaught 500 (function crash log) instead of a 4xx. | Answers 400 "body is not JSON". Checked with a local call (400, 405, 403 as expected). Commit e9f7208. |
+
+### Open (not changed)
+
+| # | Severity | Where | Problem | Suggested fix |
+|---|---|---|---|---|
+| M6 | Low | core/trusted/TrustedReply.kt | Residual: a SMS from an alphanumeric sender ID spelled exactly like the saved contact name, or two contacts with the same display name, still match. Needs the exact full name and the SMS app the ask opened, within 30 min. | Accept, or for SMS asks require the number (sender digits) only. |
+| M7 | Low (UX) | PaperCardView (M4) | The 500 ms settle also applies when a card first appears, so a very quick tap on the assistant sheet's Close or mic right as it opens is ignored once. | Tune on a phone (300 to 500 ms). |
+| M8 | Info (merge) | tools/test/maestro/_start.yaml | The app merge 92586d2 kept main's version (language, then 6 Skip/Next, then Start), not build/remake's (first-run intro). The remake's launcher runs the guided setup, so main's looks right, but neither was run here (no emulator); `_start.yaml` still expects "Bharosa network calls: 0", which reads "N (cloud AI on)" with the cloud on. | Run the Maestro flows on a phone or emulator and update the network-calls line. |
+| M9 | Info | git history | The reference projects' names appear in old commit messages (for example 7f94292). The tree is clean: `git grep` finds them only in THIRD_PARTY_NOTICES.md. | Leave history as is (rewriting main needs a force push). |
+
+### Merges checked
+
+- **92586d2 (app)**: the tree equals build/remake + remake/overlays (730840b) except `tools/test/maestro/_start.yaml` (M8). No
+  conflict markers; manifests, Gradle files and THIRD_PARTY_NOTICES.md as on build/remake.
+- **d87d142 (website)**: `website/` and `api/` on main are byte-for-byte the site/remake tree; nothing else changed.
+  `website/vercel.json` is as live; no keys in the tree or the built `dist/` (searched for Google, OpenAI, GitHub keys,
+  private keys); the Gemini key is read only from `process.env` in `api/ai.mjs`.
+- **88d74a5 (tidy)**: only `web-demo-v1/`, `web-demo-v2/` and README lines removed; nothing in code or workflows points at
+  them (two historical rows in docs/TEST_REPORT.md and docs/FEATURE_CHECKLIST.md mention them as old copies).
+- **Reference names**: `git grep -i` for the four reference projects' names and owners over the tree finds only
+  THIRD_PARTY_NOTICES.md.
