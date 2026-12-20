@@ -49,7 +49,8 @@ data class ResultCard(
  * Kept in a ViewModel on the phone, so it outlives a rotation.
  */
 class UiStore {
-    var lang by mutableStateOf("te-IN")
+    /** English until the session reads the saved choice (a fresh install stays English). */
+    var lang by mutableStateOf("en-IN")
     var phase by mutableStateOf(Phase.IDLE)
     var cloud by mutableStateOf(false)
     /** The elder's name for the greeting, when known. */

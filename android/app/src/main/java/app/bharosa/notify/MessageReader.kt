@@ -145,8 +145,8 @@ class MessageReader : NotificationListenerService() {
                 .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(ctx, MessageReader::class.java).flattenToString())
             else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
 
-        /** The chosen language tag, as the home screen saved it ("te-IN" when unset). */
-        fun lang(ctx: Context): String = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE).getString("lang", null) ?: "te-IN"
+        /** The chosen language tag, as the home screen saved it ("en-IN" when unset: a fresh install is in English). */
+        fun lang(ctx: Context): String = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE).getString("lang", null) ?: "en-IN"
 
         /**
          * Who sent it and what it says. A chat's newest message (and its

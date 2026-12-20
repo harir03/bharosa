@@ -56,7 +56,7 @@ import app.bharosa.ui2.theme.LocalFonts
 import app.bharosa.ui2.theme.Size
 
 /** The elder's language tag ("te-IN"), for every line on screen. */
-val LocalLang = staticCompositionLocalOf { "te-IN" }
+val LocalLang = staticCompositionLocalOf { "en-IN" }
 
 /** These words in the elder's language. */
 @Composable

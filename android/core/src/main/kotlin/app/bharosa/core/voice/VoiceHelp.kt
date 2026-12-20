@@ -124,13 +124,18 @@ object VoiceHelp {
         }
 
     /**
-     * The language to start in: the phone's own language when it is one of
-     * Bharosa's three, else Telugu (the persona's). [saved] wins when set.
+     * The language to start in: the one the person chose ([saved]) when set,
+     * else English (a fresh install opens in English and its language step has
+     * English picked; Telugu and Hindi are one tap away). [phoneLanguage] is no
+     * longer used to pick, so a Hindi phone also starts in English (20 Dec).
      */
+    @Suppress("UNUSED_PARAMETER")
     fun startTag(saved: String?, phoneLanguage: String): String {
         val known = listOf("te", "hi", "en")
         saved?.lowercase()?.take(2)?.let { if (it in known) return it }
-        val p = phoneLanguage.lowercase().take(2)
-        return if (p in known) p else "te"
+        return DEFAULT_TAG
     }
+
+    /** The language a fresh install starts in. */
+    const val DEFAULT_TAG = "en"
 }
