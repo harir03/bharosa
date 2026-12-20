@@ -192,6 +192,8 @@ class BharosaAccess : AccessibilityService() {
     private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
     private var pendingSay: String? = null
+    /** The voice packed in the APK, when it is the voice for the language (falls back to the phone's voice). */
+    private val packed by lazy { app.bharosa.voice.PackedSpeaker(this) }
     internal var overlay: Overlay? = null
     /** The check sheet over other apps (UI draft 4, frames 05 to 09). */
     internal val overApp by lazy {
@@ -265,7 +267,7 @@ class BharosaAccess : AccessibilityService() {
 
     override fun onDestroy() { stopAll(); super.onDestroy() }
 
-    override fun onInterrupt() { job?.let { handle(it.touched()) }; tts?.stop() }
+    override fun onInterrupt() { job?.let { handle(it.touched()) }; tts?.stop(); packed.stop() }
 
     private fun stopAll() {
         try { unregisterReceiver(lockWatch) } catch (_: RuntimeException) { }
@@ -275,6 +277,7 @@ class BharosaAccess : AccessibilityService() {
         checker?.stop(); checker = null
         job = null; guide = null; overlay?.hide(); overlay = null; bubble?.hide(); bubble = null; overApp.sheet.hide()
         tts?.shutdown(); tts = null; ttsReady = false
+        packed.release()
         if (running === this) running = null
     }
 
@@ -555,13 +558,14 @@ class BharosaAccess : AccessibilityService() {
     internal fun caption(words: String) { overlay?.show(words) }
 
     /** Stop speaking now. */
-    internal fun hush() { tts?.stop(); pendingSay = null }
+    internal fun hush() { tts?.stop(); packed.stop(); pendingSay = null }
 
     /** Still speaking (or waiting for the voice to start). */
-    internal fun speaking(): Boolean = pendingSay != null || tts?.isSpeaking == true
+    internal fun speaking(): Boolean = pendingSay != null || tts?.isSpeaking == true || packed.speaking
 
     internal fun speak(text: String) {
         tts?.stop()
+        packed.stop()
         say(text)
     }
 
@@ -577,10 +581,13 @@ class BharosaAccess : AccessibilityService() {
         (runner === r || runner?.active != true) && job == null && guide == null && explainer == null && checker == null
 
     private fun say(text: String) {
+        val locale = when (lang.take(2)) { "hi" -> Locale("hi", "IN"); "te" -> Locale("te", "IN"); else -> Locale("en", "IN") }
+        // The packed voice, when it is the voice for the language (no engine start-up); else the phone's.
+        if (packed.speak(locale.toLanguageTag(), text) {}) return
         val t = tts
         if (t == null || !ttsReady) { pendingSay = text; return }
         // The language, then the voice and speed the person chose (setup's voice step).
-        app.bharosa.voice.SpokenVoice.apply(this, t, when (lang.take(2)) { "hi" -> Locale("hi", "IN"); "te" -> Locale("te", "IN"); else -> Locale("en", "IN") })
+        app.bharosa.voice.SpokenVoice.apply(this, t, locale)
         t.speak(text, TextToSpeech.QUEUE_ADD, null, "bharosa-guide")
     }
 

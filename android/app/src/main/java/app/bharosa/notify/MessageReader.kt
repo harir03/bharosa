@@ -67,6 +67,7 @@ class MessageReader : NotificationListenerService() {
         unregister?.invoke(); unregister = null
         queue.clear()
         tts?.shutdown(); tts = null; ttsReady = false; speaking = false
+        packed.release()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -120,9 +121,25 @@ class MessageReader : NotificationListenerService() {
         return ReadAloud.quietTime(am?.ringerMode == AudioManager.RINGER_MODE_NORMAL, inCall, dnd)
     }
 
+    /** The voice packed in the APK, when it is the voice for the language (falls back to the phone's voice). */
+    private val packed by lazy { app.bharosa.voice.PackedSpeaker(this) }
+    /** A line the packed voice could not say: the phone's voice says it next. */
+    private var held: app.bharosa.core.flow.Words? = null
+
     /** Main thread: say the next line once the last one is over. */
     private fun pump() {
         if (speaking) return
+        // A packed voice needs no engine: say the line in it when it is the voice for the language.
+        if (held == null && !quietNow() && !MicGate.shared.listening(SystemClock.elapsedRealtime())) {
+            val tag = lang(this)
+            if (app.bharosa.voice.SpokenVoice.packedFor(this, tag) != null) {
+                val line = queue.next() ?: return
+                speaking = true
+                if (packed.speak(tag, line.get(tag)) { main.post { speaking = false; pump() } }) return
+                speaking = false
+                held = line   // the packed voice failed: the phone's voice says it (silent fallback)
+            }
+        }
         val t = tts
         if (t == null) {
             var made: TextToSpeech? = null
@@ -137,9 +154,9 @@ class MessageReader : NotificationListenerService() {
             })
             return
         }
-        if (!ttsReady || quietNow()) { if (quietNow()) queue.clear(); return }
-        if (MicGate.shared.listening(SystemClock.elapsedRealtime())) { queue.clear(); return }
-        val line = queue.next() ?: return
+        if (!ttsReady || quietNow()) { if (quietNow()) { queue.clear(); held = null }; return }
+        if (MicGate.shared.listening(SystemClock.elapsedRealtime())) { queue.clear(); held = null; return }
+        val line = held?.also { held = null } ?: queue.next() ?: return
         val tag = lang(this)
         val locale = Locale.forLanguageTag(tag)
         val r = app.bharosa.voice.SpokenVoice.apply(this, t, locale)   // with the voice and speed the person chose
@@ -168,7 +185,9 @@ class MessageReader : NotificationListenerService() {
 
     private fun stopReading() {
         queue.clear()
+        held = null
         speaking = false
+        packed.stop()
         try { tts?.stop() } catch (_: RuntimeException) { }
     }
 

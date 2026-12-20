@@ -28,6 +28,8 @@ class TextReader(
     private var ready = false
     private var lang = Lang.EN
     private var waiting: (() -> Unit)? = null
+    /** The voice packed in the APK, when it is the voice for the language (falls back to the phone's voice). */
+    private val packed = app.bharosa.voice.PackedSpeaker(ctx)
     var state: ReaderState? = null; private set
     private val unregister = StopBus.register("read aloud") { stop() }
 
@@ -58,10 +60,17 @@ class TextReader(
         unregister()
         waiting = null
         try { tts?.stop(); tts?.shutdown() } catch (_: RuntimeException) { }
+        packed.release()
         tts = null; ready = false; state = null
     }
 
     private fun whenReady(then: () -> Unit) {
+        // A packed voice needs no engine start-up.
+        if (ready || app.bharosa.voice.SpokenVoice.packedFor(ctx, lang.tag) != null) { then(); return }
+        whenReadyPhone(then)
+    }
+
+    private fun whenReadyPhone(then: () -> Unit) {
         if (ready) { then(); return }
         waiting = then
         if (tts != null) return
@@ -90,14 +99,19 @@ class TextReader(
     private fun apply(d: ReaderState.Do) {
         val t = tts
         when (d) {
-            is ReaderState.Do.Speak -> if (t != null && ready) {
+            is ReaderState.Do.Speak -> if (packed.speak(lang.tag, d.text, d.rate) { done(PREFIX + d.ticket, false) }) {
+                try { t?.stop() } catch (_: RuntimeException) { }
+            } else if (t != null && ready) {
                 // The chosen voice; the reader's own speed on top of the person's chosen speed.
                 app.bharosa.voice.SpokenVoice.apply(ctx, t, lang.locale, d.rate)
                 if (t.speak(d.text, TextToSpeech.QUEUE_FLUSH, null, PREFIX + d.ticket) != TextToSpeech.SUCCESS) {
                     state?.let { s -> main.post { apply(s.done(d.ticket, failed = true)) } }
                 }
+            } else {
+                // The packed voice failed before the phone's engine was started: start it, then say this line.
+                state?.let { s -> waiting = null; whenReadyPhone { apply(s.play()) } }
             }
-            ReaderState.Do.Silence, ReaderState.Do.Finished -> try { t?.stop() } catch (_: RuntimeException) { }
+            ReaderState.Do.Silence, ReaderState.Do.Finished -> { packed.stop(); try { t?.stop() } catch (_: RuntimeException) { } }
             ReaderState.Do.Nothing -> {}
         }
         onChange(state)

@@ -157,6 +157,11 @@ class Mouth(
     private val early = mutableListOf<Triple<Lang, String, () -> Unit>>()
     private var shut = false
     private var n = 0
+    /** The voice packed in the APK, used when it is the voice for the language (voice/SpokenVoice.PackedSpeaker). */
+    private val packed = app.bharosa.voice.PackedSpeaker(ctx)
+    /** The packed line now playing and its `then` (called once: on its end or when cut off). Main thread. */
+    private var packedLine = 0
+    private var packedThen: (() -> Unit)? = null
     private val tts: TextToSpeech = TextToSpeech(ctx) { status ->
         main.post {
             ready_ = status == TextToSpeech.SUCCESS
@@ -188,6 +193,8 @@ class Mouth(
     /** Speaks, then calls [then] on the main thread when done (or at once if it cannot speak). */
     override fun say(lang: Lang, text: String, then: () -> Unit) {
         if (text.isBlank() || shut) { main.post(then); return }
+        // A voice packed in the APK needs no engine start-up: it speaks at once when it is the voice for the language.
+        if (sayPacked(lang, text, then)) return
         if (!initDone) {
             log("Text to speech not ready yet; this line waits for it")
             early += Triple(lang, text, then)
@@ -196,24 +203,51 @@ class Mouth(
         speak(lang, text, then, TextToSpeech.QUEUE_FLUSH)
     }
 
-    override val speaking: Boolean get() = early.isNotEmpty() || synchronized(pending) { pending.isNotEmpty() }
+    override val speaking: Boolean get() = early.isNotEmpty() || packedThen != null || packed.speaking || synchronized(pending) { pending.isNotEmpty() }
+
+    /** Says [text] in the packed voice when that is the voice for [lang]; false: use the phone's voice. */
+    private fun sayPacked(lang: Lang, text: String, then: () -> Unit): Boolean {
+        cutPacked()
+        if (initDone && ready_) try { tts.stop() } catch (_: RuntimeException) { }   // as QUEUE_FLUSH would
+        val line = ++packedLine
+        packedThen = then
+        val ok = packed.speak(lang.tag, text) { main.post { if (line == packedLine) { val t = packedThen; packedThen = null; t?.invoke() } } }
+        if (!ok) { if (line == packedLine) packedThen = null; return false }
+        return true
+    }
+
+    /** The packed line now playing is cut off: its `then` still runs (as onStop does for the phone's voice). */
+    private fun cutPacked() {
+        packedLine++
+        val t = packedThen ?: return
+        packedThen = null
+        packed.stop()
+        main.post(t)
+    }
 
     /** Cuts the line off now; TextToSpeech's onStop then runs its `then`, and lines waiting for the engine are dropped. */
     override fun stop() {
         val waiting = early.toList()
         early.clear()
         for (w in waiting) main.post(w.third)   // as for a cut-off line: the caller's next step still runs (and checks for itself)
+        cutPacked()
         if (initDone && !shut) try { tts.stop() } catch (_: RuntimeException) { }
     }
 
     override val ready: Boolean? get() = if (!initDone) null else readyFlag()
-    private fun readyFlag() = ready_
+    /** A packed voice counts as a way to speak, even on a phone with no speech app. */
+    private fun readyFlag() = ready_ || Lang.entries.any { app.bharosa.voice.SpokenVoice.packedFor(ctx, it.tag) != null }
 
+    /**
+     * A packed voice for the language, or any installed phone voice of it (any country: an
+     * en-US voice counts for English), or the engine saying yes to the locale or the language
+     * alone (20 Dec: only isLanguageAvailable("en-IN") was asked, so an English phone was told
+     * to install English).
+     */
     override fun hasVoice(lang: Lang): Boolean? {
+        if (app.bharosa.voice.SpokenVoice.packedFor(ctx, lang.tag) != null) return true
         if (!initDone || !ready_) return null
-        return try {
-            tts.isLanguageAvailable(lang.locale) >= TextToSpeech.LANG_AVAILABLE
-        } catch (_: RuntimeException) { null }
+        return try { app.bharosa.voice.SpokenVoice.hasVoice(ctx, tts, lang.locale) } catch (_: RuntimeException) { null }
     }
 
     private fun speak(lang: Lang, text: String, then: () -> Unit, mode: Int) {
@@ -238,6 +272,8 @@ class Mouth(
 
     override fun shutdown() {
         shut = true
+        packedLine++; packedThen = null
+        packed.release()
         early.clear()
         synchronized(pending) { pending.clear() }
         tts.shutdown()

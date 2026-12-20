@@ -240,12 +240,17 @@ class SetupRunner(
     private fun readVoices() {
         val t = tts
         for (id in SetupId.entries.filter { it.isVoice }) {
+            val tag = id.langTag ?: continue
+            // A voice packed in the APK is already there: nothing to install (it works without the engine too).
+            if (app.bharosa.voice.SpokenVoice.packedFor(activity, tag) != null) { items.checked(id, have = true, canGet = false, nowMs = now); continue }
             if (ttsReady == false || t == null) { if (ttsReady == false) items.checked(id, false, false, now); continue }
             if (ttsReady != true) continue
-            val tag = id.langTag ?: continue
             val code = try { t.isLanguageAvailable(Locale.forLanguageTag(tag)) } catch (_: RuntimeException) { TextToSpeech.LANG_NOT_SUPPORTED }
-            items.checked(id, have = code >= TextToSpeech.LANG_AVAILABLE,
-                canGet = code == TextToSpeech.LANG_MISSING_DATA && resolves(installVoice()), nowMs = now)
+            // Any installed voice of the language counts (en-US for English), not only the en-IN locale
+            // (Hari, 20 Dec: "it asks me to install English" on a phone with an English voice).
+            val have = app.bharosa.voice.SpokenVoice.hasVoice(activity, t, Locale.forLanguageTag(tag))
+            items.checked(id, have = have,
+                canGet = !have && code == TextToSpeech.LANG_MISSING_DATA && resolves(installVoice()), nowMs = now)
         }
     }
 
