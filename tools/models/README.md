@@ -1,6 +1,6 @@
 # Speech models for Bharosa (laptop only)
 
-Bharosa has no INTERNET permission, so it never downloads anything. These scripts run on the team laptop: they fetch sherpa-onnx's Android native libraries, Silero VAD and the IndicConformer models, check them, and print the `adb push` commands that copy the models onto the phone. Everything lands in `tools/models/out/`, which git ignores. Never commit anything from it.
+Bharosa's INTERNET permission is for the labelled cloud AI only, so Bharosa itself never downloads these files. These scripts run on the team laptop: they fetch sherpa-onnx's Android native libraries, Silero VAD and the IndicConformer models, check them, and print the `adb push` commands that copy the models onto the phone. Everything lands in `tools/models/out/`, which git ignores. Never commit anything from it.
 
 ```bash
 tools/models/fetch_models.sh list     # what would be fetched: files, sizes, licence lines

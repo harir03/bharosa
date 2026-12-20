@@ -1,9 +1,9 @@
 // Compile check (and desktop previews) for the Compose UI in ../app/src/compose/java, on a
 // machine with no Android SDK and no Google Maven (dl.google.com is blocked here).
 //
-// It compiles the new UI against JetBrains Compose for desktop 1.6.2, the newest release
+// It compiles the new UI against JetBrains Compose for desktop 1.5.12 (composeDesktop below), a release
 // whose whole dependency tree is on Maven Central. The phone build (android/app, Gradle +
-// AGP) uses AndroidX Compose 1.13 / Material 3 1.5; the common Compose and Material 3 API
+// AGP) uses AndroidX Compose 1.11.4 / Material 3 1.4.0; the common Compose and Material 3 API
 // used in ui2 is the same in both, so type errors show up here. The few Android-only calls
 // (activity-compose, navigation-compose, ViewModel, painterResource(id), Font(resId), R)
 // are compiled against small stubs in src/stubs with the same signatures. NOT an APK.

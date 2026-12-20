@@ -21,6 +21,7 @@ For the laptop (or Hari's phone) on 19 and 20 Dec. The Round 2 demo-video link i
 4. Voice on the emulator: in Extended controls > Microphone, turn on "Virtual microphone uses host audio input" (off by default, and then Bharosa hears nothing), and allow the emulator in Windows' microphone privacy settings. Use a Google Play or Google APIs image, which has speech recognition. The "Voice check" line in the Details card says what will work.
 5. For the Gemma model, either open the menu, Gemma model, get the file in the browser and pick it (Gradle build or the cloud APK), or push it as `android/README.md` says. Without it, the status line reads "keyword matcher (no model loaded)", and that is fine to show.
 6. Run `.\tools\test\faults.ps1 save` before the first fault and `.\tools\test\faults.ps1 restore` at the end.
+7. The cloud AI is on by default (it answers when no Gemma file is on the phone, over the internet, labelled as cloud AI). For the offline shots, turn it off in Settings first (shot 1).
 
 ## 2. Shot list (about 3 minutes)
 
@@ -28,7 +29,7 @@ Record with `scrcpy --record demo.mp4` (mirrors to the laptop too), or `adb shel
 
 | # | Show | Set up | Say or type | Proves (Round 2 scoring) |
 |---|---|---|---|---|
-| 1 | Home screen, Details card open, "Bharosa network calls: 0" | Airplane mode on (`adb shell cmd connectivity airplane-mode enable`) and Wi-Fi off | none | runs offline: technical merit, phone readiness |
+| 1 | Settings, the "Cloud AI (uses internet)" switch turned off, then Home | Turn the switch off on camera, then airplane mode on (`adb shell cmd connectivity airplane-mode enable`) and Wi-Fi off | none | the app's internet permission is only for that labelled cloud AI (App info lists it), and it is off: everything after this runs on the phone. Don't show "Bharosa network calls: 0" with the cloud on: it is only true with the switch off |
 | 2 | Calls silent, fixed after a yes | `faults.ps1 dnd-on` | "calls are not ringing", then Yes | Fix, yes before acting |
 | 3 | Undo | right after 2 | tap Undo | every change can be undone |
 | 4 | Text too small, fixed | `faults.ps1 font-small` | "letters are too small", then Yes | Fix through settings writes |

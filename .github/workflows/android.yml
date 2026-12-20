@@ -26,13 +26,50 @@ jobs:
         run: ./gradlew --no-daemon :core:test
       - name: Build debug APK
         run: ./gradlew --no-daemon :app:assembleDebug
-      - name: Check the APK asks for no internet permission
+      # INTERNET is there for the labelled cloud AI only (Hari, 20 Dec: "Add cloud, labelled";
+      # see the comment at the top of app/src/main/AndroidManifest.xml). The list below is
+      # every permission the merged APK had on 20 Dec (aapt2 dump permissions on a fresh
+      # :app:assembleDebug). Any other permission, for example one a new dependency merges
+      # in, turns CI red: add it here only after review.
+      - name: Check the APK asks only for the allowed permissions
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
-          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | tail -1)
-          "$AAPT" dump permissions "$APK" | tee permissions.txt
-          if grep -q "android.permission.INTERNET" permissions.txt; then
-            echo "INTERNET permission found in the APK" && exit 1
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT2" dump permissions "$APK" | tee permissions.txt
+          cat > allowed.txt <<'LIST'
+          android.permission.INTERNET
+          android.permission.RECORD_AUDIO
+          android.permission.ACCESS_NOTIFICATION_POLICY
+          android.permission.MODIFY_AUDIO_SETTINGS
+          android.permission.ACCESS_NETWORK_STATE
+          android.permission.READ_MEDIA_VIDEO
+          android.permission.READ_EXTERNAL_STORAGE
+          android.permission.READ_CALENDAR
+          com.android.alarm.permission.SET_ALARM
+          android.permission.ACCESS_WIFI_STATE
+          android.permission.BLUETOOTH_CONNECT
+          android.permission.BLUETOOTH
+          android.permission.READ_CONTACTS
+          android.permission.VIBRATE
+          android.permission.WRITE_SETTINGS
+          android.permission.POST_NOTIFICATIONS
+          android.permission.SYSTEM_ALERT_WINDOW
+          android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+          app.bharosa.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+          LIST
+          sed -i 's/^ *//' allowed.txt
+          sed -n "s/^\(uses-permission\|permission\): name='\([^']*\)'.*/\2/p; s/^permission: \([^ ]*\)$/\1/p" permissions.txt | sort -u > found.txt
+          extra=$(comm -23 found.txt <(sort -u allowed.txt))
+          if [ -n "$extra" ]; then
+            echo "Permissions not in the allow-list:"; echo "$extra"; exit 1
+          fi
+          echo "$(wc -l < found.txt) permissions, all on the allow-list"
+      - name: Check only the cloud AI has networking code
+        run: |
+          hits=$(grep -rlE "HttpURLConnection|HttpsURLConnection|okhttp|java\.net\.(Socket|ServerSocket|DatagramSocket|URL\b)|openConnection\(" \
+            --include=*.kt --include=*.java app/src/main app/src/compose core/src/main | grep -v "app/src/main/java/app/bharosa/model/CloudEngine.kt" || true)
+          if [ -n "$hits" ]; then
+            echo "Networking code outside model/CloudEngine.kt (the labelled cloud AI):"; echo "$hits"; exit 1
           fi
       - uses: actions/upload-artifact@v4
         with:

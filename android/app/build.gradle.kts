@@ -26,8 +26,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1-round2"
-        // Phones (arm64) and the x86_64 emulator only, to keep the APK small.
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // ABIs are set per build type below (debug: phones and the x86_64 emulator; release: phones only).
     }
 
     // sherpa-onnx native libraries come from tools/models/fetch_models.* into a
@@ -48,7 +47,17 @@ android {
     buildFeatures { compose = true }
 
     buildTypes {
+        debug {
+            // Phones (arm64) and the x86_64 emulator.
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        }
         release {
+            // Phones only: x86_64 (about 30 MB of LiteRT libraries) serves only the emulator (review N5, 20 Dec).
+            ndk { abiFilters += listOf("arm64-v8a") }
+            // R8 (minify) and resource shrinking stay off on purpose. JNA, LiteRT-LM's JNI classes,
+            // app.bharosa.model.LiteRtLm and sherpa-onnx's com.k2fsa.sherpa.onnx.** are reached from
+            // native code by name and need keep rules, and whether a shrunk build still loads them
+            // can only be checked on a phone. Turn on with those rules, then test on a phone (N5, open).
             isMinifyEnabled = false
         }
     }
