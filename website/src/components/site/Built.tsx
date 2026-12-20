@@ -23,18 +23,18 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   {
     title: "Everyday tasks",
     rows: [
-      ["Daily medicine alarm from one sentence", "phone", "Times in three languages tested; the alarm intent needs a phone"],
+      ["Daily medicine alarm from one sentence", "phone", "Times tested in every supported language; the alarm intent needs a phone"],
       ["Doctor's visit in the calendar, then read back", "phone", "Day rules tested; reads the calendar after Save"],
       ["Asks only what's missing (“What time on Friday?”)", "tested", "Follow-up logic tested"],
-      ["Two requests in one sentence, each with its own yes", "tested", "Parsing tested in all three languages"],
+      ["Two requests in one sentence, each with its own yes", "tested", "Parsing tested in every supported language"],
       ["Route to the nearest hospital", "phone", "Opens a maps app; asks a yes first"],
     ],
   },
   {
     title: "Voice and understanding",
     rows: [
-      ["Keyword matcher, Telugu, Hindi and English, script and Roman", "tested", `${CHECKLIST.requests.passed} of ${CHECKLIST.requests.total} test requests right, written by the team, not by elders`],
-      ["Speech to text: Silero VAD + IndicConformer via sherpa-onnx", "phone", "Telugu quality with elders not tested yet"],
+      ["Multilingual keyword matcher, native script and Roman", "tested", `${CHECKLIST.requests.passed} of ${CHECKLIST.requests.total} test requests right, written by the team, not by elders`],
+      ["Speech to text: Silero VAD + IndicConformer via sherpa-onnx", "phone", "Quality with elders not tested yet"],
       ["Spoken replies and big captions", "phone", "Android text-to-speech"],
       ["Gemma 4 E2B picks the recipe", "phone", "Engine built; the 2.58 GB model goes on by cable, so it has not run yet"],
       ["The model's answer is checked before use", "tested", "Known recipe only, allowed details only, keywords win on a clash"],
@@ -95,7 +95,7 @@ export function Built() {
               <p className="font-mono text-5xl font-semibold tracking-tight tabular-nums">
                 {CHECKLIST.requests.passed}<span className="text-2xl text-muted-foreground">/{CHECKLIST.requests.total}</span>
               </p>
-              <p className="mt-2 text-sm text-muted-foreground">test requests in three languages picked right by the keywords</p>
+              <p className="mt-2 text-sm text-muted-foreground">multilingual test requests picked right by the keywords</p>
             </div>
           </div>
 

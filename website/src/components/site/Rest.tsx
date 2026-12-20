@@ -20,7 +20,7 @@ export function DownloadSection() {
     ["Allow this source", "Open the file. When Android asks, allow installs from this source (your browser or Files app), then tap Install."],
     ["Allow restricted settings", "Android 13 and later: Settings › Apps › Bharosa › the three dots at the top › Allow restricted settings."],
     ["Turn on Bharosa", "Settings › Accessibility › Bharosa › turn it on. This lets it press the one switch it needs and show guided steps. It works without it, with fewer fixes."],
-    ["Ask", "Open Bharosa, tap the big mic, and say what's wrong in Telugu, Hindi or English."],
+    ["Ask", "Open Bharosa, tap the big mic, and say what's wrong in your own language."],
   ]
   return (
     <section id="download" className="sheet scroll-mt-16">
@@ -126,7 +126,7 @@ export function Safety() {
 
 export function Business() {
   const road = [
-    ["16 to 20 Dec", "Round 2 prototype", "Fixes and tasks end to end in code, tested on the computer; first phone build; Gemma on Telugu and Hindi requests."],
+    ["16 to 20 Dec", "Round 2 prototype", "Fixes and tasks end to end in code, tested on the computer; first phone build; Gemma on multilingual requests."],
     ["26 to 27 Dec", "Finale build", "Tuned to the iQOO 16 and its Settings screens; a battery and heat run beside HackTracker."],
     ["After the cup", "Toward OriginOS", "Offer the recipe library to vivo as AppFunctions; add Tamil, Kannada and Marathi; pilot with senior groups."],
   ]

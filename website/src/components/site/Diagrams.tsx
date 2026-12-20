@@ -89,7 +89,7 @@ export function LadderDiagram() {
   const rungs: { t: string; s: string; k: "tested" | "phone" | "notbuilt" }[] = [
     { t: "1  Gemma 4 E2B", s: "small model; its answer is checked", k: "phone" },
     { t: "2  Meaning match", s: "small embedding model", k: "notbuilt" },
-    { t: "3  Keywords, 3 scripts", s: "103 of 104 test requests right", k: "tested" },
+    { t: "3  Keywords, multilingual", s: "103 of 104 test requests right", k: "tested" },
     { t: "4  Big buttons", s: "the elder taps the problem", k: "tested" },
   ]
   const ys = [96, 208, 320, 432]

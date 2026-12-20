@@ -63,7 +63,7 @@ export function Hero() {
             The phone that fixes itself when an elder asks.
           </h1>
           <p className="mt-7 max-w-xl text-lg text-pretty text-muted-foreground sm:text-xl">
-            Say what's wrong in Telugu, Hindi or English. Bharosa finds the cause, asks for a spoken yes, fixes it, then checks the fix held. It all runs on the phone, with no internet.
+            Bharosa is multilingual. Say what's wrong and it finds the cause, asks for a spoken yes, fixes it, then checks the fix held. It all runs on the phone, with no internet.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <Button asChild size="lg" className="h-12 px-6 text-base">
@@ -80,7 +80,7 @@ export function Hero() {
               ["0", "internet permissions"],
               ["1", "spoken yes before every change"],
               [String(CHECKLIST.tests), "tests passing, none skipped"],
-              [`${CHECKLIST.requests.passed}/${CHECKLIST.requests.total}`, "test requests understood in Telugu, Hindi and English"],
+              [`${CHECKLIST.requests.passed}/${CHECKLIST.requests.total}`, "multilingual test requests understood"],
             ].map(([n, t]) => (
               <div key={t}>
                 <dt className="font-mono text-2xl font-semibold tabular-nums">{n}</dt>

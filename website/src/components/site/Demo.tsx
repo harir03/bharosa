@@ -176,7 +176,7 @@ export function Demo() {
                     <li><b className="text-foreground">Checked:</b> it reads the phone again and says so if the fix didn't hold.</li>
                   </ol>
                   <p className="mt-4 text-xs text-muted-foreground">
-                    The app speaks Telugu, Hindi and English; this replay shows its English lines. The requests are examples.
+                    The app is multilingual; this replay shows its English lines. The requests are examples.
                   </p>
                 </div>
                 <TestVideo />
