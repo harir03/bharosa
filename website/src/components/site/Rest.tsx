@@ -82,8 +82,8 @@ export function DownloadSection() {
           <p className="mt-8 flex gap-3 border-t border-dashed pt-5 text-sm text-muted-foreground">
             <Info className="mt-0.5 size-4 shrink-0 text-cyan" aria-hidden />
             <span>
-              A debug build for the prototype round, signed with a test key, not from the Play Store. Android 10 or later, no internet permission. It understands
-              requests with the keyword matcher; the Gemma model is not in this build. Menu names differ a little on iQOO and vivo phones.
+              Prototype debug build, signed with a test key (not from the Play Store). Needs Android 10 or later and has no internet permission. This build
+              understands requests with keywords; the Gemma model is not included. Menu names differ slightly on iQOO and vivo phones.
             </span>
           </p>
         </Reveal>
@@ -101,7 +101,7 @@ export function Safety() {
     ["Guided mode stays out of the way", "It never points at pay, send or delete, or at a doubled label, and stops on lock, OTP and password screens.", "tested"],
   ]
   return (
-    <Section id="safety" no="06" eyebrow="Safety" title="It acts in someone's name, so it asks first" lead="Elders trust a helper that never surprises them. These rules live in the code and have tests.">
+    <Section id="safety" no="06" eyebrow="Safety" title="It acts in someone's name, so it asks first" lead="An elder has to trust a helper that never surprises them. These rules live in the code and have tests.">
       <div className="grid gap-14 lg:grid-cols-[480px_1fr] lg:items-start">
         <Figure tag="Fig. 6.1 · The yes gate" caption="Every recipe waits for a yes. Only the Undo button acts without one.">
           <YesGateDiagram />
@@ -164,12 +164,41 @@ export function Business() {
   )
 }
 
+/** The closing call to action: one primary button, one quiet link. */
+export function Close() {
+  return (
+    <section className="sheet">
+      <div className="mx-auto max-w-6xl px-5 py-20 text-center sm:px-8 sm:py-24">
+        <Reveal>
+          <p className="spec text-cyan">Try it</p>
+          <h2 className="mx-auto mt-4 max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-[2.5rem] sm:leading-[1.12]">
+            Ask your phone for help, in your own language.
+          </h2>
+          <p className="mx-auto mt-5 max-w-xl text-lg text-pretty text-muted-foreground">
+            Install the prototype on any Android 10+ phone, tap the mic and say what's wrong.
+          </p>
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+            <Button asChild size="lg" className="h-12 px-6 text-base">
+              <a href="#download">
+                <Download className="size-5" /> Get the APK
+              </a>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="h-12 border-foreground/60 bg-transparent px-5 text-base">
+              <a href={LINKS.repo} target="_blank" rel="noreferrer">Read the code</a>
+            </Button>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  )
+}
+
 export function Footer() {
   const cells: [string, string][] = [
     ["Project", "Bharosa"],
     ["Drawing", "Showcase site, 7 sheets"],
     ["Event", "iQOO Builders Cup 2026 · Smart Living"],
-    ["Rev", "E · 19 Dec 2026"],
+    ["Rev", "F · 20 Dec 2026"],
   ]
   return (
     <footer className="sheet">
@@ -207,7 +236,7 @@ export function Footer() {
           ))}
         </dl>
         <p className="mt-6 text-xs text-muted-foreground">
-          Illustrations are designs, not photos of a device. Figures marked as targets are not measured yet. {TEAM.contact}
+          Illustrations are designs, not photos of a device. Figures marked as targets are not measured yet. {TEAM.contact.startsWith("[") ? null : TEAM.contact}
         </p>
       </div>
       </div>

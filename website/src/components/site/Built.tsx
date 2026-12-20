@@ -82,7 +82,7 @@ export function Built() {
       no="05"
       eyebrow="What's built"
       title="What works today, and what doesn't yet"
-      lead={`Every claim in the deck and on this site has a row in the feature checklist, with the test or file behind it. As of ${CHECKLIST.date}, nothing has run on a phone yet: the cloud build has no Android emulator, so phone tests come next.`}
+      lead={`Every claim on this site and in the deck links to a row in the feature checklist, with the test or file behind it. As of ${CHECKLIST.date}, nothing has run on a real phone yet; phone tests come next.`}
     >
       <div className="grid gap-14 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         <div ref={ref}>

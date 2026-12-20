@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { ArrowDown, Check, Code2, Download, Mic, Plane, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { LINKS } from "@/content"
+import { CHECKLIST, LINKS } from "@/content"
 import { cn } from "@/lib/utils"
 import { Mark } from "./common"
 
@@ -64,7 +64,7 @@ export function Hero() {
           </h1>
           <p className="mt-7 max-w-xl text-lg text-pretty text-muted-foreground sm:text-xl">
             Say what's wrong in <span className="font-indic text-foreground">తెలుగు</span>, <span className="font-indic text-foreground">हिंदी</span> or
-            English. Bharosa finds the cause on the phone, asks a spoken yes, fixes it and checks that it held. No internet needed.
+            English. Bharosa finds the cause, asks for a spoken yes, fixes it, then checks the fix held. It all runs on the phone, with no internet.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <Button asChild size="lg" className="h-12 px-6 text-base">
@@ -76,11 +76,12 @@ export function Hero() {
               <a href="#how">See how it works</a>
             </Button>
           </div>
-          <dl className="mt-14 grid max-w-lg grid-cols-3 gap-6 border-t border-(--border) pt-6 text-sm">
+          <dl className="mt-14 grid max-w-xl grid-cols-2 gap-x-6 gap-y-5 border-t border-(--border) pt-6 text-sm sm:grid-cols-4">
             {[
-              ["0", "network permissions"],
-              ["1", "spoken yes before each change"],
-              ["3", "languages, in script or Roman"],
+              ["0", "internet permissions"],
+              ["1", "spoken yes before every change"],
+              [String(CHECKLIST.tests), "tests passing, none skipped"],
+              [`${CHECKLIST.requests.passed}/${CHECKLIST.requests.total}`, "test requests understood in Telugu, Hindi and English"],
             ].map(([n, t]) => (
               <div key={t}>
                 <dt className="font-mono text-2xl font-semibold tabular-nums">{n}</dt>

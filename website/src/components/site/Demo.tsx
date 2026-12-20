@@ -150,7 +150,7 @@ export function Demo() {
       no="04"
       eyebrow="Try it"
       title="Watch one request go through, in the elder's language"
-      lead="Pick a problem and a language. The phone replays the steps the app takes, using the app's own spoken lines and readout. It is an animation of the logic, not a screen recording."
+      lead="Pick a problem and a language. The phone replays the app's steps with its real spoken lines. It's an animation of the logic, not a screen recording."
     >
       <Tabs defaultValue="calls" onValueChange={() => setRun((r) => r + 1)} className="gap-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -225,16 +225,8 @@ function TestVideo() {
         ) : (
           <video className="aspect-video w-full bg-black" src={url} controls preload="metadata" />
         )
-      ) : (
-        <div className="grid aspect-video place-items-center bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--ink)_6%,transparent)_0_12px,transparent_12px_24px)] p-6 text-center">
-          <div>
-            <Video className="mx-auto size-10 text-cyan" aria-hidden />
-            <p className="mt-3 font-semibold">Test run on an Android emulator</p>
-            <p className="mt-1 text-sm text-muted-foreground">The recording goes here once it's made.</p>
-          </div>
-        </div>
-      )}
-      <div className="flex items-center justify-between gap-3 border-t px-5 py-3 text-sm">
+      ) : null}
+      <div className={cn("flex items-center justify-between gap-3 px-5 py-3 text-sm", url && "border-t")}>
         <span className="text-muted-foreground">Earlier concept demo, made before the app was built</span>
         <a className="inline-flex items-center gap-1 font-medium underline decoration-cyan/60 underline-offset-4 hover:text-cyan" href={LINKS.conceptDemo} target="_blank" rel="noreferrer">
           Open <ExternalLink className="size-3.5" />
