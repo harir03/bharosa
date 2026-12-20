@@ -73,7 +73,7 @@ export function Hero() {
               </a>
             </Button>
             <Button asChild variant="outline" size="lg" className="h-12 border-foreground/60 bg-transparent px-5 text-base">
-              <a href="#how">See how it works</a>
+              <a href="#film">Watch the 30-second intro</a>
             </Button>
           </div>
           <dl className="mt-14 grid max-w-xl grid-cols-2 gap-x-6 gap-y-5 border-t border-(--border) pt-6 text-sm sm:grid-cols-4">
@@ -95,8 +95,35 @@ export function Hero() {
           <ArrowDown className="size-5" />
         </a>
       </div>
+      <IntroFilm />
       </div>
     </section>
+  )
+}
+
+/** The 30-second intro film, right under the opening screen. Plays only when pressed. */
+function IntroFilm() {
+  return (
+    <figure id="film" className="hero-in scroll-mt-20 pb-20 [animation-delay:200ms]">
+      <div className="bp-frame p-2 sm:p-3">
+        <div className="mb-2 flex items-center justify-between px-1 sm:mb-3">
+          <span className="spec text-cyan">Intro film · 0:30</span>
+          <span className="text-xs text-muted-foreground">Sound on</span>
+        </div>
+        <video
+          className="aspect-video w-full bg-black"
+          src="/video/bharosa-intro.mp4"
+          poster="/video/bharosa-intro-poster.jpg"
+          controls
+          playsInline
+          preload="none"
+          aria-label="Bharosa intro film, 30 seconds"
+        />
+      </div>
+      <figcaption className="mt-3 text-center text-xs text-muted-foreground">
+        A 30-second intro to Bharosa. The phone screens in it are a prototype preview, not recordings of the app.
+      </figcaption>
+    </figure>
   )
 }
 
