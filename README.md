@@ -121,8 +121,9 @@ NPU work (llama.cpp's Hexagon backend through llama-bro) waits for the Final; Ro
 | `source/` | The script that builds the pitch deck (`build.js`, PptxGenJS) and its slide images |
 | `Bharosa_iQOO_Builders_Cup.pptx` / `.pdf` | The exported pitch deck |
 | `Bharosa_slide_text.md` | Every slide's text and speaker notes, for review |
-| `web-demo/` | The current demo site, deployed to Vercel |
-| `web-demo-v1/`, `web-demo-v2/` | Earlier versions of the demo site, kept for reference |
+| `android/` | The Bharosa Android app (Kotlin): `core/` logic with tests, `app/` the phone app |
+| `website/` | The website, deployed to Vercel (with `api/` for the labelled cloud AI) |
+| `web-demo/` | The first static demo site |
 | `video/source/` | HTML scenes, render and music scripts for the 54 s concept demo |
 | `video/source/v2/` | Source for the launch film v2 recut |
 
