@@ -20,8 +20,8 @@ class TrustedReplyTest {
         assertFalse(TrustedReply.fromAsked("Family, Ravi", r, 1_000_000L + 60_000))
         assertFalse(TrustedReply.fromAsked("+91 90000 00000", r, 1_000_000L + 60_000))
         assertFalse(TrustedReply.fromAsked(null, r, 1_000_000L + 60_000))
-        // A relation word in the saved name is not enough on its own.
-        assertFalse(TrustedReply.fromAsked("Beta", r.copy(name = "Beta"), 1_000_000L + 60_000))
+        // A relation word in the saved name is not enough on its own (test swarm: unless it is the whole saved name, see TrustedReplyEdgeTest).
+        assertFalse(TrustedReply.fromAsked("Beta", r.copy(name = "Ravi Beta"), 1_000_000L + 60_000))
     }
 
     @Test fun what_the_reply_says() {
