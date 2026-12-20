@@ -38,9 +38,8 @@ internal object FieldWriter {
             putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, result.length)
             putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, result.length)
         })
-        // ACTION_IME_ENTER is API 30; on Android 10 (minSdk 29) the field is filled and the person presses search.
-        if (submit && android.os.Build.VERSION.SDK_INT >= 30)
-            node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+        // ACTION_IME_ENTER is Android 11 (API 30); on Android 10 the field is filled and the person presses search.
+        if (submit && android.os.Build.VERSION.SDK_INT >= 30) node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
         return true
     }
 }

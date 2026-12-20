@@ -111,6 +111,8 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     private var netCalls = 0
     /** The last scam or AI check, for the sheet's Ask buttons and a spoken "ask my son" (fresh for AskTrusted.FRESH_MS). */
     private var lastResult: CheckOutcome? = null
+    /** The last recording shared or picked, for "is this recording real?" and "ask my son" (fresh for AskTrusted.FRESH_MS). */
+    private var lastRecording: CheckOutcome? = null
     /** The last text shared to Bharosa, for "read this". */
     private var lastText: String? = null
     private val earcons = app.bharosa.voice.Earcons(act)
@@ -265,6 +267,9 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
             is EntryRequest.SharedPicture ->
                 if (awaiting != null) flow.note("Shared picture ignored: Bharosa is waiting for a yes or no")
                 else main.postDelayed({ if (!destroyed) onShared(Intent(Intent.ACTION_SEND).setType(request.mime).putExtra(Intent.EXTRA_STREAM, request.uri)) }, 600)
+            is EntryRequest.SharedMedia ->
+                if (awaiting != null) flow.note("Shared recording ignored: Bharosa is waiting for a yes or no")
+                else main.postDelayed({ if (!destroyed) readRecording(request.uri, request.mime, request.kind, request.caption) }, 600)
         }
     }
 
@@ -281,7 +286,12 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
                 cam.onResult(resultCode == Activity.RESULT_OK) { said -> act.runOnUiThread { if (!destroyed) tell(said) } }
             }
             REQ_PICK_MODEL -> onModelPicked(if (resultCode == Activity.RESULT_OK) data?.data else null)
-            REQ_PICK_PHOTO -> data?.data?.takeIf { resultCode == Activity.RESULT_OK }?.let { readPhoto(it, fromScreen = false) }
+            REQ_PICK_PHOTO -> data?.data?.takeIf { resultCode == Activity.RESULT_OK }?.let { uri ->
+                val mime = runCatching { act.contentResolver.getType(uri) }.getOrNull().orEmpty()
+                val kind = app.bharosa.core.check.RecordingCheck.kindOf(mime)
+                if (kind != null && app.bharosa.core.entry.SharedUri.acceptable(uri.scheme, uri.authority, act.packageName)) readRecording(uri, mime, kind, null)
+                else readPhoto(uri, fromScreen = false)
+            }
             REQ_SPEECH_APP -> {
                 val text = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
                 if (resultCode == Activity.RESULT_OK && !text.isNullOrBlank()) hear(text, "voice", null, "the phone's voice-typing screen")
@@ -417,6 +427,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         val plain = kw != null && kw.matches.isEmpty() && kw.refused.isEmpty()
         if (plain && onTrustedAsk(said)) return
         if (plain && onReadAsk(said)) return
+        if (plain && onRecordingAsk(said)) return
         if (plain && onCheckAsk(said)) return
         if (plain && onExplain(said)) return
         if (plain && onScreenTask(said, source)) return
@@ -607,8 +618,11 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         if (destroyed) return
         lastResult = o
         val photo = photo ?: (o.checked as? Checked.Photo)?.bytes?.let(::preview)
-        s.result = ResultCard(o.about, (o.checked as? Checked.Message)?.text, photo,
-            (o.checked as? Checked.Message)?.fromScreen ?: (o.checked as? Checked.Photo)?.fromScreen ?: true, o.verdict)
+        val rec = o.checked as? Checked.Recording
+        s.result = ResultCard(o.about, (o.checked as? Checked.Message)?.text ?: rec?.caption, photo,
+            (o.checked as? Checked.Message)?.fromScreen ?: (o.checked as? Checked.Photo)?.fromScreen ?: (rec == null), o.verdict, rec?.kind)
+        // A screen check's screenshot is kept for a trusted person 15 minutes at most (core ScreenPicture).
+        o.screenshot?.let { k -> main.postDelayed({ k.drop() }, app.bharosa.core.trusted.ScreenPicture.KEEP_MS) }
         s.phase = Phase.IDLE
         tell(o.spoken.now())
     }
@@ -627,8 +641,10 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
 
     private fun pickPhoto() {
         s.phase = Phase.IDLE
-        tell(ScreenWords.PICK_PHOTO.now())
-        val i = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+        tell(ScreenWords.PICK_PHOTO_OR_RECORDING.now())
+        // A photo, or (20 Dec) a voice note or video to send to a trusted person.
+        val i = Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "audio/*", "video/*"))
         try { @Suppress("DEPRECATION") act.startActivityForResult(i, REQ_PICK_PHOTO) } catch (_: ActivityNotFoundException) { tell(AiCheck.SHARE_A_PHOTO.now()) }
     }
 
@@ -667,6 +683,39 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
             i.action = null
             if (!app.bharosa.core.entry.SharedUri.acceptable(uri.scheme, uri.authority, act.packageName)) { flow.note("AI check: refused a shared address that is not another app's picture"); return }
             readPhoto(uri, fromScreen = false)
+        }
+    }
+
+    /**
+     * A shared or picked voice note, call recording or video (20 Dec): Bharosa can't tell
+     * an AI voice from the sound, and the sheet says so; it checks the words that came with it,
+     * reads any AI label in the file, and offers to send it to a trusted person.
+     */
+    private fun readRecording(uri: Uri, mime: String, kind: app.bharosa.core.check.MediaKind, caption: String?) {
+        if (!app.bharosa.core.entry.SharedUri.acceptable(uri.scheme, uri.authority, act.packageName)) { flow.note("Recording check: refused an address that is not another app's file"); return }
+        s.phase = Phase.IDLE
+        s.caption = ScreenWords.THINKING.now()
+        check.checkRecording(uri, mime, kind, caption) { o ->
+            if (o == null) { tell(app.bharosa.core.check.RecordingCheck.COULD_NOT_OPEN.now()); return@checkRecording }
+            lastRecording = o
+            show(o, null)
+        }
+    }
+
+    /** "Is this recording real?", "ye recording asli hai?" (core RecordingAsk): the recording shared lately, else how to share one. */
+    private fun onRecordingAsk(said: String): Boolean {
+        val rec = lastRecording?.takeIf { System.currentTimeMillis() - it.atMillis < app.bharosa.trusted.AskTrusted.FRESH_MS }
+        return when (app.bharosa.core.check.RecordingAsk.route(said, rec?.let { System.currentTimeMillis() - it.atMillis })) {
+            app.bharosa.core.check.RecordingAsk.Route.SHOW_RECORDING -> {
+                flow.note("Heard: \"$said\" · the recording shared ${(System.currentTimeMillis() - rec!!.atMillis) / 60_000} min ago")
+                show(rec, null); true
+            }
+            app.bharosa.core.check.RecordingAsk.Route.SHARE_FIRST -> {
+                flow.note("Heard: \"$said\" · no recording shared lately")
+                s.phase = Phase.IDLE
+                tell(app.bharosa.core.check.RecordingCheck.SHARE_A_RECORDING.now()); true
+            }
+            app.bharosa.core.check.RecordingAsk.Route.NONE -> false
         }
     }
 
@@ -808,7 +857,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     }
 
     override fun readResult() { lastResult?.let { tell(it.spoken.now()) } }
-    override fun closeResult() { s.result = null; lastResult = null }
+    override fun closeResult() { s.result = null; lastResult?.screenshot?.drop(); lastResult = null }
 
     // ---- what I did -------------------------------------------------------------------
 

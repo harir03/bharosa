@@ -180,13 +180,13 @@ class SherpaSpeechIn(
 
     // ---- mic thread -----------------------------------------------------
 
-    // RECORD_AUDIO is checked by the caller before listening (see the class comment), and listen() catches the
-    // SecurityException a revoked permission would throw here, so lint's MissingPermission does not apply.
-    @android.annotation.SuppressLint("MissingPermission")
     private fun record(my: Int): Recorded {
         val rate = limits.sampleRate
         val minBuf = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (minBuf <= 0) throw IllegalStateException("AudioRecord.getMinBufferSize returned $minBuf")
+        // The caller logs this and answers "nothing recorded"; the microphone permission is optional.
+        if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            throw SecurityException("microphone permission not granted")
         val ar = AudioRecord(
             MediaRecorder.AudioSource.VOICE_RECOGNITION, rate,
             AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,

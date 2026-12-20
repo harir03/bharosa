@@ -44,7 +44,8 @@ class ComposeMainActivity : ComponentActivity() {
     override fun onDestroy() { session.destroy(); super.onDestroy() }
 
     /** A headset's button starts and stops listening while Bharosa is in front (entry/HeadsetButton). */
-    // Lint's RestrictedApi on ComponentActivity.dispatchKeyEvent is a false positive: it is Activity's public API.
+    // super is androidx.core's ComponentActivity.dispatchKeyEvent, marked library-internal; overriding
+    // Activity.dispatchKeyEvent and calling super is the normal pattern, so lint's RestrictedApi is a false alarm here.
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean = session.onKey(event) || super.dispatchKeyEvent(event)
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); session.save(outState) }

@@ -66,6 +66,7 @@ passes, 783 core tests, 0 failures.
   codes or screen words (scam and AI checks log `readout` only).
 - **Backup**: `allowBackup="false"` plus data extraction rules excluding every domain;
   no FileProvider and no URI grants except the MediaStore picture handed to WhatsApp.
+  (20 Dec, later: see "Recordings and screenshots for a trusted person" below.)
 
 ## Open (not fixed here; for Hari to decide)
 
@@ -78,3 +79,23 @@ passes, 783 core tests, 0 failures.
 | O5 | Low | The Gemma model and embedding files are accepted by size only (`core/setup/SetupItems.kt:231`, `embed/EmbedEngine.dir`); a tampered file can only change picks, which still need a yes, but a pinned SHA-256 would close it. | Pin the expected SHA-256 for the download. |
 | O6 | Info | `app.bharosa.MainActivity` stays exported in the Compose build with no filters (`app/src/compose/AndroidManifest.xml:22`); it applies the same token and URI rules, so nothing extra is reachable. `Session.onIntent` (`ui2/app/Session.kt:208`) is unused. Duplicate `READ_CONTACTS` in the main manifest (lines 34 and 44) is harmless. | Clean-up only. |
 | O7 | Info | Step-log lines "Ignored while busy" hold the sentence the person said, as the existing "Heard" lines do. | Fine under the current log rule; listed for completeness. |
+
+## Recordings and screenshots for a trusted person (added 20 Dec, after this review)
+
+- **Shared audio and video** go through the same `SharedUri` rule as pictures (only another
+  app's `content://`), in `EntryIntents.parse`, `Session.readRecording` and `MainActivity.onShared`;
+  ignored while a yes is awaited (S2). Bharosa never judges the sound; it says so.
+- **New provider** `trusted/AskFileProvider` (authority `app.bharosa.askfiles`): not exported,
+  `grantUriPermissions`, read-only, serves only names core `AskFiles.valid` made from
+  `cache/ask` (no paths, no other files), name and size only in `query`. Files are deleted
+  after 30 min (recordings) or 15 min (screenshots) on each new file and whenever a Bharosa
+  screen comes back (`AskTrusted.cleanup`). Its authority starts with Bharosa's package, so
+  `SharedUri` refuses it as a shared address.
+- **Only recordings are attached**: the copy must sniff as audio/video (`RecordingCheck.isRecording`,
+  never a HEIC/AVIF picture), be read whole, and be at most 64 MB.
+- **Screenshots** are kept only where `ScreenPicture.mayAttach` allows: Guard refuses nothing,
+  not a money app, the words were read, and they show no code words, no card/account/password
+  words and no 4 to 8 digit number (in doubt: words only). In memory 15 min (`ScreenPicture.Kept`);
+  a screenshot is now also taken on such screens without a model that can see, for this ask only.
+- The person always presses Send (WhatsApp, the messages app or the share menu).
+

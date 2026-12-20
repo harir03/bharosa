@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 
 /** The selector falls back to Android's recognizer, with a reason, until sherpa has everything it needs. */
 @RunWith(RobolectricTestRunner::class)
-@Config(manifest = Config.NONE, sdk = [35])
+@Config(manifest = Config.NONE, sdk = [36])
 class VoicesTest {
     private val ctx = RuntimeEnvironment.getApplication()
     private val lines = mutableListOf<String>()

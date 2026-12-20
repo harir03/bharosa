@@ -34,6 +34,9 @@ class ComposeWiringTest {
         assertTrue(compose.filters().any { it.has("category", "android.intent.category.LAUNCHER") })
         assertTrue(compose.filters().any { it.has("action", "android.intent.action.ASSIST") })
         assertTrue(compose.filters().any { it.has("action", "android.intent.action.SEND") })
+        assertTrue(compose.filters().any { f -> f.has("action", "android.intent.action.SEND") &&
+            f.getElementsByTagName("data").let { l -> (0 until l.length).any { (l.item(it) as Element).getAttributeNS(android, "mimeType") == "audio/*" } } },
+            "recordings are shared to the Compose screen")
         val old = acts.getValue("app.bharosa.MainActivity")
         assertTrue(old.filters().isNotEmpty() && old.filters().all { it.getAttributeNS(tools, "node") == "remove" })
         // Same config changes as the old screen, so a font-size fix does not restart a request.

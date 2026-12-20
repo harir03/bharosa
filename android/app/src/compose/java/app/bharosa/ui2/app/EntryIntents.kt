@@ -32,6 +32,15 @@ sealed interface EntryRequest {
     /** A shared picture (content Uri, read once in memory), checked for AI labels. */
     data class SharedPicture(val uri: Uri, val mime: String) : EntryRequest { override val from get() = FROM_SHARE }
 
+    /**
+     * A shared voice note, call recording or video (content Uri; 20 Dec). [caption]: words that
+     * came with it, if any. Bharosa can't judge the sound; it checks the words and labels and can
+     * send it to a trusted person.
+     */
+    data class SharedMedia(val uri: Uri, val mime: String, val kind: app.bharosa.core.check.MediaKind, val caption: String?) : EntryRequest {
+        override val from get() = FROM_SHARE
+    }
+
     companion object { const val FROM_SHARE = "share" }
 }
 
@@ -54,6 +63,14 @@ object EntryIntents {
                 // Only another app's content:// picture, never a file or Bharosa's own data (core SharedUri).
                 if (!app.bharosa.core.entry.SharedUri.acceptable(uri.scheme, uri.authority, app.bharosa.core.access.Guard.OWN_PACKAGE)) return null
                 return EntryRequest.SharedPicture(uri, type)
+            }
+            val kind = app.bharosa.core.check.RecordingCheck.kindOf(type)
+            if (kind != null) {
+                @Suppress("DEPRECATION") val uri = i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) ?: return null
+                // As for pictures: only another app's content:// address (core SharedUri).
+                if (!app.bharosa.core.entry.SharedUri.acceptable(uri.scheme, uri.authority, app.bharosa.core.access.Guard.OWN_PACKAGE)) return null
+                val caption = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }
+                return EntryRequest.SharedMedia(uri, type, kind, caption)
             }
             return null
         }

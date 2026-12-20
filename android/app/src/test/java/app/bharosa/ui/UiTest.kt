@@ -1,4 +1,4 @@
-// Run with the Android SDK: ./gradlew :app:testDebugUnitTest (first run 20 Dec, cloud computer).
+// Runs with the Android SDK: ./gradlew :app:testDebugUnitTest (first run 20 Dec, Robolectric SDK 36).
 package app.bharosa.ui
 
 import android.content.Context
@@ -29,7 +29,7 @@ import org.robolectric.shadows.ShadowTextToSpeech
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [36])
 class UiTest {
 
     private val app: Context get() = RuntimeEnvironment.getApplication()
@@ -37,9 +37,8 @@ class UiTest {
     @Before fun clean() {
         app.getSharedPreferences(FirstRun.PREFS, Context.MODE_PRIVATE).edit().clear().commit()
         File(app.filesDir, "steps.jsonl").delete()
-        // Cloud AI is on by default since 20 Dec (CloudEngine.enabled). These tests check the
-        // on-phone flow, so they turn it off: with it on, a typed request is posted to the
-        // cloud endpoint and the screen waits up to 12 s for the reply ("One moment…").
+        // Cloud AI is on by default since 20 Dec. These tests check the offline path (keywords and
+        // checklists, no network), so turn it off as the model screen would; no test may use the internet.
         CloudEngine.setEnabled(app, false)
     }
 

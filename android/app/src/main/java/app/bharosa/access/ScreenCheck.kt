@@ -28,7 +28,8 @@ import java.util.concurrent.TimeUnit
  * - the screen's visible words (access/Snapshot, ScamCheck.textOf: never
  *   typed text, never a screen with a password or PIN field);
  * - a screenshot (AccessibilityService.takeScreenshot, Android 11+), only
- *   when a model that can see is available and the Guard allows the screen
+ *   when a model that can see is available, or the screen may go to a trusted
+ *   person (core ScreenPicture.mayAttach), and the Guard allows the screen
  *   (no OTP, PIN, card or password on it, not a payment or bank app). Bharosa's
  *   own marks are taken down first. It stays in memory, is downscaled to a
  *   JPEG for the model and dropped after;
@@ -84,15 +85,19 @@ internal class ScreenCheck(
         val m = ModelEngine.shared
         val local = m != null && m !is CloudEngine && m.ready
         val sees = m != null && m.ready && m.sees && (m !is CloudEngine || allowCloudImage)
-        val shoot = sees && Build.VERSION.SDK_INT >= 30 && Guard.refuse(screen) == null &&
-            !app.bharosa.core.explain.ExplainTour.moneyApp(pkg, label)
+        val refusal = Guard.refuse(screen)
+        val money = app.bharosa.core.explain.ExplainTour.moneyApp(pkg, label)
+        // 20 Dec: the screenshot may also go to a trusted person with the message, but only from a
+        // screen that can hold no code, card, account or password (core ScreenPicture.mayAttach).
+        val attach = app.bharosa.core.trusted.ScreenPicture.mayAttach(refusal, money, text)
+        val shoot = (sees || attach) && Build.VERSION.SDK_INT >= 30 && refusal == null && !money
         if (text == null && !shoot) {
             val pwd = screen.nodes.any { it.visible && (it.password || Guard.sensitiveInput(it.inputType)) }
             deliver(ScreenJudge.blocked(pkg, ask, if (pwd) ScreenBlock.PRIVATE_SCREEN else ScreenBlock.NOTHING_ON_IT)); return
         }
         if (!shoot) { finish(pkg, text, null, local, m); return }
         svc.hideMarksForShot()
-        svc.main.postDelayed({ shot { bmp -> svc.showMarksAfterShot(); finish(pkg, text, bmp, local, m) } }, 120)
+        svc.main.postDelayed({ shot { bmp -> svc.showMarksAfterShot(); finish(pkg, text, bmp, local, m, look = sees, keep = attach) } }, 120)
     }
 
     private fun shot(done: (Bitmap?) -> Unit) {
@@ -120,14 +125,15 @@ internal class ScreenCheck(
         return out.toByteArray()
     }
 
-    private fun finish(pkg: String, text: String?, bmp: Bitmap?, local: Boolean, m: ModelEngine?) {
+    /** [look]: the model may look at the screenshot; [keep]: it may go to a trusted person (ScreenVerdict.picture). */
+    private fun finish(pkg: String, text: String?, bmp: Bitmap?, local: Boolean, m: ModelEngine?, look: Boolean = true, keep: Boolean = false) {
         if (over) { bmp?.recycle(); return }
         val name = ModelEngine.label(m)
         worker.execute {
             var image: ByteArray? = null
             try { if (bmp != null) image = jpeg(bmp) } catch (_: RuntimeException) { } finally { bmp?.recycle() }
             // The screenshot is a fresh picture: it never carries AI labels, and AiCheck says so.
-            val labels = image?.let { AiCheck.check(it) }
+            val labels = image?.takeIf { look }?.let { AiCheck.check(it) }
             val asks = mutableListOf<Future<*>>()
             var textModel: ScamCheck.Verdict? = null
             var opinion: ImageOpinion? = null
@@ -136,14 +142,15 @@ internal class ScreenCheck(
                 if (text != null && local && ask != ScreenAsk.AI_IMAGE && m != null) asks += pool.submit {
                     textModel = ScamPrompt.parse(m.askWith(ScamPrompt.SYSTEM, ScamPrompt.user(text), ScamPrompt.SCHEMA, ScamPrompt.MAX_OUTPUT_TOKENS))
                 }
-                val img = image
+                val img = image?.takeIf { look }
                 if (img != null && m != null) asks += pool.submit {
                     opinion = ScreenImagePrompt.parse(m.askImage(ScreenImagePrompt.SYSTEM, ScreenImagePrompt.user(ask), img, ScreenImagePrompt.MAX_OUTPUT_TOKENS))
                 }
                 val deadline = SystemClock.elapsedRealtime() + MODEL_WAIT_MS
                 for (f in asks) try { f.get((deadline - SystemClock.elapsedRealtime()).coerceAtLeast(1), TimeUnit.MILLISECONDS) } catch (_: Exception) { f.cancel(true) }
             } finally { pool.shutdownNow() }
-            deliver(ScreenJudge.judge(pkg, ask, text, labels, opinion, if (opinion != null) name else null, textModel))
+            deliver(ScreenJudge.judge(pkg, ask, text, labels, opinion, if (opinion != null) name else null, textModel)
+                .copy(picture = image?.takeIf { keep }))
         }
     }
 }
