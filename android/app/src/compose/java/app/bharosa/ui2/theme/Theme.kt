@@ -31,6 +31,12 @@ object Ink {
     val Raised2 = Color(0xFF111111)
     val Line = Color(0xFF262626)
     val Line2 = Color(0xFF333333)
+    /**
+     * The outline of anything that can be pressed or switched (secondary buttons,
+     * language choices, the language pill, an off switch): 3.6:1 on the page, so
+     * the edge of a control passes WCAG 1.4.11 (3:1). Card hairlines stay [Line].
+     */
+    val Edge = Color(0xFF666666)
     val Text = Color(0xFFEDEDED)
     val Muted = Color(0xFFA1A1A1)
     val Red = Color(0xFFFF6166)
@@ -46,14 +52,17 @@ data class Fonts(val sans: FontFamily, val mono: FontFamily)
 
 val LocalFonts = staticCompositionLocalOf { Fonts(FontFamily.SansSerif, FontFamily.Monospace) }
 
-/** Text sizes for older eyes: body 20 sp, nothing that must be read below 16 sp; mono labels 13 sp. */
+/**
+ * Text sizes for older eyes: body 20 sp, secondary lines 18 sp, nothing that must
+ * be read below 16 sp; Latin mono labels 14 sp (a status like DONE or 62% is read there) (Telugu and Hindi labels 16 sp, see Kit.label).
+ */
 object Size {
     val Title = 30.sp
     val Big = 26.sp
     val Lead = 22.sp
     val Body = 20.sp
-    val Small = 17.sp
-    val Label = 13.sp
+    val Small = 18.sp
+    val Label = 14.sp
     /** Minimum touch target for anything the elder presses. */
     val Target = 64.dp
 }
@@ -67,9 +76,9 @@ fun BharosaTheme(fonts: Fonts, content: @Composable () -> Unit) {
         titleLarge = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = Size.Lead, lineHeight = 28.sp),
         titleMedium = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = Size.Body, lineHeight = 26.sp),
         bodyLarge = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = Size.Body, lineHeight = 28.sp),
-        bodyMedium = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = Size.Small, lineHeight = 24.sp),
+        bodyMedium = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = Size.Small, lineHeight = 26.sp),
         labelLarge = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = Size.Body, lineHeight = 24.sp),
-        labelSmall = TextStyle(fontFamily = fonts.mono, fontWeight = FontWeight.Normal, fontSize = Size.Label, lineHeight = 16.sp, letterSpacing = 0.1.em),
+        labelSmall = TextStyle(fontFamily = fonts.mono, fontWeight = FontWeight.Normal, fontSize = Size.Label, lineHeight = 18.sp, letterSpacing = 0.1.em),
     )
     val colors = darkColorScheme(
         primary = Ink.White, onPrimary = Ink.Page,

@@ -24,7 +24,7 @@ enum class Ico(val res: String) {
     ARROW_DOWN("lucide_ic_arrow_down"), CLOSE("lucide_ic_x"), SHIELD("lucide_ic_shield_alert"), SPARKLES("lucide_ic_sparkles"),
     PHONE("lucide_ic_smartphone"), OPEN("lucide_ic_external_link"), LANGUAGES("lucide_ic_languages"), CLOUD("lucide_ic_cloud"),
     CHIP("lucide_ic_cpu"), REMOVE("lucide_ic_trash_2"), LIST("lucide_ic_list_checks"), MESSAGE("lucide_ic_message_circle"),
-    IMAGE("lucide_ic_image"), DOWNLOAD("lucide_ic_download"), PEOPLE("lucide_ic_users"),
+    IMAGE("lucide_ic_image"), DOWNLOAD("lucide_ic_download"), PEOPLE("lucide_ic_users"), RETRY("lucide_ic_rotate_cw"),
 }
 
 /** Turns an [Ico] into a painter on this platform. */
