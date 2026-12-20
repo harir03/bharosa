@@ -235,9 +235,16 @@ widget and screenshot attributes on API 29-30, which the system ignores there. T
 
 | # | Severity | Where | Problem | Suggested fix |
 |---|---|---|---|---|
-| N1 | Medium-high (crash, Android 10) | app/access/FieldWriter.kt:41 | `AccessibilityAction.ACTION_IME_ENTER` is API 30; minSdk is 29 and the call is not guarded. On Android 10 a step task that searches ("open X and search Y", StepRunner.kt:157 `submit = true`) throws NoSuchFieldError. It is an Error and nothing on that path catches it, so the accessibility service, and with it the whole app process, crashes. The earlier "API levels guarded" check missed it; lint found it. | `if (submit && Build.VERSION.SDK_INT >= 30)`; on 29 leave the text written (or press a search button if the page has one). |
-| N3 | Medium (process) | app/src/compose/AndroidManifest.xml:22; ui2/app/ComposeMainActivity.kt:47; FieldWriter.kt:41 | `:app:lint` fails (abortOnError), so FACTORY rule 1's laptop check (`… :app:assembleDebug :app:lint`) is red for every worker. Besides N1: the overlay's `<activity android:name="app.bharosa.MainActivity">` has no `android:exported` (the merged manifest has true from src/main, but lint reads the overlay alone), and overriding `dispatchKeyEvent` is flagged RestrictedApi 3 times (androidx's ComponentActivity marks its override library-only; overriding an Activity method from an app is fine). | Add `android:exported="true"` to the overlay's MainActivity element; `@SuppressLint("RestrictedApi")` on `dispatchKeyEvent` (or take the headset key in `onKeyDown`/`onKeyUp`); fix N1. Then lint is green with 0 errors. |
 | N6 | Low (privacy) | android/README.md:93 (prototype = the debug APK) | The APK that would go to judges or testers is debuggable: anyone with adb can `run-as app.bharosa` and read files/steps.jsonl and the shared prefs (trusted people, voice choice, cloud switch). allowBackup=false does not cover run-as. | Give anyone outside the team a release-signed (non-debuggable) build. |
+
+### Fixed on build/remake (lint clean)
+
+N1 and N3 were fixed directly on `build/remake`: by 8c6940e and, in parallel, c54a7fa from another session (the merge kept c54a7fa's version). `ACTION_IME_ENTER` now runs only on API 30+; the overlay manifest says exported; RestrictedApi on `dispatchKeyEvent` is suppressed with a reason; `SherpaSpeechIn.record` checks RECORD_AUDIO. `:app:lintDebug` gives 0 errors.
+
+| # | Severity | Where | Problem |
+|---|---|---|---|
+| N1 | Medium-high (crash, Android 10) | app/access/FieldWriter.kt:41 | `AccessibilityAction.ACTION_IME_ENTER` is API 30; minSdk is 29 and the call is not guarded. On Android 10 a step task that searches ("open X and search Y", StepRunner.kt:157 `submit = true`) throws NoSuchFieldError. It is an Error and nothing on that path catches it, so the accessibility service, and with it the whole app process, crashes. The earlier "API levels guarded" check missed it; lint found it. |
+| N3 | Medium (process) | app/src/compose/AndroidManifest.xml:22; ui2/app/ComposeMainActivity.kt:47; FieldWriter.kt:41 | `:app:lint` fails (abortOnError), so FACTORY rule 1's laptop check (`… :app:assembleDebug :app:lint`) is red for every worker. Besides N1: the overlay's `<activity android:name="app.bharosa.MainActivity">` has no `android:exported` (the merged manifest has true from src/main, but lint reads the overlay alone), and overriding `dispatchKeyEvent` is flagged RestrictedApi 3 times (androidx's ComponentActivity marks its override library-only; overriding an Activity method from an app is fine). |
 
 ### Fixed (remake/r2app)
 
