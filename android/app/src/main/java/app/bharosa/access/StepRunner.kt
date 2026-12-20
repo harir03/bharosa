@@ -289,14 +289,15 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
         if (words != null && had) {
             closing = true
             show(words); say(words)
-            main.postDelayed({ if (closing && planner == null && svc.explainer == null) { closing = false; svc.unring() } }, 2500)
+            // Only if nothing newer (another task, a guide, a tour, a check) has taken the overlay meanwhile.
+            main.postDelayed({ if (closing && planner == null && svc.idleAfter(this)) { closing = false; svc.unring() } }, 2500)
         } else if (had) svc.unring()
         if (had) onEnd(words ?: "stopped")
     }
 
     private fun disableDoIt() { doItOn = false; render() }
 
-    private fun screenRect(): Rect = wm.maximumWindowMetrics.bounds
+    private fun screenRect(): Rect = OverWindow.screenOf(wm, svc)
 
     /** New words on the bar. */
     private fun show(words: String) { text = words; render() }

@@ -206,18 +206,34 @@ class OverWindow(private val ctx: Context) {
         view = null; lp = null
     }
 
-    /** The screen's size in px. */
-    fun screen(): Rect = try { wm.maximumWindowMetrics.bounds } catch (_: RuntimeException) {
-        ctx.resources.displayMetrics.let { Rect(0, 0, it.widthPixels, it.heightPixels) }
+    /** The screen's size in px. Android 10 has no window metrics (API 30): the display's real size there. */
+    fun screen(): Rect = screenOf(wm, ctx)
+
+    companion object {
+        /** The whole screen in px, on every Android the app runs on (minSdk 29: no WindowMetrics before 30). */
+        @Suppress("DEPRECATION")
+        fun screenOf(wm: WindowManager?, ctx: Context): Rect {
+            if (wm != null && android.os.Build.VERSION.SDK_INT >= 30) try { return wm.maximumWindowMetrics.bounds } catch (_: RuntimeException) { }
+            val m = android.util.DisplayMetrics()
+            try { wm?.defaultDisplay?.getRealMetrics(m) } catch (_: RuntimeException) { }
+            if (m.widthPixels <= 0 || m.heightPixels <= 0) ctx.resources.displayMetrics.let { m.widthPixels = it.widthPixels; m.heightPixels = it.heightPixels }
+            return Rect(0, 0, m.widthPixels, m.heightPixels)
+        }
     }
 
     /** The navigation bar's height at the bottom, px (0 when unknown). */
-    fun bottomInset(): Int = try {
+    fun bottomInset(): Int = if (android.os.Build.VERSION.SDK_INT < 30) navBarHeight() else try {
         wm.currentWindowMetrics.windowInsets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
     } catch (_: Throwable) { 0 }
 
+    /** Android 10: the system's own navigation bar height (0 with gesture navigation hidden or unknown). */
+    private fun navBarHeight(): Int = try {
+        val id = ctx.resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        if (id != 0) ctx.resources.getDimensionPixelSize(id) else 0
+    } catch (_: RuntimeException) { 0 }
+
     /** The status bar's height at the top, px (24 dp when unknown). */
-    fun topInset(): Int = try {
+    fun topInset(): Int = if (android.os.Build.VERSION.SDK_INT < 30) (24 * ctx.resources.displayMetrics.density).toInt() else try {
         wm.currentWindowMetrics.windowInsets.getInsets(android.view.WindowInsets.Type.statusBars()).top
     } catch (_: Throwable) { (24 * ctx.resources.displayMetrics.density).toInt() }
 }
