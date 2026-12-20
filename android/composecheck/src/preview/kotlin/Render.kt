@@ -29,6 +29,15 @@ import app.bharosa.core.ui.TrustedAsk
 import app.bharosa.ui2.Frame
 import app.bharosa.ui2.contracts.Channel
 import app.bharosa.ui2.contracts.DownloadItem
+import app.bharosa.ui2.contracts.GuideCard
+import app.bharosa.core.setup.ItemState
+import app.bharosa.core.setup.OnboardingPlan
+import app.bharosa.core.setup.PhoneState
+import app.bharosa.core.setup.PlanStep
+import app.bharosa.core.setup.PlanWords
+import app.bharosa.core.setup.SetupId
+import app.bharosa.core.setup.SetupItem
+import app.bharosa.core.setup.SetupWords
 import app.bharosa.ui2.contracts.DownloadState
 import app.bharosa.ui2.contracts.FeedEntry
 import app.bharosa.ui2.contracts.PermissionItem
@@ -135,27 +144,39 @@ private val frames = listOf(
     Frame_("08-setup-language", "te-IN", null, { s -> SetupScreen(s, noop) }) { setupStep = SetupStep.LANGUAGE },
     Frame_("09-setup-permissions", "te-IN", null, { s -> SetupScreen(s, noop) }) {
         setupStep = SetupStep.PERMISSIONS
-        permissions = listOf(
-            PermissionItem("mic", Words("Microphone", "माइक", "మైక్"), Words("To hear you.", "आपको सुनने के लिए।", "మీ మాట వినడానికి."), true, false),
-            PermissionItem("dnd", Words("Do Not Disturb", "डू नॉट डिस्टर्ब", "డూ నాట్ డిస్టర్బ్"), Words("To make calls ring again.", "कॉल की घंटी वापस लाने के लिए।", "కాల్స్ మళ్ళీ మోగించడానికి."), true, false),
-            PermissionItem("write", Words("Change settings", "सेटिंग बदलना", "సెట్టింగ్స్ మార్చడం"), Words("For text size and brightness.", "अक्षर और रोशनी के लिए।", "అక్షరాలు, వెలుతురు కోసం."), false, false),
-            PermissionItem("access", Words("Press buttons for you", "आपके लिए बटन दबाना", "మీ కోసం బటన్లు నొక్కడం"), Words("Bharosa presses one switch after your yes.", "आपकी हाँ के बाद एक बटन।", "మీ అవును తర్వాత ఒక స్విచ్."), false, true),
-        )
+        fun w(t: app.bharosa.core.fix.Tri) = Words(t.en, t.hi, t.te)
+        val p = OnboardingPlan()
+        val granted = setOf(PlanStep.ACCESSIBILITY, PlanStep.MIC, PlanStep.NOTIFICATIONS)
+        permissions = PlanStep.entries.filter { it.perm != null }.take(7).map {
+            PermissionItem(it.name, w(PlanWords.title(it)), w(PlanWords.why(it)), it in granted, it.optional)
+        }
+        val v = p.view(PhoneState(granted = granted.mapNotNull { it.perm }.toSet(), cursorReady = true))
+        guide = GuideCard(PlanStep.CALENDAR.name, w(PlanWords.title(PlanStep.CALENDAR)),
+            w(PlanWords.instruction(PlanStep.CALENDAR, true, true, "Bharosa")), w(PlanWords.ALLOW), v.showAgain, true)
     },
     Frame_("10-setup-downloads", "te-IN", null, { s -> SetupScreen(s, noop) }) {
         setupStep = SetupStep.DOWNLOADS
+        downloadsStarted = true
+        fun w(t: app.bharosa.core.fix.Tri) = Words(t.en, t.hi, t.te)
+        fun item(id: SetupId, state: DownloadState, i: SetupItem, note: Boolean = false) =
+            DownloadItem(id.name, w(SetupWords.label(id)), state, i.progress, null, if (note) w(SetupWords.line(i)) else null)
         downloads = listOf(
-            DownloadItem("te", Words("Telugu speech + voice", "तेलुगु बोली + आवाज़", "తెలుగు మాట + గొంతు"), DownloadState.DONE),
-            DownloadItem("hi", Words("Hindi speech + voice", "हिंदी बोली + आवाज़", "హిందీ మాట + గొంతు"), DownloadState.RUNNING, 0.62f),
-            DownloadItem("en", Words("English speech + voice", "अंग्रेज़ी बोली + आवाज़", "ఇంగ్లీష్ మాట + గొంతు"), DownloadState.DONE),
-            DownloadItem("gemma", Words("Offline AI (Gemma)", "ऑफ़लाइन AI (जेम्मा)", "ఆఫ్‌లైన్ AI (జెమ్మా)"), DownloadState.RUNNING, 0.42f, "1.1 / 2.6 GB"),
-            DownloadItem("cloud", Words("Cloud AI", "क्लाउड AI", "క్లౌడ్ AI"), DownloadState.DONE, null, "CONNECTED"),
+            item(SetupId.SPEECH_TE, DownloadState.DONE, SetupItem(SetupId.SPEECH_TE, ItemState.READY)),
+            item(SetupId.SPEECH_HI, DownloadState.RUNNING, SetupItem(SetupId.SPEECH_HI, ItemState.WORKING, 0.62f)),
+            item(SetupId.SPEECH_EN, DownloadState.DONE, SetupItem(SetupId.SPEECH_EN, ItemState.DONE)),
+            item(SetupId.VOICE_TE, DownloadState.RUNNING, SetupItem(SetupId.VOICE_TE, ItemState.WORKING), note = true),
+            item(SetupId.VOICE_HI, DownloadState.WAITING, SetupItem(SetupId.VOICE_HI, ItemState.NEEDED), note = true),
+            item(SetupId.VOICE_EN, DownloadState.DONE, SetupItem(SetupId.VOICE_EN, ItemState.READY)),
+            item(SetupId.GEMMA, DownloadState.RUNNING, SetupItem(SetupId.GEMMA, ItemState.WORKING, 0.42f)),
+            item(SetupId.CLOUD_AI, DownloadState.NOT_ON_PHONE, SetupItem(SetupId.CLOUD_AI, ItemState.NOT_POSSIBLE), note = true),
         )
     },
     Frame_("11-trusted-people", "te-IN", null, { s -> TrustedScreen(s, noop) {} }),
     Frame_("12-scam-result", "te-IN", Tab.HOME, home) {
         val msg = "Your KYC expires today. Click bit.ly/kyc-upd or your account will be blocked."
-        result = ResultCard(TrustedAsk.About.SCAM, msg, null, true, CheckVerdict.of(ScamCheck.check(msg)))
+        // What "Check my screen" shows: the screen check's verdict (core/check/ScreenJudge) on the words read.
+        result = ResultCard(TrustedAsk.About.SCAM, msg, null, true,
+            CheckVerdict.of(app.bharosa.core.check.ScreenJudge.judge("com.whatsapp", app.bharosa.core.check.ScreenAsk.SCAM, msg, null, null, null)))
     },
     Frame_("13-ai-result", "te-IN", Tab.HOME, home) {
         result = ResultCard(TrustedAsk.About.AI_PHOTO, null, null, true, CheckVerdict.of(AiCheck.Result(AiCheck.Verdict.MADE_BY_AI, null, listOf("trainedAlgorithmicMedia"))))
@@ -188,4 +209,27 @@ fun main(args: Array<String>) {
         scene.close()
         println("rendered ${f.name}")
     }
+    if (args.isEmpty()) contactSheet(out)
+}
+
+/** 00-all-screens.png: every frame, half size, six to a row, each under its name. */
+private fun contactSheet(dir: File) {
+    val files = dir.listFiles { f -> f.name.endsWith(".png") && !f.name.startsWith("00-") }!!.sortedBy { it.name }
+    val cols = 6; val tw = 412; val th = 892; val cw = 440; val ch = 964; val top = 64
+    val rows = (files.size + cols - 1) / cols
+    val sheet = java.awt.image.BufferedImage(cols * cw, rows * ch, java.awt.image.BufferedImage.TYPE_INT_RGB)
+    val g = sheet.createGraphics()
+    g.color = java.awt.Color(10, 10, 10); g.fillRect(0, 0, sheet.width, sheet.height)
+    g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+    g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+    g.font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, File("../app/src/compose/res/font/geist_mono_regular.ttf")).deriveFont(20f)
+    files.forEachIndexed { i, f ->
+        val x = (i % cols) * cw + 24; val y = (i / cols) * ch + top
+        g.drawImage(javax.imageio.ImageIO.read(f), x, y, tw, th, null)
+        g.color = java.awt.Color(160, 160, 160)
+        g.drawString(f.nameWithoutExtension.uppercase(), x, y - 14)
+    }
+    g.dispose()
+    javax.imageio.ImageIO.write(sheet, "png", File(dir, "00-all-screens.png"))
+    println("rendered 00-all-screens")
 }
