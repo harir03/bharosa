@@ -18,7 +18,7 @@ The build plan in simple steps, with the tool for each step, is under [Implement
 
 ### Build status (19 Dec 2026, branch `build/prototype-1`)
 
-- **App:** Kotlin, Android 10 to 16 (target API 36), no INTERNET permission. 12 recipes (7 fixes, 5 everyday tasks). Every change asks a spoken or tapped yes first, and Undo puts a change back without asking for 30 minutes.
+- **App:** Kotlin, Android 10 to 16 (target API 36). Since 20 Dec the app asks for INTERNET for one thing only: the labelled cloud AI (Google Gemini through Bharosa's own endpoint), which is on by default, is named as cloud AI that uses the internet on the status line, the readout and its Settings switch ("Cloud AI (uses internet)"), can be switched off there, and is never used by the scam check. 12 recipes (7 fixes, 5 everyday tasks). Every change asks a spoken or tapped yes first, and Undo puts a change back without asking for 30 minutes.
 - **New since 18 Dec:** Gemma 4 E2B as the recipe picker (Apache-2.0, through LiteRT-LM; the cloud-built APK leaves it out and picks with keywords), guided mode (a yellow ring, an arrow and a spoken step where Bharosa may not press a button itself), a slow-network check, an elder-first look on the phone's own light or dark theme, voice problems said on screen, and tasks in other apps done step by step (each step waits for Do it).
 - **Checked here:** 534 JVM tests pass, and the app sources compile against Android 16. [`docs/FEATURE_CHECKLIST.md`](docs/FEATURE_CHECKLIST.md) marks every presented feature as tested here (26), built but only checkable on a phone (62), not built (12) or a claim or plan (20).
 - **Not yet:** the app has not been run on a phone or emulator, Hindi and Telugu lines need a native speaker's check, and the model has not been timed on a phone.
@@ -27,7 +27,7 @@ The build plan in simple steps, with the tool for each step, is under [Implement
 
 ![How one request moves through Bharosa, and which open-source tool does each step](docs/img/architecture.svg)
 
-Everything in the picture runs on the phone. The app asks for no INTERNET permission, so Bharosa itself sends nothing. Speech is heard on the phone by sherpa-onnx once its models are installed; until then, or for a language it has no model for, the phone's own speech service is used, which may use the internet unless airplane mode is on.
+Everything in the picture runs on the phone. The one exception is the cloud AI: when it is on (the default) and no model is on the phone, what the model would have read goes to Bharosa's endpoint, which asks Google Gemini: the request words, the camera photo, and for step-by-step tasks and the screen tour the words on the other app's screen. With the Cloud AI switch off in Settings, Bharosa itself sends nothing; the keyword matcher, every fix and the on-phone Gemma model need no network, and the scam check never uses the cloud. Speech is heard on the phone by sherpa-onnx once its models are installed; until then, or for a language it has no model for, the phone's own speech service is used, which may use the internet unless airplane mode is on.
 
 1. **Mic:** the elder taps one big button and speaks. Android's own `AudioRecord` records it.
 2. **Hear:** Silero VAD (run by sherpa-onnx) notices when speech starts and stops, so the elder doesn't have to press anything again. Each request is capped at about 10 seconds.
@@ -80,7 +80,7 @@ Bharosa's accessibility layer (pressing a Settings switch, guided mode, and doin
 The full day-by-day plan with checkpoints is in [`docs/PLAN.md`](docs/PLAN.md). This is the same order, with the tool each step uses. After step 1 the app can always be submitted; each later step is an upgrade we can drop if it slips.
 
 **Step 0, setup (16 Dec night)**
-- Make the Android project (Kotlin, Compose, no INTERNET permission) and pick the test phone.
+- Make the Android project (Kotlin, Compose, no INTERNET permission) and pick the test phone. *(20 Dec: INTERNET was added for the labelled cloud AI; see Build status.)*
 - Write 30 test requests in Hindi, English and Telugu with the recipe each should pick.
 - Set up the PC test kit: emulator, `tools/test/faults.ps1` to switch faults on and off, Maestro flows ([#11](https://github.com/harir03/bharosa/issues/11)).
 

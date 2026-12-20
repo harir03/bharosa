@@ -6,7 +6,7 @@ This repository is public, so this file holds no email address, phone number, pa
 
 ## 1. What Bharosa is
 
-An Android helper for older people who speak Telugu, Hindi or English. They say what is wrong ("WhatsApp messages aren't coming", "calls don't ring") and Bharosa finds the cause on the phone, says the fix, waits for a spoken or tapped yes, does it, and checks it worked. It runs on the phone with no internet permission. Entry for the iQOO Builders Cup, India edition (Reskilll), Smart Living track.
+An Android helper for older people who speak Telugu, Hindi or English. They say what is wrong ("WhatsApp messages aren't coming", "calls don't ring") and Bharosa finds the cause on the phone, says the fix, waits for a spoken or tapped yes, does it, and checks it worked. It runs on the phone; its one internet use is the labelled cloud AI (Hari's call, 20 Dec), which answers when no model file is on the phone, is on by default, can be turned off in Settings, and is never used by the scam check. Entry for the iQOO Builders Cup, India edition (Reskilll), Smart Living track.
 
 ## 2. How the work went (summary of the conversation)
 
@@ -43,7 +43,7 @@ An Android helper for older people who speak Telugu, Hindi or English. They say 
 Decisions along the way:
 - Fix the phone first, everyday tasks second. No earlier winner repaired the phone itself.
 - Every change waits for a yes. Only Undo, within 30 minutes, acts without one.
-- No internet permission. Payments, OTPs, passwords and the lock screen are refused.
+- Internet only for the labelled cloud AI (since 20 Dec; on by default, off in Settings, never for the scam check). Payments, OTPs, passwords and the lock screen are refused.
 - Gemma 4 E2B replaces Qwen3. Keywords and big buttons always work without the model.
 - Kev decision models dropped for Round 2: English only, no Android build.
 
@@ -109,7 +109,7 @@ Reference repositories are kept as shallow submodules under `third_party/` (see 
 
 ## 7. Build and run
 
-**Cloud route (no Android SDK, no Google Maven):** `tools/apk-nosdk/build.sh [keystore]`. It uses Ubuntu's aapt2, dx, zipalign and apksigner and Robolectric's Android jars from Maven Central, fetches the LiteRT-LM C library and JNA by checksum, and fails if the INTERNET permission is in the APK. Keep using the same debug key, or updates won't install over the old app. The key is kept outside the repo.
+**Cloud route (no Android SDK, no Google Maven):** `tools/apk-nosdk/build.sh [keystore]`. It uses Ubuntu's aapt2, dx, zipalign and apksigner and Robolectric's Android jars from Maven Central, fetches the LiteRT-LM C library and JNA by checksum, and fails if the INTERNET permission is missing from the APK (the cloud AI needs it since 20 Dec). Keep using the same debug key, or updates won't install over the old app. The key is kept outside the repo.
 
 **Laptop route (Gradle, the real build):** in `android/`, run `.\gradlew.bat :core:test :app:assembleDebug` (see `android/README.md`). This build includes the Kotlin Gemma engine.
 
