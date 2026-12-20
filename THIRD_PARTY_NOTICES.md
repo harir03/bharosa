@@ -79,6 +79,15 @@ These Bharosa files contain code adapted (translated to Kotlin where needed, ren
 | android/core/src/main/kotlin/app/bharosa/core/read/Reader.kt | https://github.com/StarLight1212/open-skydive-mobile `android/src/org/opensky/TextReader.java` (the part list with back and next, the speed steps, the ticket that ignores a cut-off part's "done", going back to the start when finished) | MIT | Copyright (c) 2026 StarLight1212 | 1dabf65dc62a9d686dec75c1aa9be7a801e71554 |
 | android/app/src/main/java/app/bharosa/read/TextReader.kt | same file (`speak`, `complete`, `stop` on TextToSpeech) | MIT | same | same |
 | android/app/src/main/java/app/bharosa/notify/MessageReader.kt | https://github.com/colonelpanic8/freefall `android/app/src/main/java/io/github/colonelpanic8/freefall/notifications/FreefallNotificationListener.kt` (`extractTitleAndText`, `extractMessagingLines`: the conversation title, the newest message and its sender; skipping group summaries and Bharosa's own notifications) | MIT | Copyright (c) 2026 Ivan Malison | 307976d87f968b4bf3e6aa1940c431041d6465f7 |
+| android/core/src/main/kotlin/app/bharosa/core/entry/VoiceBars.kt | https://github.com/fundotinc/joyride `kernel/service/src/inc/fun/joyride/skydive/VoiceBars.kt` (the critically damped bar springs) | MIT | Copyright (c) 2026 Thomas Dimson and contributors | 27703b048144f9b1b42c33e188bd7b03239a4fcb |
+| android/app/src/main/java/app/bharosa/entry/BharosaWidget.kt | same repo, `app/src/main/java/inc/fun/joyride/StartWidget.kt` (`views`, `refresh`, `requestPin`) | MIT | same | same |
+| android/core/src/main/kotlin/app/bharosa/core/entry/Headset.kt | https://github.com/colonelpanic8/freefall `android/app/src/main/java/io/github/colonelpanic8/freefall/assistant/HeadsetRequest.kt` (`choose`, the masked address match) | MIT | Copyright (c) 2026 Ivan Malison | 307976d87f968b4bf3e6aa1940c431041d6465f7 |
+| android/app/src/main/java/app/bharosa/assist/BharosaAssist.kt | same repo, `assistant/FreefallVoiceInteractionService.kt` and `assistant/FreefallVoiceInteractionSessionService.kt` | MIT | same | same |
+| android/app/src/main/java/app/bharosa/assist/BharosaRecognition.kt | same repo, `assistant/FreefallRecognitionService.kt` (the recognition service the assistant role requires) | MIT | same | same |
+| android/app/src/main/java/app/bharosa/assist/BharosaSession.kt | same repo, `assistant/FreefallVoiceInteractionSession.kt` (the session's show and hide) | MIT | same | same |
+| android/app/src/main/java/app/bharosa/assist/Sheet.kt | same file (`AssistantCard`: the dimmed backdrop that closes the sheet, the card at the bottom, the system bar insets) | MIT | same | same |
+| android/app/src/main/res/xml/voice_interaction_service.xml | same repo, `android/app/src/main/res/xml/voice_interaction_service.xml` | MIT | same | same |
+| android/app/src/main/java/app/bharosa/entry/HeadsetButton.kt | same repo, `assistant/HeadsetRequest.kt` (`select`: setting and clearing the communication device) | MIT | same | same |
 
 These projects use the same MIT licence text:
 
@@ -108,4 +117,4 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-Not adapted: their network code (the first two send the screen or the request online), their model calls, their app lists and their user interface text. Bharosa's own checks (core/access/Guard.kt), app list (core/drive/AppBook.kt), prompt (core/drive/StepPrompt.kt) and all spoken lines are Bharosa's.
+Not adapted: their network code (they send the screen or the request online), their model calls, their app lists and their user interface text. Bharosa's own checks (core/access/Guard.kt), app list (core/drive/AppBook.kt), prompt (core/drive/StepPrompt.kt) and all spoken lines are Bharosa's.
