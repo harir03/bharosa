@@ -141,7 +141,7 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
  * Phone-only, untested.
  */
 class Mouth(
-    ctx: Context,
+    private val ctx: Context,
     private val log: (String) -> Unit,
     /** Called once per problem and language (no engine, no voice for a language), on the main thread. */
     private val onProblem: (VoiceProblem, Lang) -> Unit = { _, _ -> },
@@ -222,7 +222,8 @@ class Mouth(
             if (initDone && !shut) tell(VoiceProblem.NO_TTS, lang)
             main.post(then); return
         }
-        val r = tts.setLanguage(lang.locale)
+        // The language, then the voice and speed the person chose (setup's voice step).
+        val r = app.bharosa.voice.SpokenVoice.apply(ctx, tts, lang.locale)
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
             // Before 19 Dec this spoke anyway in the default voice, which reads Telugu or
             // Devanagari as silence or noise. Now the line stays on screen and the person is told once.

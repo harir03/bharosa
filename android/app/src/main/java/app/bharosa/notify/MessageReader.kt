@@ -117,7 +117,7 @@ class MessageReader : NotificationListenerService() {
         val line = queue.next() ?: return
         val tag = lang(this)
         val locale = Locale.forLanguageTag(tag)
-        val r = t.setLanguage(locale)
+        val r = app.bharosa.voice.SpokenVoice.apply(this, t, locale)   // with the voice and speed the person chose
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) { pump(); return }
         speaking = true
         val attrs = Bundle().apply { putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_NOTIFICATION) }
