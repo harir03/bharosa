@@ -107,6 +107,9 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
     }
 
     override fun stop() { session++; rec?.destroy(); rec = null }
+
+    /** Hold to talk released: the recognizer stops taking sound and returns what it heard (onResults). */
+    override fun finish() { rec?.stopListening() }
 }
 
 /**
@@ -170,6 +173,16 @@ class Mouth(
             return
         }
         speak(lang, text, then, TextToSpeech.QUEUE_FLUSH)
+    }
+
+    override val speaking: Boolean get() = early.isNotEmpty() || synchronized(pending) { pending.isNotEmpty() }
+
+    /** Cuts the line off now; TextToSpeech's onStop then runs its `then`, and lines waiting for the engine are dropped. */
+    override fun stop() {
+        val waiting = early.toList()
+        early.clear()
+        for (w in waiting) main.post(w.third)   // as for a cut-off line: the caller's next step still runs (and checks for itself)
+        if (initDone && !shut) try { tts.stop() } catch (_: RuntimeException) { }
     }
 
     override val ready: Boolean? get() = if (!initDone) null else readyFlag()

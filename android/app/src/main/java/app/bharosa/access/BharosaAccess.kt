@@ -129,6 +129,14 @@ class BharosaAccess : AccessibilityService() {
         /** Stop a running step task (Bharosa came to the front with a new request). */
         fun stopDrive() { running?.let { s -> s.main.post { s.runner?.stop(null) } } }
 
+        /**
+         * Stop anywhere (voice/StopBus, 20 Dec): the step task, the screen tour,
+         * the guide or a tap job, and the service's own speech, all at once.
+         */
+        fun stopEverything() {
+            running?.let { s -> s.main.post { s.runner?.stop(null); s.explainer?.stop(null); s.cancel(); s.hush() } }
+        }
+
         /** The last job's end, once; a job still running is stopped and reads as null. */
         fun takeEnd(): TapEnd? {
             running?.let { s -> s.main.post { s.cancel() } }

@@ -33,6 +33,13 @@ interface SpeechIn {
 
     /** Why the last listen gave no text, when it failed for a reason the person should hear. Null after a good listen. */
     val lastProblem: VoiceProblem? get() = null
+
+    /**
+     * Hold to talk, released (20 Dec): end listening now and deliver what was
+     * heard so far. An engine that ends on silence by itself may simply go on
+     * until then (the default), so nothing said is lost.
+     */
+    fun finish() {}
 }
 
 /** Speech out: says [text] in [lang], then calls `then` on the main thread (at once if it cannot speak). */
@@ -44,6 +51,12 @@ interface SpeechOut {
 
     /** True if a voice for [lang] is installed, false if not, null when it can't tell yet. */
     fun hasVoice(lang: Lang): Boolean? = null
+
+    /** True while a line is being said or waits to be said (for barge-in: the mic stops speech first). */
+    val speaking: Boolean get() = false
+
+    /** Stop anywhere (StopBus) and barge-in: stop talking now. A `then` of a cut-off line still runs. */
+    fun stop() {}
 
     fun shutdown()
 }
