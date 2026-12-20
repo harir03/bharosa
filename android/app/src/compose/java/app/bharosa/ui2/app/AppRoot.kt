@@ -21,6 +21,7 @@ import app.bharosa.ui2.screens.SettingsTab
 import app.bharosa.ui2.screens.SetupScreen
 import app.bharosa.ui2.screens.TasksTab
 import app.bharosa.ui2.screens.TrustedScreen
+import app.bharosa.ui2.screens.VoiceScreen
 import app.bharosa.ui2.state.UiActions
 import app.bharosa.ui2.state.UiStore
 import app.bharosa.ui2.theme.BharosaTheme
@@ -33,9 +34,11 @@ object Routes {
     const val SETTINGS = "settings"
     const val TRUSTED = "trusted"
     const val SETUP = "setup"
+    /** Settings > Voice. */
+    const val VOICE = "voice"
 
     fun of(t: Tab) = when (t) { Tab.HOME -> HOME; Tab.TASKS -> TASKS; Tab.DID -> DID; Tab.SETTINGS -> SETTINGS }
-    fun tab(route: String?) = when (route) { HOME -> Tab.HOME; TASKS -> Tab.TASKS; DID -> Tab.DID; SETTINGS, TRUSTED -> Tab.SETTINGS; else -> null }
+    fun tab(route: String?) = when (route) { HOME -> Tab.HOME; TASKS -> Tab.TASKS; DID -> Tab.DID; SETTINGS, TRUSTED, VOICE -> Tab.SETTINGS; else -> null }
 }
 
 /** Goes to a tab the way bottom bars do: one copy of each tab, Home at the bottom of the back stack. */
@@ -57,7 +60,7 @@ fun AppRoot(s: UiStore, a: UiActions) {
         val want = s.route ?: return@LaunchedEffect
         s.route = null
         when {
-            want == Routes.SETUP || want == Routes.TRUSTED -> nav.navigate(want) { launchSingleTop = true }
+            want == Routes.SETUP || want == Routes.TRUSTED || want == Routes.VOICE -> nav.navigate(want) { launchSingleTop = true }
             // Leaving setup: setup leaves the back stack, so Back does not return to it.
             route == Routes.SETUP -> nav.navigate(want) { popUpTo(Routes.SETUP) { inclusive = true }; launchSingleTop = true }
             else -> nav.toTab(want)
@@ -74,6 +77,7 @@ fun AppRoot(s: UiStore, a: UiActions) {
                     composable(Routes.DID) { DidTab(s, a) }
                     composable(Routes.SETTINGS) { SettingsTab(s, a) { nav.navigate(Routes.TRUSTED) } }
                     composable(Routes.TRUSTED) { TrustedScreen(s, a) { nav.popBackStack() } }
+                    composable(Routes.VOICE) { VoiceScreen(s, a) { nav.popBackStack() } }
                     composable(Routes.SETUP) { SetupScreen(s, a) }
                 }
                 // After the NavHost (review, 20 Dec): Back goes to the handler composed last, so placed before

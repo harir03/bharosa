@@ -79,6 +79,8 @@ class UiStore {
     var downloads by mutableStateOf<List<DownloadItem>>(emptyList())
     /** The guided step on screen (said, captioned, with its own buttons); null when no guide runs. */
     var guide by mutableStateOf<app.bharosa.ui2.contracts.GuideCard?>(null)
+    /** The voice step: the phone's voices for the language, the chosen one, the speed. */
+    var voice by mutableStateOf(app.bharosa.ui2.contracts.VoiceStep())
     /** "Download everything" was pressed on the downloads step. */
     var downloadsStarted by mutableStateOf(false)
     /** The app opens on setup until it is finished once. */
@@ -121,6 +123,15 @@ interface UiActions {
     fun guideAgain() {}
     fun guideSkip() {}
     fun setupGo(step: app.bharosa.ui2.contracts.SetupStep) {}
+    /** The voice step: hear a voice, choose it, the speed, get a voice for the language. */
+    fun playVoice(name: String?) {}
+    fun chooseVoice(name: String?) {}
+    fun choosePace(p: app.bharosa.core.voice.SpeechPace) {}
+    fun getVoice() {}
+    /** Settings > Voice: the voice step on its own page. */
+    fun openVoice() {}
+    /** The voice page or step was left: a sample still playing stops. */
+    fun leaveVoice() {}
     fun finishSetup() {}
     fun addTrusted() {}
     fun moveTrusted(id: String, up: Boolean) {}

@@ -81,7 +81,8 @@ interface ActivityFeed {
 
 // ---- guided setup -----------------------------------------------------------
 
-enum class SetupStep { LANGUAGE, PERMISSIONS, DOWNLOADS, TRUSTED, DONE }
+/** VOICE: "Choose your voice", right after the language (Hari, 20 Dec). */
+enum class SetupStep { LANGUAGE, VOICE, PERMISSIONS, DOWNLOADS, TRUSTED, DONE }
 
 data class PermissionItem(val key: String, val title: Words, val why: Words, val granted: Boolean, val optional: Boolean)
 
@@ -176,4 +177,41 @@ interface ScreenCheck {
     fun checkScreen(ask: app.bharosa.core.check.ScreenAsk, done: (CheckOutcome) -> Unit): Boolean
     fun checkText(text: String, fromScreen: Boolean, done: (CheckOutcome) -> Unit)
     fun checkPhoto(bytes: ByteArray, fromScreen: Boolean, done: (CheckOutcome) -> Unit)
+}
+
+// ---- choose your voice ----------------------------------------------------------
+
+/** What the voice step can show: still reading the phone's voices, the list, none for the language, or no speech app at all. */
+enum class VoiceListState { LOADING, READY, NONE_INSTALLED, NO_ENGINE }
+
+/**
+ * The voice step (setup and Settings > Voice): the phone's voices for the
+ * language ("Voice 1, Voice 2…", core VoiceChoice), which one is chosen (null:
+ * the phone's usual voice), the speed, and whether "Get voice" can open the
+ * voice app's install page. [playing]: the voice whose sample is being said.
+ */
+data class VoiceStep(
+    val state: VoiceListState = VoiceListState.LOADING,
+    val options: List<app.bharosa.core.voice.VoiceOption> = emptyList(),
+    val chosen: String? = null,
+    val pace: app.bharosa.core.voice.SpeechPace = app.bharosa.core.voice.SpeechPace.NORMAL,
+    val canGetVoice: Boolean = false,
+    val playing: String? = null,
+)
+
+interface VoiceChooser {
+    /** The step for [langTag] now; [observe] hears when the phone's list has been read. */
+    fun state(langTag: String): VoiceStep
+    /** Says the sample sentence in [name] (null: the usual voice) at the chosen speed, in [langTag]. */
+    fun play(name: String?, langTag: String)
+    /** Saves [name] as the voice for [langTag] (null: the phone's usual voice). */
+    fun choose(name: String?, langTag: String)
+    /** Saves the speed and says the sample at it. */
+    fun pace(p: app.bharosa.core.voice.SpeechPace, langTag: String)
+    /** Opens the voice app's install page (TextToSpeech's ACTION_INSTALL_TTS_DATA). */
+    fun getVoice()
+    /** Read the phone's voices again (back from the install page). */
+    fun refresh()
+    fun stop()
+    fun observe(onChange: () -> Unit): Unsubscribe
 }
