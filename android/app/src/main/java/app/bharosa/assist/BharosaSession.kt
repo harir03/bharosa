@@ -105,7 +105,7 @@ class BharosaSession(ctx: Context) : VoiceInteractionSession(ctx) {
         // Bharosa's own offline recognizer (sherpa-onnx) is large: when it serves this language,
         // listening happens in Bharosa itself rather than loading it a second time here.
         val probe = SherpaSpeechIn(context, {})
-        val sherpa = try { probe.choice(lang).engine == Engine.SHERPA } finally { probe.release() }
+        val sherpa = try { probe.choice(lang).engine == Engine.SHERPA } catch (_: Throwable) { false } finally { probe.release() }
         val e = ear ?: Ear(context) {}.also { ear = it }
         if (sherpa || !e.available) { handOver(listenThere = true); return }
         listening = true
