@@ -170,7 +170,10 @@ class OnboardingController(
             PlanKind.ACCESS_FIRST -> {
                 val page = if (c.appInfo) PermissionPages.appInfo(activity) else PermissionPages.accessibility(activity, c.detailsPage)
                 PermissionPages.open(activity, page, PermissionPages.fallbacks(activity, perm))
-                if (c.hint) main.postDelayed({ hint.show(plan.view(PhoneProbe.read(activity)).caption.pick(lang)) }, 600)
+                if (c.hint) main.postDelayed({
+                    val v = plan.view(PhoneProbe.read(activity))
+                    hint.show(v.caption.pick(lang), app.bharosa.core.overlay.OverlayWords.STEP_OF.pick(lang).format(v.number, v.total))
+                }, 600)
             }
             PlanKind.DIALOG -> askRuntime(perm, c.guide)
             else -> {

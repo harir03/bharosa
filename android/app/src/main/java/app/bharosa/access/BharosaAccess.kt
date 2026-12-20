@@ -143,10 +143,21 @@ class BharosaAccess : AccessibilityService() {
          * False when the service is off.
          */
         fun checkScreen(ask: app.bharosa.core.check.ScreenAsk, langTag: String, allowCloudImage: Boolean = false,
-                        returnToBharosa: Boolean = true, onVerdict: (app.bharosa.core.check.ScreenVerdict) -> Unit): Boolean {
+                        returnToBharosa: Boolean = true, overApp: Boolean = false, heard: String? = null,
+                        onVerdict: (app.bharosa.core.check.ScreenVerdict) -> Unit): Boolean {
             val s = running ?: return false
             lang = langTag
-            s.main.post { s.startScreenCheck(ask, allowCloudImage, returnToBharosa, onVerdict) }
+            s.main.post { s.startScreenCheck(ask, allowCloudImage, returnToBharosa && !overApp, onVerdict, if (overApp) heard ?: "" else null) }
+            return true
+        }
+
+        /**
+         * The trusted person asked last ([rec]) answered (app/notify/MessageReader saw it):
+         * their words over whatever is in front (UI draft 4, frame 09). False when the service is off.
+         */
+        fun showReply(rec: app.bharosa.core.trusted.AskRecord, words: String): Boolean {
+            val s = running ?: return false
+            s.main.post { s.overApp.reply(rec, words) }
             return true
         }
 
@@ -181,7 +192,9 @@ class BharosaAccess : AccessibilityService() {
     private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
     private var pendingSay: String? = null
-    private var overlay: Overlay? = null
+    internal var overlay: Overlay? = null
+    /** The check sheet over other apps (UI draft 4, frames 05 to 09). */
+    internal val overApp by lazy { OverAppCheck(this) }
     private var bubble: MicBubble? = null
     private var pill = ""
     private var snapQueued = false
@@ -226,7 +239,7 @@ class BharosaAccess : AccessibilityService() {
         runner?.stop(null); runner = null
         explainer?.stop(null); explainer = null; frontSnap = null
         checker?.stop(); checker = null
-        job = null; guide = null; overlay?.hide(); overlay = null; bubble?.hide(); bubble = null
+        job = null; guide = null; overlay?.hide(); overlay = null; bubble?.hide(); bubble = null; overApp.sheet.hide()
         tts?.shutdown(); tts = null; ttsReady = false
         if (running === this) running = null
     }
@@ -265,13 +278,32 @@ class BharosaAccess : AccessibilityService() {
 
     internal fun cancelGuide() { guide?.let { guided(it.cancel()) } }
 
+    /** The guide's caption buttons (UI draft 4): Again, Skip, and Stop filled ink. */
+    private fun guideButtons() = listOf(
+        app.bharosa.core.overlay.Btn("again", app.bharosa.core.overlay.OverlayWords.AGAIN.pick(lang)),
+        app.bharosa.core.overlay.Btn("skip", app.bharosa.core.overlay.OverlayWords.SKIP.pick(lang)),
+        app.bharosa.core.overlay.Btn("stop", app.bharosa.core.overlay.OverlayWords.STOP.pick(lang), app.bharosa.core.overlay.Btn.Style.INK),
+    )
+
+    /** Again says the step once more; Skip points at the next step; Stop ends the guide. None of them presses anything. */
+    private fun guideButton(id: String) {
+        val g = guide ?: return
+        when (id) {
+            "again" -> guided(g.again())
+            "skip" -> guided(g.skip())
+            "stop" -> { guided(g.cancel()); speak(app.bharosa.core.overlay.OverlayWords.STOPPED.pick(lang)) }
+        }
+    }
+
     private fun guided(next: GuideNext) {
         val g = guide ?: return
         when (next) {
             GuideNext.Wait -> {}
             is GuideNext.Show -> {
                 val words = next.say.pick(lang)
-                overlay?.show(words, next.target?.box, arrow = next.target != null)
+                val n = g.want.steps.size
+                val label = if (n > 1) app.bharosa.core.overlay.OverlayWords.STEP_OF.pick(lang).format(next.step + 1, n) else "BHAROSA"
+                overlay?.show(words, next.target?.box, arrow = next.target != null, label = label, buttons = guideButtons(), onButton = ::guideButton)
                 if (next.speak) say(words)
                 lastDetail = "guide step ${next.step + 1}: ${next.why}"
             }
@@ -296,7 +328,7 @@ class BharosaAccess : AccessibilityService() {
         explainer?.stop(null)
         bubble?.hide()
         runner?.stop(null)
-        runner = StepRunner(this, lang) { last -> lastDetail = "steps: $last"; overlay?.hide(); bubble?.show(); onEnd(last) }.also { it.start(goal) }
+        runner = StepRunner(this, lang) { last -> lastDetail = "steps: $last"; bubble?.show(); onEnd(last) }.also { it.start(goal) }
     }
 
     // ---- explaining a screen (ExplainRunner) ----------------------------------
@@ -391,14 +423,26 @@ class BharosaAccess : AccessibilityService() {
     private var checker: ScreenCheck? = null
 
     internal fun startScreenCheck(ask: app.bharosa.core.check.ScreenAsk, allowCloudImage: Boolean, returnToBharosa: Boolean,
-                                  onVerdict: (app.bharosa.core.check.ScreenVerdict) -> Unit) {
+                                  onVerdict: (app.bharosa.core.check.ScreenVerdict) -> Unit, heardOverApp: String? = null) {
         checker?.stop()
+        val over = heardOverApp != null
         val done = { v: app.bharosa.core.check.ScreenVerdict ->
             checker = null
             overlay?.hide(); bubble?.show()
-            if (returnToBharosa) backToBharosa()
+            // Over the app (the side-key sheet): the verdict stays there, in the check sheet.
+            if (over) overApp.show(v) else if (returnToBharosa) backToBharosa()
             onVerdict(v)
         }
+        if (over) {
+            // The sheet shows at once; the screen is read once the assistant's own sheet has gone.
+            overApp.reading(heardOverApp?.takeIf { it.isNotBlank() })
+            main.postDelayed({ if (overApp.sheet.shown) runScreenCheck(ask, allowCloudImage, done) }, 350)
+            return
+        }
+        runScreenCheck(ask, allowCloudImage, done)
+    }
+
+    private fun runScreenCheck(ask: app.bharosa.core.check.ScreenAsk, allowCloudImage: Boolean, done: (app.bharosa.core.check.ScreenVerdict) -> Unit) {
         val c = ScreenCheck(this, ask, allowCloudImage, done)
         checker = c
         val now = SystemClock.elapsedRealtime()
@@ -406,7 +450,7 @@ class BharosaAccess : AccessibilityService() {
         val pkg = inFront ?: frontPkg?.takeIf { now - frontAt < FRONT_FOR_MS }
         if (pkg == null) { c.run(Snap(app.bharosa.core.access.Screen("", app.bharosa.core.access.WindowKind.OTHER, false, true, emptyList()), emptyList())); return }
         bubble?.hide()
-        caption(app.bharosa.core.check.ScreenJudge.CHECKING.get(lang))
+        if (!overApp.sheet.shown) caption(app.bharosa.core.check.ScreenJudge.CHECKING.get(lang))
         if (inFront == null) {
             // Bring that app back as it was, then check a fresh snapshot once it is quiet (at most 4 s).
             val launch = packageManager.getLaunchIntentForPackage(pkg)
@@ -428,11 +472,45 @@ class BharosaAccess : AccessibilityService() {
         }, if (inFront != null) 0L else 600L)
     }
 
-    /** Take Bharosa's marks and the floating mic off the screen for a screenshot. */
-    internal fun hideMarksForShot() { overlay?.hide(); bubble?.hide() }
+    /** The person closed the check sheet while the screen was being read: stop, quietly. */
+    internal fun stopScreenCheck() { checker?.stop(); checker = null; overlay?.hide(); bubble?.show() }
 
-    /** Back after the screenshot: the "checking" caption again. */
-    internal fun showMarksAfterShot() { caption(app.bharosa.core.check.ScreenJudge.CHECKING.get(lang)) }
+    /** Take Bharosa's marks and the floating mic off the screen for a screenshot. */
+    internal fun hideMarksForShot() { overlay?.hide(); bubble?.hide(); overApp.sheet.away() }
+
+    /** Back after the screenshot: the "checking" caption (or the check sheet) again. */
+    internal fun showMarksAfterShot() {
+        if (overApp.sheet.shown) overApp.sheet.back() else caption(app.bharosa.core.check.ScreenJudge.CHECKING.get(lang))
+    }
+
+    /**
+     * How to block the sender, said and shown in the caption box (UI draft 4):
+     * Bharosa only explains and never presses Block or Report itself. With
+     * [pkg], that app (where the message came) is brought to the front first.
+     */
+    internal fun howToBlock(pkg: String?) {
+        if (pkg != null) packageManager.getLaunchIntentForPackage(pkg)?.let { i ->
+            try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: RuntimeException) { }
+        }
+        val w = app.bharosa.core.overlay.OverlayWords.HOW_TO_BLOCK.pick(lang)
+        overlay?.show(w)
+        speak(w)
+        main.postDelayed({ if (job == null && guide == null && runner == null && explainer == null && checker == null) overlay?.hide() }, 12_000)
+    }
+
+    /** The step task bar (UI draft 4, frame 03): its words, label and buttons, with the cursor on [ring] when there is one. */
+    internal fun taskBar(words: String, label: String, buttons: List<app.bharosa.core.overlay.Btn>, onButton: (String) -> Unit, ring: android.graphics.Rect?) {
+        overlay?.show(words, ring?.let { app.bharosa.core.access.Box(it.left, it.top, it.right, it.bottom) }, arrow = ring != null,
+            label = label, buttons = buttons, onButton = onButton, bar = true)
+    }
+
+    /** A screen tour's stop (UI draft 4, frame 04): the numbered boxes so far, the caption with Again and Next. */
+    internal fun tour(words: String, ring: android.graphics.Rect?, label: String, buttons: List<app.bharosa.core.overlay.Btn>,
+                      onButton: (String) -> Unit, tags: List<Pair<Int, android.graphics.Rect>>) {
+        fun box(r: android.graphics.Rect) = app.bharosa.core.access.Box(r.left, r.top, r.right, r.bottom)
+        overlay?.show(words, ring?.let(::box), arrow = false, cursor = false, label = label, buttons = buttons, onButton = onButton,
+            bar = true, tags = tags.map { it.first to box(it.second) })
+    }
 
     private fun appLabel(pkg: String): String? = try {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
@@ -481,7 +559,9 @@ class BharosaAccess : AccessibilityService() {
         explainer?.takeIf { it.touring }?.let { ex ->
             // The person touched or moved on, or Bharosa came back to the front: the tour stops at once.
             when (e?.eventType) {
-                AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, AccessibilityEvent.TYPE_VIEW_CLICKED -> ex.stop(null)
+                // Bharosa's own caption buttons (Again, Next) do not end the tour.
+                AccessibilityEvent.TYPE_TOUCH_INTERACTION_START -> ex.stop(null)
+                AccessibilityEvent.TYPE_VIEW_CLICKED -> if (e.packageName?.toString() != packageName) ex.stop(null)
                 AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                     // A heads-up notification (system UI) or a keyboard does not end it; the app or Bharosa moving does.
                     val p = e.packageName?.toString()

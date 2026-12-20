@@ -6,13 +6,14 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.graphics.RectF
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import app.bharosa.core.access.Bubble
+import app.bharosa.core.access.pick
+import app.bharosa.core.overlay.OverlayCards
 import app.bharosa.service
 
 /**
@@ -30,37 +31,38 @@ class MicBubble(private val ctx: Context) {
     private val size = (Bubble.SIZE_DP * d).toInt()
     private var view: Face? = null
     private var lp: WindowManager.LayoutParams? = null
+    private val paper = PaperPaint(ctx)
+    /** "Ask me about this" beside the mic for a few seconds after it shows (draft 4, frame 10); it takes no touches. */
+    private val tip = OverWindow(ctx)
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
     /** Held to hide: stays hidden until the service is connected again. */
     var dismissed = false
         private set
 
-    private class Face(ctx: Context) : View(ctx) {
+    private class Face(ctx: Context, private val paper: PaperPaint) : View(ctx) {
         private val d = ctx.resources.displayMetrics.density
-        // Bharosa blue, as the app's mic (the paper look, 20 Dec).
-        private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(245, 0x1d, 0x55, 0xe0) }
         private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-        private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3 * d; strokeCap = Paint.Cap.ROUND }
 
         /** Five bars that move with the voice while Bharosa listens (entry/MicBars, core/entry/VoiceBars). */
         val bars = app.bharosa.entry.MicBars(this)
 
         init { contentDescription = "Ask Bharosa" }
 
+        // Draft 4, frame 10: a blue round mic with a paper ring and a thin blue edge (core OverlayCards.mic).
         override fun onDraw(c: Canvas) {
-            val cx = width / 2f; val cy = height / 2f; val r = width / 2f
-            c.drawCircle(cx, cy, r, disc)
-            if (bars.on) { bars.draw(c, cx, cy, r * 0.9f, r * 0.8f, ink); return }
-            val w = r * 0.32f; val h = r * 0.62f
-            c.drawRoundRect(RectF(cx - w / 2, cy - h * 0.75f, cx + w / 2, cy + h * 0.25f), w / 2, w / 2, ink)
-            c.drawArc(RectF(cx - w, cy - h * 0.45f, cx + w, cy + h * 0.45f), 0f, 180f, false, line)
-            c.drawLine(cx, cy + h * 0.45f, cx, cy + h * 0.7f, line)
+            val size = width / d
+            c.save(); c.scale(d, d)
+            val ops = OverlayCards.mic(size)
+            paper.draw(c, if (bars.on) ops.take(3) else ops)
+            c.restore()
+            if (bars.on) { val r = (size / 2f - 7f) * d; bars.draw(c, width / 2f, height / 2f, r * 0.9f, r * 0.8f, ink) }
         }
     }
 
     @SuppressLint("ClickableViewAccessibility")
     fun show() {
         if (dismissed || view != null) return
-        val f = Face(ctx)
+        val f = Face(ctx, paper)
         val p = WindowManager.LayoutParams(size, size,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -73,7 +75,7 @@ class MicBubble(private val ctx: Context) {
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var downAt = 0L
         f.setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startX = p.x; startY = p.y; downAt = SystemClock.uptimeMillis() }
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startX = p.x; startY = p.y; downAt = SystemClock.uptimeMillis(); tip.hide() }
                 MotionEvent.ACTION_MOVE -> {
                     p.x = startX + (e.rawX - downX).toInt(); p.y = startY + (e.rawY - downY).toInt()
                     try { wm.updateViewLayout(f, p) } catch (_: RuntimeException) { }
@@ -97,11 +99,25 @@ class MicBubble(private val ctx: Context) {
         try { wm.addView(f, p) } catch (_: RuntimeException) { return }
         view = f; lp = p
         f.bars.attach()
+        showTip(p)
+    }
+
+    private fun showTip(p: WindowManager.LayoutParams) {
+        val lang = BharosaAccess.lang
+        val card = OverlayCards.micCaption(paper, app.bharosa.core.overlay.OverlayWords.ASK_ME.pick(lang))
+        val v = PaperCardView(ctx, paper, { card }).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        val w = (card.w * d).toInt(); val h = (card.h * d).toInt()
+        val left = p.x > ctx.resources.displayMetrics.widthPixels / 2
+        val x = if (left) p.x - w - (8 * d).toInt() else p.x + size + (8 * d).toInt()
+        tip.show(v, x.coerceAtLeast(0), p.y + (size - h) / 2, touchable = false, w = w, h = h)
+        main.removeCallbacksAndMessages(null)
+        main.postDelayed({ tip.hide() }, TIP_MS)
     }
 
     fun hide() {
         view?.let { it.bars.detach(); try { wm.removeView(it) } catch (_: RuntimeException) { } }
         view = null
+        main.removeCallbacksAndMessages(null); tip.hide()
     }
 
     private fun openListening() {
@@ -112,5 +128,5 @@ class MicBubble(private val ctx: Context) {
         } catch (_: RuntimeException) { }
     }
 
-    companion object { const val HOLD_MS = 900L }
+    companion object { const val HOLD_MS = 900L; const val TIP_MS = 4_000L }
 }

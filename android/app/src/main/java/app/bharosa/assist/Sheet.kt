@@ -6,28 +6,23 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
 import app.bharosa.Lang
 import app.bharosa.core.entry.EntryWords
 import app.bharosa.core.flow.Words
 import app.bharosa.entry.MicBars
 
 /**
- * The assistant sheet, in the app's paper look (20 Dec): paper, square, an
- * ink rule on top, at the bottom of the screen over the app the person was
- * in, with ink words, a small blue "BHAROSA" label and a big blue round mic.
- * While Bharosa listens the mic turns ink and shows five paper bars that
- * move with the voice. Tapping above the sheet closes it. Plain views only.
+ * The assistant sheet, as frame 05 of UI draft 4: the app behind dims, a
+ * paper sheet with the dot grid, a grab handle, the Bharosa header with a
+ * small Close box, the words heard in quotes, a mono status line and the
+ * mic (blue when idle; ink with five paper bars that move with the voice
+ * while it listens), and Open Bharosa. Tapping the dimmed app closes it.
  * Phone-only, untested.
  */
 @SuppressLint("SetTextI18n", "ViewConstructor")
@@ -42,81 +37,74 @@ class Sheet(
     private fun dp(v: Int) = (v * d).toInt()
     private fun say(w: Words) = w.get(lang.tag)
 
-    private val status = TextView(ctx).apply {
-        setTextColor(INK)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
-        typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.CENTER
-        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-    }
-    private val heard = TextView(ctx).apply {
-        setTextColor(INK)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-        gravity = Gravity.CENTER
-        visibility = View.GONE
-    }
+    private val paper = app.bharosa.access.PaperPaint(ctx)
+    private var statusText = ""
+    private var heardText: String? = null
+    private var listening = false
+
+    /** The sheet itself (UI draft 4, frame 05): core OverlayCards.sheet in the Reading view. */
+    private val card = app.bharosa.access.PaperCardView(ctx, paper, ::build) { id ->
+        when (id) {
+            app.bharosa.core.overlay.OverlayCards.ID_CLOSE -> onClose()
+            app.bharosa.core.overlay.OverlayCards.ID_MIC -> onMic()
+            OPEN -> onOpen()
+        }
+    }.apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+
+    /** While listening: the ink mic with five paper bars that move with the voice, over the card's mic. */
     private val mic = Disc(ctx).apply {
         contentDescription = say(EntryWords.ASK)
         setOnClickListener { onMic() }
+        visibility = View.GONE
     }
+    private var bottomPad = 0f
+
+    private fun build(w: Float): app.bharosa.core.overlay.Card {
+        val tag = lang.tag
+        val open = app.bharosa.core.overlay.Btn(OPEN, app.bharosa.core.overlay.OverlayWords.OPEN_BHAROSA.get(tag), app.bharosa.core.overlay.Btn.Style.PLAIN, app.bharosa.core.overlay.Icon.ARROW)
+        val v = app.bharosa.core.overlay.SheetView.Reading(heardText, statusText, busy = listening, action = open.takeUnless { listening })
+        return app.bharosa.core.overlay.OverlayCards.sheet(paper, w, v, app.bharosa.core.overlay.OverlayWords.CLOSE.get(tag), bottomPad)
+    }
+
+    private fun app.bharosa.core.fix.Tri.get(tag: String) = when (tag.lowercase().take(2)) { "hi" -> hi; "te" -> te; else -> en }
 
     val root: View = FrameLayout(ctx).apply {
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        setBackgroundColor(Color.argb(110, 0x12, 0x12, 0x11))
+        setBackgroundColor(app.bharosa.core.overlay.Paper.SCRIM)
         setOnClickListener { onClose() }
-        val sheet = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            isClickable = true   // taps on the sheet don't close it
-            background = android.graphics.drawable.LayerDrawable(arrayOf(
-                GradientDrawable().apply { setColor(PAPER) },
-                // The ink rule along the top edge only.
-                GradientDrawable().apply { setColor(INK) },
-            )).apply { setLayerHeight(1, maxOf(1, dp(1) * 3 / 2)); setLayerGravity(1, Gravity.TOP) }
-            setPadding(dp(24), dp(20), dp(24), dp(24))
-            addView(TextView(ctx).apply {
-                text = "BHAROSA"
-                setTextColor(BLUE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-                letterSpacing = 0.12f
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            })
-            addView(status, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
-            addView(heard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
-            addView(mic, LinearLayout.LayoutParams(dp(112), dp(112)).apply { topMargin = dp(20); bottomMargin = dp(20) })
-            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-            row.addView(button(say(EntryWords.OPEN)) { onOpen() }, LinearLayout.LayoutParams(0, dp(56), 1f).apply { marginEnd = dp(8) })
-            row.addView(button(say(EntryWords.CLOSE)) { onClose() }, LinearLayout.LayoutParams(0, dp(56), 1f).apply { marginStart = dp(8) })
-            addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            // Keep the buttons above the navigation bar.
-            setOnApplyWindowInsetsListener { v, insets ->
-                val bottom = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars()).bottom
-                else @Suppress("DEPRECATION") insets.systemWindowInsetBottom
-                v.setPadding(dp(24), dp(20), dp(24), dp(24) + bottom)
-                insets
-            }
+        val holder = FrameLayout(ctx)
+        holder.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        holder.addView(mic, FrameLayout.LayoutParams(dp(88), dp(88)))
+        addView(holder, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        // Keep the buttons above the navigation bar.
+        setOnApplyWindowInsetsListener { _, insets ->
+            val bottom = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars()).bottom
+            else @Suppress("DEPRECATION") insets.systemWindowInsetBottom
+            bottomPad = bottom / d
+            refresh()
+            insets
         }
-        addView(sheet, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
     }
 
-    private fun button(label: String, tap: () -> Unit) = TextView(ctx).apply {
-        text = label
-        setTextColor(INK)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-        gravity = Gravity.CENTER
-        // Square, paper, an ink edge: the website's button.
-        background = GradientDrawable().apply { setColor(PAPER); cornerRadius = dp(2).toFloat(); setStroke(maxOf(1, dp(1)), INK) }
-        isClickable = true; isFocusable = true
-        setOnClickListener { tap() }
+    private fun refresh() {
+        card.update(::build)
+        card.post {
+            // The live mic sits exactly on the card's mic.
+            val h = card.card?.hits?.firstOrNull { it.id == app.bharosa.core.overlay.OverlayCards.ID_MIC } ?: return@post
+            val lp = mic.layoutParams as FrameLayout.LayoutParams
+            lp.leftMargin = ((h.l + 10f) * d).toInt(); lp.topMargin = ((h.t + 10f) * d).toInt()
+            mic.layoutParams = lp
+            mic.visibility = if (listening) View.VISIBLE else View.GONE
+            mic.invalidate()
+        }
     }
 
     fun attach() = mic.bars.attach()
     fun detach() = mic.bars.detach()
 
-    fun listening() { status.text = say(EntryWords.LISTENING); heard.visibility = View.GONE }
-    fun idle(w: Words = EntryWords.TAP_TO_SPEAK) { status.text = say(w) }
-    fun heard(text: String) { heard.text = "\u201C$text\u201D"; heard.visibility = View.VISIBLE }
+    fun listening() { listening = true; statusText = say(EntryWords.LISTENING); heardText = null; refresh() }
+    fun idle(w: Words = EntryWords.TAP_TO_SPEAK) { listening = false; statusText = say(w); refresh() }
+    fun heard(text: String) { heardText = text; refresh() }
 
     /** The blue round mic: a white mic shape when idle; ink with five paper bars while listening. */
     private class Disc(ctx: Context) : View(ctx) {
@@ -142,6 +130,7 @@ class Sheet(
     }
 
     companion object {
+        private const val OPEN = "open"
         /** The paper look (ui2/theme/Theme.kt): paper, ink, Bharosa blue. */
         val PAPER = Color.rgb(0xf1, 0xef, 0xe9)
         val INK = Color.rgb(0x12, 0x12, 0x11)

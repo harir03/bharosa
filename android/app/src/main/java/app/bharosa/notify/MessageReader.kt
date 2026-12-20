@@ -71,7 +71,9 @@ class MessageReader : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val n = sbn ?: return
-        if (!enabled(this) || n.packageName == packageName) return
+        if (n.packageName == packageName) return
+        replyFromAsked(n)
+        if (!enabled(this)) return
         if (quietNow()) return
         // Security review (20 Dec): never while one of Bharosa's mics listens, or a sender's
         // "yes, do it" read aloud could be heard as the person's own yes (core/voice/MicGate).
@@ -87,6 +89,24 @@ class MessageReader : NotificationListenerService() {
         main.post {
             if (queue.offer(n.key + "|" + text.hashCode(), d.line)) pump()
         }
+    }
+
+    /**
+     * UI draft 4, frame 09: a message from the trusted person Bharosa opened a message
+     * to in the last half hour (core TrustedReply) shows over the app, with Block (only
+     * explained) and Call (only the dialer). Never on a locked phone; nothing is sent.
+     */
+    private fun replyFromAsked(n: StatusBarNotification) {
+        try {
+            if (locked()) return
+            val rec = app.bharosa.trusted.TrustedStore(this).lastAsk() ?: return
+            val note = n.notification ?: return
+            if ((note.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+            val (sender, text) = senderAndText(note)
+            if (text.isNullOrBlank() || !app.bharosa.core.trusted.TrustedReply.fromAsked(sender, rec, System.currentTimeMillis())) return
+            // Any code in it is hidden, as in every message passed on (core TrustedMessage.quote).
+            app.bharosa.access.BharosaAccess.showReply(rec, app.bharosa.core.trusted.TrustedMessage.quote(text).take(400))
+        } catch (_: RuntimeException) { }
     }
 
     private fun quietNow(): Boolean {

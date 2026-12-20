@@ -78,6 +78,9 @@ class GuideJob(val want: GuideWant, startMs: Long, private val limitMs: Long = L
 
     private val deadline = startMs + limitMs
     private var shown = -1
+    /** Steps before this one were skipped by the person (the overlay's Skip): they are not pointed at again. */
+    private var floor = 0
+    private var lastTarget: Target? = null
     var end: GuideEnd? = null; private set
     val over get() = end != null
     /** The step on screen now, -1 before the first. */
@@ -88,6 +91,7 @@ class GuideJob(val want: GuideWant, startMs: Long, private val limitMs: Long = L
     private fun show(i: Int, target: Target?, why: String): GuideNext.Show {
         val speak = i != shown
         shown = i
+        lastTarget = target
         return GuideNext.Show(i, target, want.steps[i].say, speak, why)
     }
 
@@ -103,7 +107,7 @@ class GuideJob(val want: GuideWant, startMs: Long, private val limitMs: Long = L
         if (shown < 0 && !want.mustShow.all { m -> s.nodes.any { it.visible && it.label.contains(m, ignoreCase = true) } }) return GuideNext.Wait
         val last = want.steps.lastIndex
         // The furthest step on screen wins, so a page that shows two steps points at the later one.
-        for (i in last downTo 0) {
+        for (i in last downTo floor) {
             val st = want.steps[i]
             when (val f = Finder.find(s, st.labels, loose = !st.whole, pointInPermissionDialog = want.pointInPermissionDialog, whole = st.whole)) {
                 is Found.Refused -> return finish(GuideEnd.REFUSED, f.why.readout)
@@ -124,11 +128,28 @@ class GuideJob(val want: GuideWant, startMs: Long, private val limitMs: Long = L
             }
         }
         // Nothing of ours on this page (a page in between, or a scroll): keep the words, drop the ring.
-        return show(maxOf(shown, 0), null, "no step's control on this page")
+        return show(maxOf(shown, floor), null, "no step's control on this page")
     }
 
     fun tick(nowMs: Long): GuideNext =
         if (!over && nowMs > deadline) finish(GuideEnd.TIMED_OUT, "no change in ${limitMs / 1000} s") else GuideNext.Wait
+
+    /** The overlay's Again: the step on screen now, said once more (with its ring, if it had one). */
+    fun again(): GuideNext = if (over || shown < 0) GuideNext.Wait
+        else GuideNext.Show(shown, lastTarget, want.steps[shown].say, true, "said again")
+
+    /**
+     * The overlay's Skip: leave this step and point at the next one (said at
+     * once, its ring once it is found on a page). Skipping the last step ends
+     * the guide as CANCELLED; it never counts as done.
+     */
+    fun skip(): GuideNext {
+        if (over) return GuideNext.Wait
+        val next = maxOf(shown, floor) + 1
+        if (next > want.steps.lastIndex) return finish(GuideEnd.CANCELLED, "the person skipped the last step")
+        floor = next
+        return show(next, null, "the person skipped to step ${next + 1}")
+    }
 
     fun cancel(): GuideNext = if (over) GuideNext.Wait else finish(GuideEnd.CANCELLED, "a new request or the service stopped")
 }

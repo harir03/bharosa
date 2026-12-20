@@ -31,7 +31,11 @@ class TrustedStore(ctx: Context) {
     fun remove(index: Int): TrustedList = load().remove(index).also(::save)
     fun move(from: Int, to: Int): TrustedList = load().move(from, to).also(::save)
 
-    private companion object { const val KEY = "people" }
+    /** The last ask (who and when, never the words), for the reply over the app (core TrustedReply). */
+    fun saveAsk(r: app.bharosa.core.trusted.AskRecord) { prefs.edit().putString(KEY_ASK, app.bharosa.core.trusted.TrustedReply.encode(r)).apply() }
+    fun lastAsk(): app.bharosa.core.trusted.AskRecord? = app.bharosa.core.trusted.TrustedReply.decode(prefs.getString(KEY_ASK, null))
+
+    private companion object { const val KEY = "people"; const val KEY_ASK = "last_ask" }
 }
 
 /**
@@ -73,7 +77,10 @@ object ContactPick {
  *
  * Phone-only, untested.
  */
-class AskTrusted(private val act: Activity) {
+class AskTrusted(private val act: Context) {
+    /** The app whose screen was checked (for Block in the reply over the app, UI draft 4); empty when not known. */
+    var checkedPkg: String = ""
+
 
     /** What was checked, kept for a few minutes so the person can ask about it. */
     sealed interface What {
@@ -238,10 +245,16 @@ class AskTrusted(private val act: Activity) {
 
     private fun opened(p: TrustedPerson, index: Int, photo: Boolean, ch: Channel, lang: String): Outcome {
         lastAsked = index
+        // Who was asked and when (no message words), so their reply can show over the app (core TrustedReply).
+        store.saveAsk(app.bharosa.core.trusted.AskRecord(p.name, p.relation.name, p.digits, checkedPkg, System.currentTimeMillis()))
         return Outcome.Opened(p, index, TrustedMessage.ready(p, lang), TrustedMessage.logLine(p, photo, ch))
     }
 
-    private fun start(i: Intent): Boolean = try { act.startActivity(i); true } catch (_: RuntimeException) { false }
+    /** From the accessibility service (the check sheet over another app) the message opens as a new task. */
+    private fun start(i: Intent): Boolean = try {
+        if (act !is Activity) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        act.startActivity(i); true
+    } catch (_: RuntimeException) { false }
 
     /**
      * The checked picture as a gallery item Bharosa owns (Pictures/Bharosa), so

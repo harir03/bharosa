@@ -134,6 +134,13 @@ class BharosaSession(ctx: Context) : VoiceInteractionSession(ctx) {
      */
     private fun handOver(said: String? = null, listenThere: Boolean = false) {
         stopListening()
+        // "Is this a scam?" / "is this made by AI?" (UI draft 4, frame 05): with Bharosa's accessibility
+        // service on, the check stays over the app, in its check sheet, instead of opening Bharosa.
+        val ask = said?.let { app.bharosa.core.check.ScreenJudge.ask(it) }
+        if (ask != null && !locked() && app.bharosa.access.BharosaAccess.connected() &&
+            app.bharosa.access.BharosaAccess.checkScreen(ask, lang.tag, returnToBharosa = false, overApp = true, heard = said) { }) {
+            hide(); return
+        }
         val go = {
             Entry.keepScreen(read, shot)
             val i = when {

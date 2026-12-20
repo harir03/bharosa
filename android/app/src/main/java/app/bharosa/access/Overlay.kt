@@ -19,11 +19,16 @@ import app.bharosa.core.access.CursorPath
 import app.bharosa.core.access.InkMarks
 import app.bharosa.core.access.Mark
 import app.bharosa.core.access.MarkShapes
+import app.bharosa.core.overlay.Btn
+import app.bharosa.core.overlay.OverlayCards
+import app.bharosa.core.overlay.OverlayPlace
 import app.bharosa.service
 
 /**
  * What the elder sees while Bharosa works on another app's page, in the
- * website's paper look (20 Dec): a caption box (paper, an ink edge, square,
+ * paper look of UI draft 4 (20 Dec): a caption box in its own small window
+ * (core/overlay OverlayCards, with Again / Skip / Stop or the task's buttons
+ * when there are some) (paper, an ink edge, square,
  * a small blue mono label such as "BHAROSA" over ink words), a dashed blue
  * box with blue "+" corners round the control, and a pointer (an ink arrow
  * cursor with a white edge) that glides to that control, gives one short
@@ -43,12 +48,16 @@ import app.bharosa.service
 class Overlay(private val ctx: Context) {
     private val wm = ctx.service<WindowManager>()
     private var view: Face? = null
+    private val paper = PaperPaint(ctx)
+    /** The caption box (draft 4): its own window, so its buttons can be pressed while the marks let every touch through. */
+    private val panel = OverWindow(ctx)
+    private var panelView: PaperCardView? = null
+    private val d = ctx.resources.displayMetrics.density
 
-    private class Face(ctx: Context) : View(ctx) {
-        var pill: String = ""
-        /** The small mono label over the main caption ("BHAROSA", or a step). */
-        var label: String = "BHAROSA"
+    private class Face(ctx: Context, val paper: PaperPaint) : View(ctx) {
         var ring: Box? = null
+        /** A screen tour's numbered boxes, in screen pixels. */
+        var tags: List<Pair<Int, Box>> = emptyList()
         /** Guided mode: the box pulses and the cursor rocks while it waits. */
         var arrow: Boolean = false
         private var bright = true
@@ -234,23 +243,15 @@ class Overlay(private val ctx: Context) {
                 if (moving || (arrow && !reduced)) animating = true
             }
 
-            if (pill.isNotEmpty()) {
-                val maxW = width * 0.92f
-                val lines = wrap(pill, maxW - 40 * d)
-                val tag = label.takeIf { it.isNotBlank() }
-                val h = (18 + 30 * lines.size) * d + if (tag != null) labelH else 0f
-                val w = if (r == null) maxW else minOf(maxW, maxOf(lines.maxOfOrNull { txt.measureText(it) } ?: 0f, tag?.let { labelTxt.measureText(it.uppercase()) } ?: 0f) + 40 * d)
-                val (left, top) = if (r == null) {
-                    (width - w) / 2 to 48 * d
-                } else {
-                    // Beside the cursor at its landing place, above if there is room, never over the control.
-                    val target = CursorPath.Area(r.left, r.top, r.right, r.bottom)
-                    val land = CursorPath.tipFor(target, width, height)
-                    val f = CursorPath.facing(land, size, width, height)
-                    val pos = CursorPath.bubble(target, land, f, if (b != null) size else 0f, w, h, width, height, gap = 14 * d, minTop = 40 * d)
-                    pos.x to pos.y
-                }
-                bubble(c, lines, left, top, w, h, tag)
+            // Numbered boxes of a screen tour (draft 4, frame 04): a dashed box and a small blue square with its number.
+            for ((n, t) in tags) {
+                val pad = 6 * d
+                val rr = RectF(t.left - dx - pad, t.top - dy - pad, t.right - dx + pad, t.bottom - dy + pad)
+                frame(c, rr, 255)
+                val (tx, ty) = OverlayCards.tagAt(rr.left / d, rr.top / d, rr.right / d, width / d)
+                c.save(); c.translate(tx * d, ty * d); c.scale(d, d)
+                paper.draw(c, OverlayCards.tag(paper, n).ops)
+                c.restore()
             }
             if (animating) postInvalidateOnAnimation()
         }
@@ -261,7 +262,7 @@ class Overlay(private val ctx: Context) {
         try { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
         catch (_: RuntimeException) { false }
 
-    private fun face(): Face? = view ?: Face(ctx).let { f ->
+    private fun face(): Face? = view ?: Face(ctx, paper).let { f ->
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -276,16 +277,37 @@ class Overlay(private val ctx: Context) {
     }
 
     /**
-     * Shows [pill]; with a [ring], also the target box and the cursor gliding to it.
+     * Shows [pill] in the caption box; with a [ring], also the target box and the cursor gliding to it.
      * [arrow] makes the box pulse and the cursor rock (guided mode). [cursor] false keeps the box without the pointer.
-     * [label] is the small blue mono label over the caption (blank: none).
+     * [label] is the small blue mono label over the caption (blank: none). [buttons] go in a row under the
+     * words (Again, Skip, Stop...); a press gives its id to [onButton]. [bar]: the caption is the step task bar,
+     * at the bottom unless the control is in the lower half. [tags]: a screen tour's numbered boxes.
+     * A blank [pill] shows no caption box.
      */
-    fun show(pill: String, ring: Box? = null, arrow: Boolean = false, cursor: Boolean = true, label: String = "BHAROSA") {
+    fun show(pill: String, ring: Box? = null, arrow: Boolean = false, cursor: Boolean = true, label: String = "BHAROSA",
+             buttons: List<Btn> = emptyList(), onButton: (String) -> Unit = {}, bar: Boolean = false, tags: List<Pair<Int, Box>> = emptyList()) {
         val v = face() ?: return
-        v.pill = pill; v.ring = ring; v.arrow = arrow; v.label = label
+        v.ring = ring; v.arrow = arrow; v.tags = tags
         v.cursorOn = cursor; v.reduced = reducedMotion()
         v.aim(ring?.takeUnless { it.empty })
         v.restartPulse(); v.invalidate()
+        caption(pill, ring?.takeUnless { it.empty }, cursor, label, buttons, onButton, bar)
+    }
+
+    private fun caption(pill: String, ring: Box?, cursor: Boolean, label: String, buttons: List<Btn>, onButton: (String) -> Unit, bar: Boolean) {
+        if (pill.isBlank()) { panel.hide(); return }
+        val scr = panel.screen()
+        val wDp = scr.width() / d; val hDp = scr.height() / d
+        val cardW = OverlayPlace.captionWidth(wDp, 12f, 440f)
+        val card = OverlayCards.caption(paper, cardW, label.takeIf { it.isNotBlank() }, pill, buttons)
+        val top = panel.topInset() / d
+        val target = ring?.let { CursorPath.Area((it.left - 8 * d) / d, (it.top - 8 * d) / d, (it.right + 8 * d) / d, (it.bottom + 8 * d) / d) }
+        val (x, y) = if (bar) (wDp - cardW) / 2f to OverlayPlace.bar(target, card.h, hDp.toInt(), top + 8f, panel.bottomInset() / d, 12f)
+        else OverlayPlace.caption(target, if (cursor && target != null) 46f else 0f, cardW, card.h, wDp.toInt(), hDp.toInt(), 14f, top + 16f).let { it.x to it.y }
+        val pv = panelView ?: PaperCardView(ctx, paper, { card }).also { panelView = it }
+        pv.update { card }
+        pv.onHit = onButton
+        panel.show(pv, (x * d).toInt(), (y * d).toInt(), touchable = buttons.isNotEmpty(), w = (cardW * d).toInt())
     }
 
     /**
@@ -321,10 +343,11 @@ class Overlay(private val ctx: Context) {
     }
 
     /** Nothing of Bharosa's is drawn now (a screenshot will show only the app). */
-    val hidden: Boolean get() = view == null
+    val hidden: Boolean get() = view == null && !panel.shown
 
     fun hide() {
         view?.let { try { wm.removeView(it) } catch (_: RuntimeException) { } }
         view = null
+        panel.hide()
     }
 }
