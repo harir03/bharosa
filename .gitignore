@@ -16,3 +16,6 @@ android/.idea/
 !website/public/video/bharosa-intro.mp4
 # Downloaded voice models and sherpa-onnx AAR (app/build.gradle.kts prepareBundledVoices)
 android/.voice-cache/
+
+# fetched at build time by website/scripts/fetch-apk.mjs
+website/public/bharosa.apk

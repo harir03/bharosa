@@ -4,9 +4,25 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "headers": [
-    { "source": "/(.*)\\.apk", "headers": [
-      { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
-      { "key": "Content-Disposition", "value": "attachment; filename=bharosa-debug.apk" }
-    ] }
+    {
+      "source": "/(.*)\\.apk",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/vnd.android.package-archive"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=bharosa.apk"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/bharosa-debug.apk",
+      "destination": "/bharosa.apk",
+      "permanent": false
+    }
   ]
 }
