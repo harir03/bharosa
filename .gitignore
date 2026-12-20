@@ -7,3 +7,6 @@ node_modules/
 tools/test/saved-settings.txt
 # The website serves the intro film itself, so keep this one
 !website/public/video/bharosa-intro.mp4
+
+# fetched at build time by website/scripts/fetch-apk.mjs
+website/public/bharosa.apk

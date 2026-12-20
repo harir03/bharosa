@@ -1,0 +1,14 @@
+{
+  "file": "bharosa.apk",
+  "source": "bharosa-main-voices-20dec.apk, main b276362, voices built in",
+  "repo": "harir03/bharosa",
+  "commit": "766cd81a5833337573f63270b47dd2c33d436c6a",
+  "bytes": 232760958,
+  "sha256": "972dcbe243604c73a37f5a8699c31794b5530b85353bc83c4b7b000e4e1c5f88",
+  "parts": [
+    { "name": "bharosa.apk.part0", "sha256": "71f3246bd2bed059fb3ae6e6a835f7d98971f5e324379068ece47ab14a54f135" },
+    { "name": "bharosa.apk.part1", "sha256": "c64bae8ef45084309f81c2463d028278ac2cc3ba3724444168ac5d2e3be57c20" },
+    { "name": "bharosa.apk.part2", "sha256": "b1f16a76a45e4dd15d181208dc83a49678cf4c6651b750d457c85c2f3bd49e2f" },
+    { "name": "bharosa.apk.part3", "sha256": "f6c2527c3fb5f138d089cb375c1216557b9c4220ec73220ff867dc28e4c9486c" }
+  ]
+}

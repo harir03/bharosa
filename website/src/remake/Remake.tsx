@@ -138,7 +138,7 @@ function Crosshair() {
 
 function Hero() {
   const stats: [string, string][] = [
-    ["0", "internet permissions"],
+    ["6", "offline voices built in"],
     ["1", "spoken yes before every change"],
     [String(CHECKLIST.tests), "tests passing, none skipped"],
     [`${CHECKLIST.requests.passed}/${CHECKLIST.requests.total}`, "multilingual test requests understood"],
@@ -159,8 +159,8 @@ function Hero() {
               </div>
               <div className="hero-fade grid max-w-xl gap-7">
                 <p className="text-[17px] leading-[1.5] text-[var(--ink-2)]">
-                  Bharosa is multilingual. Say what's wrong and it finds the cause, asks for a spoken yes, fixes it, then checks the fix held. It all runs on the
-                  phone, with no internet.
+                  Bharosa is multilingual. Say what's wrong and it finds the cause, asks for a spoken yes, fixes it, then checks the fix held. Fixes and the scam
+                  check run on the phone, and cloud AI says when it is on.
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <Btn href="#download" solid>
@@ -288,7 +288,7 @@ function Intro() {
                 ))}
               </ol>
               <p className="rk-mono rk-muted mt-auto text-[10px] normal-case">
-                Prototype debug build, signed with a test key, not from the Play Store. No internet permission; the Gemma model is not included.
+                Prototype debug build, signed with a test key, not from the Play Store. Voices are built in; the Gemma model is not included.
                 {apk.sha256 && <span className="mt-1 block break-all">SHA-256 {apk.sha256}</span>}
               </p>
             </div>
@@ -597,8 +597,8 @@ function Safety() {
       <path key="a" className="ln" d="M20 60h40l14-22 14 44 14-22h38" />,
     ],
     [
-      "No internet permission",
-      "The app manifest has no INTERNET permission and the code has no network library, so nothing the elder says leaves the phone through Bharosa.",
+      "Cloud AI you can turn off",
+      "Only when cloud AI is on, which the home screen shows, do the words Bharosa explains go to its own server and Google Gemini. It can be turned off on the model screen. The scam check never sends anything.",
       "tested",
       <g key="b">
         <circle className="ln" cx="80" cy="60" r="34" />
@@ -733,7 +733,7 @@ function startPage() {
 function Loader() {
   const ref = useRef<HTMLDivElement>(null)
   const [gone, setGone] = useState(false)
-  const steps = ["Load the sheet", "Draw the phone", "List the tested fixes", "Mark what is tested", "Set the yes gate", "No internet permission", "Ready"]
+  const steps = ["Load the sheet", "Draw the phone", "List the tested fixes", "Mark what is tested", "Set the yes gate", "Label the cloud AI", "Ready"]
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
