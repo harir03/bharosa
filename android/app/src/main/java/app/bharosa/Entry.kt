@@ -12,8 +12,9 @@ import java.util.UUID
 /**
  * The ways into Bharosa, in one place: the side key (assistant sheet), the
  * home-screen widget, the Quick Settings tile, the floating mic and a headset
- * button. Each opens MainActivity with these extras; MainActivity.listenIfAsked
- * reads them with [read].
+ * button. Each opens Bharosa's main screen ([home]) with these extras;
+ * MainActivity.listenIfAsked reads them with [read], and the Compose screen
+ * (Gradle build) reads them through ui2/app/EntryIntents.kt, which calls [read].
  *
  * MainActivity is exported, so any app can start it. A shortcut ([EXTRA_TASK])
  * is only one of Bharosa's own fixed sentences and opening to listen changes
@@ -68,7 +69,28 @@ object Entry {
 
     fun forgetScreen() { screen = null; shot = null }
 
-    private fun base(ctx: Context, from: String) = Intent(ctx, MainActivity::class.java)
+    /** The Compose screen's class name; it exists only in the Gradle build (app/src/compose). */
+    const val COMPOSE_HOME = "app.bharosa.ui2.app.ComposeMainActivity"
+
+    @Volatile private var homeClass: Class<*>? = null
+
+    /**
+     * Bharosa's main screen in this APK: the Compose screen when it was built in
+     * (Gradle build, where the manifest overlay makes it the launcher), else the
+     * old MainActivity (the no-SDK APK, which compiles src/main only). Looked up
+     * once per process. Every way in (tile, floating mic, widget, assistant sheet,
+     * the accessibility service's way back) opens this, so one build never mixes
+     * the two screens.
+     */
+    fun home(ctx: Context): Class<*> = homeClass ?: (
+        try { Class.forName(COMPOSE_HOME, false, ctx.classLoader) } catch (_: ClassNotFoundException) { MainActivity::class.java } catch (_: LinkageError) { MainActivity::class.java }
+    ).also { homeClass = it }
+
+    /** An intent that brings Bharosa's main screen ([home]) to the front, with nothing asked of it. */
+    fun open(ctx: Context): Intent = Intent(ctx, home(ctx))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+    private fun base(ctx: Context, from: String) = Intent(ctx, home(ctx))
         .putExtra(EXTRA_FROM, from)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
