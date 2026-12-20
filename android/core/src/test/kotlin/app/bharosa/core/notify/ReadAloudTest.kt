@@ -98,6 +98,19 @@ class ReadAloudTest {
         assertEquals("New message: hello", noName.line.en)
     }
 
+    @Test fun readingAloudHidesCodes() {
+        assertEquals("Your OTP is (code) for login", ReadAloud.hideCodes("Your OTP is 482913 for login", "(code)"))
+        assertEquals("आपका ओटीपी (कोड) है", ReadAloud.hideCodes("आपका ओटीपी 4821 है", "(कोड)"))
+        assertEquals("Meet at 1030 in 2027", ReadAloud.hideCodes("Meet at 1030 in 2027", "(code)"))
+    }
+
+    @Test fun quietOnCallsSilentAndDoNotDisturb() {
+        assertFalse(ReadAloud.quietTime(ringerNormal = true, inCall = false, dndOn = false))
+        assertTrue(ReadAloud.quietTime(ringerNormal = false, inCall = false, dndOn = false))
+        assertTrue(ReadAloud.quietTime(ringerNormal = true, inCall = true, dndOn = false))
+        assertTrue(ReadAloud.quietTime(ringerNormal = true, inCall = false, dndOn = true))
+    }
+
     @Test fun queueDropsRepeatsAndOldestAndClears() {
         val q = ReadQueue(max = 2)
         val w = Words("a", "b", "c")

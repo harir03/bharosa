@@ -52,6 +52,13 @@ object ReadAloud {
     private val URL = Regex("(https?://\\S+|www\\.\\S+|\\b[a-z0-9-]{2,}\\.(com|in|net|org|co|ly|me|io|app|xyz|link|info)(/\\S*)?)", RegexOption.IGNORE_CASE)
 
     fun isCodeOrPassword(text: String): Boolean = CODE.containsMatchIn(text) || CODE_SHAPE.containsMatchIn(text)
+
+    /**
+     * For reading long text aloud: when the text talks of an OTP, PIN, code or
+     * password, every code-shaped number in it is said as [hidden] instead, so a
+     * code is never read out. Other text is left as it is.
+     */
+    fun hideCodes(text: String, hidden: String): String = if (CODE.containsMatchIn(text)) CODE_SHAPE.replace(text, hidden) else text
     fun isMoney(text: String): Boolean = MONEY.containsMatchIn(text)
     fun isBusinessSender(sender: String): Boolean = BUSINESS.matches(sender.trim())
 
@@ -82,6 +89,13 @@ object ReadAloud {
         return if (sender == null) Words("New message: $en", "नया संदेश: $hi", "కొత్త సందేశం: $te")            // needs native check
         else Words("$sender says: $en", "$sender का संदेश: $hi", "$sender నుంచి సందేశం: $te")                   // needs native check
     }
+
+    /**
+     * Not the time to read aloud: on a call, with the phone on silent or
+     * vibrate, or with Do Not Disturb on. A message that comes then is not
+     * saved to read later either (it would be read at a surprising moment).
+     */
+    fun quietTime(ringerNormal: Boolean, inCall: Boolean, dndOn: Boolean): Boolean = !ringerNormal || inCall || dndOn
 
     /** Said once when the person turns reading on. */
     val TURNED_ON = Words(
