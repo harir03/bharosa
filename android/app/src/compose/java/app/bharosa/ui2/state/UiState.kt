@@ -57,6 +57,8 @@ class UiStore {
     var name by mutableStateOf<String?>(null)
     /** What Bharosa is saying now (every spoken line is also shown). */
     var caption by mutableStateOf("")
+    /** Bharosa is saying a line or reading aloud now: the mic then stops it (barge-in), and Home says so. */
+    var speaking by mutableStateOf(false)
     /** Why voice can't work, when it can't. */
     var hint by mutableStateOf<String?>(null)
     /** Words heard so far, in the chosen script. */

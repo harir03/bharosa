@@ -203,4 +203,20 @@ object ScreenWords {
         "ఇంకో అడుగు: తర్వాతి పేజీలో భరోసాను ఆన్ చేయండి, అప్పుడు కొత్త సందేశాలు చూడగలదు.")                            // needs native check
     val AGAIN = Words("Again", "फिर से", "మళ్ళీ")                                                                    // needs native check
     val ALL_ALLOWED = Words("Everything is allowed. Tap Next.", "सब कुछ चालू है। आगे दबाइए।", "అన్నీ అనుమతించారు. తర్వాత నొక్కండి.") // needs native check
+
+    // Design QA (20 Dec): states the screens did not have words for yet.
+    /** Under the mic while Bharosa talks or reads: a press stops it and listens. */
+    val TAP_TO_INTERRUPT = Words("Tap to stop me and speak", "मुझे रोककर बोलने के लिए दबाइए", "నన్ను ఆపి మాట్లాడటానికి నొక్కండి")  // needs native check
+    /** The eyebrow over the line Bharosa is saying now. */
+    val SPEAKING = Words("Bharosa is speaking", "भरोसा बोल रहा है", "భరోసా మాట్లాడుతోంది")                                      // needs native check
+    /** Permissions step, bottom button while the guide shows one permission (its own Skip skips only that one). */
+    val SKIP_REST = Words("Do the rest later", "बाकी बाद में", "మిగతావి తర్వాత")                                                // needs native check
+    /** A download that failed: the label and its button. */
+    val NOT_FINISHED = Words("Didn't finish", "पूरा नहीं हुआ", "పూర్తి కాలేదు")                                                   // needs native check
+    val TRY_AGAIN = Words("Try again", "फिर से कोशिश", "మళ్ళీ ప్రయత్నించు")                                                     // needs native check
+    /** Trusted people, nobody added yet. */
+    val NO_TRUSTED_YET = Words(
+        "No one yet. Add your son, daughter or a friend you trust.",
+        "अभी कोई नहीं। अपने बेटे, बेटी या किसी भरोसेमंद दोस्त को जोड़िए।",                                                       // needs native check
+        "ఇంకా ఎవరూ లేరు. మీ అబ్బాయి, అమ్మాయి లేదా నమ్మకమైన స్నేహితులను చేర్చండి.")                                              // needs native check
 }
