@@ -149,7 +149,7 @@ private fun UiStore.permissionsCalendar() {
     }
     val v = p.view(PhoneState(granted = granted.mapNotNull { it.perm }.toSet(), cursorReady = true))
     guide = GuideCard(PlanStep.CALENDAR.name, w(PlanWords.title(PlanStep.CALENDAR)),
-        w(PlanWords.instruction(PlanStep.CALENDAR, true, true, "Bharosa")), w(PlanWords.ALLOW), v.showAgain, true)
+        w(PlanWords.instruction(PlanStep.CALENDAR, true, "Bharosa")), w(PlanWords.ALLOW), v.showAgain, true)
 }
 
 /** Mid-guide: back from the accessibility page without the switch on; the picture guide, "not on yet", Again and Skip. */
@@ -160,7 +160,7 @@ private fun UiStore.permissionsMidGuide() {
         PermissionItem(it.name, w(PlanWords.title(it)), w(PlanWords.why(it)), it in granted, it.optional)
     }
     guide = GuideCard(PlanStep.ACCESSIBILITY.name, w(PlanWords.title(PlanStep.ACCESSIBILITY)), w(PlanWords.NOT_YET),
-        w(PlanWords.OPEN_SETTING), again = true, skip = true, picture = PlanWords.accessPicture(false, "Bharosa").map(::w))
+        w(PlanWords.OPEN_SETTING), again = true, skip = true, picture = PlanWords.accessPicture("Bharosa").map(::w))
 }
 
 private fun item(id: SetupId, state: DownloadState, i: SetupItem, note: Boolean = false, detail: String? = null) =

@@ -33,23 +33,53 @@ class OnboardingPlanTest {
         val t1 = plan.languageChosen(p)
         assertEquals(PlanStep.ACCESSIBILITY, t1.view.step)
         assertNotNull(t1.cmd<PlanCmd.Say>())
-        assertEquals(3, t1.view.picture.size, "Android 13+: Bharosa's own page, three pictures")
+        assertEquals(5, t1.view.picture.size, "Android 13+ opens the accessibility list too: find, tap, turn on, Allow, back")
+        assertTrue(t1.view.picture.first().en.startsWith("1. Find 'Bharosa'"))
         assertEquals(PlanWords.OPEN_SETTING, t1.view.primary)
         val open = assertNotNull(plan.primary(p).cmd<PlanCmd.Open>())
         assertEquals(PlanStep.ACCESSIBILITY, open.step)
         assertNull(open.guide, "no cursor before the service is on")
-        assertTrue(open.detailsPage); assertFalse(open.hint); assertFalse(open.appInfo)
+        assertTrue(open.highlight); assertFalse(open.hint); assertFalse(open.appInfo)
         assertEquals(Phase.AWAY, plan.phase)
     }
 
-    @Test fun olderAndroidOpensTheListAndShowsTheFindStepsAndAHintWhenOverlayIsAllowed() {
+    @Test fun olderAndroidOpensTheSameListAndShowsTheFindStepsAndAHintWhenOverlayIsAllowed() {
         val plan = OnboardingPlan(startAt = PlanStep.ACCESSIBILITY)
         val p = phone(Perm.OVERLAY, sdk = 30)
         val t = plan.begin(p)
         assertEquals(5, t.view.picture.size)
         assertTrue(t.view.picture.first().en.startsWith("1. Find 'Bharosa'"))
         val open = assertNotNull(plan.primary(p).cmd<PlanCmd.Open>())
-        assertFalse(open.detailsPage); assertTrue(open.hint)
+        assertTrue(open.highlight); assertTrue(open.hint)
+    }
+
+    /** N2: the page is the accessibility list on every version, so nothing may say "'Use Bharosa' at the top". */
+    @Test fun everyAndroidVersionSaysFindBharosaInTheListAndNeverASwitchAtTheTop() {
+        for (sdk in 29..36) {
+            val plan = OnboardingPlan(startAt = PlanStep.ACCESSIBILITY)
+            val p = phone(Perm.OVERLAY, sdk = sdk)
+            val t = plan.begin(p)
+            assertEquals(5, t.view.picture.size, "sdk $sdk")
+            assertEquals(PlanWords.accessPicture("Bharosa"), t.view.picture, "sdk $sdk")
+            assertTrue(t.view.picture[0].en.startsWith("1. Find 'Bharosa' under Downloaded apps"), "sdk $sdk")
+            assertEquals("2. Tap 'Bharosa'.", t.view.picture[1].en, "sdk $sdk")
+            assertEquals("3. Turn on the switch 'Use Bharosa'.", t.view.picture[2].en, "sdk $sdk")
+            val go = plan.primary(p)
+            val said = assertNotNull(go.cmd<PlanCmd.Say>()).words
+            assertEquals(PlanWords.accessGo("Bharosa"), said, "sdk $sdk")
+            val open = assertNotNull(go.cmd<PlanCmd.Open>())
+            assertTrue(open.highlight, "sdk $sdk: the highlight is asked for as a bonus")
+            assertFalse(open.appInfo)
+            // The hint over Settings is the caption while away.
+            val caption = go.view.caption
+            for (line in t.view.picture + listOf(said, caption)) {
+                assertFalse(line.en.contains("at the top"), "sdk $sdk: ${line.en}")
+                assertFalse(line.hi.contains("सबसे ऊपर"), "sdk $sdk: ${line.hi}")
+                assertFalse(line.te.contains("పైన"), "sdk $sdk: ${line.te}")
+            }
+            assertTrue(said.en.startsWith("On the next page, find 'Bharosa'"), said.en)
+            assertTrue(caption.en.contains("find 'Bharosa'"), caption.en)
+        }
     }
 
     @Test fun accessibilityTurnedOnMovesOnByItselfAndBringsBharosaBack() {
@@ -197,7 +227,7 @@ class OnboardingPlanTest {
 
     @Test fun everyStepHasWordsInAllThreeLanguages() {
         for (s in PlanStep.entries) {
-            for (tri in listOf(PlanWords.title(s), PlanWords.why(s), PlanWords.intro(s, true, "Bharosa"), PlanWords.instruction(s, false, false, "Bharosa"))) {
+            for (tri in listOf(PlanWords.title(s), PlanWords.why(s), PlanWords.intro(s, true, "Bharosa"), PlanWords.instruction(s, false, "Bharosa"))) {
                 assertTrue(tri.en.isNotBlank() && tri.hi.isNotBlank() && tri.te.isNotBlank(), "$s: $tri")
                 assertTrue(tri.hi.any { it in '\u0900'..'\u097F' }, "$s Hindi in Devanagari: ${tri.hi}")
                 assertTrue(tri.te.any { it in '\u0C00'..'\u0C7F' }, "$s Telugu in Telugu script: ${tri.te}")
