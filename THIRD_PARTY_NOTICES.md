@@ -39,6 +39,23 @@ These seven files are byte-for-byte copies (not modified), the same set that ups
 | `silero_vad.onnx` | sherpa-onnx GitHub release `asr-models` (a copy of snakers4/silero-vad) | MIT (snakers4/silero-vad) | not re-checked here (GitHub release and repo pages not reachable from the cloud computer) |
 | IndicConformer Hindi int8, Telugu 600M int8 | Hugging Face repos named in stack.md section 1 | each card's own licence; base model MIT per stack.md | the fetch script prints each card's licence line; Hugging Face is not reachable from the cloud computer, so not checked here |
 
+## Bundled offline voices (Gradle task `prepareBundledVoices`, 20 Dec 2026)
+
+`android/app/build.gradle.kts` downloads these by pinned URL and SHA-256 into `android/.voice-cache` (git-ignored) and packs them into every APK; nothing here is committed. Licence lines below are read from each archive's `MODEL_CARD` on 20 Dec 2026.
+
+| What | From | Licence | APK path |
+|---|---|---|---|
+| sherpa-onnx v2.0.4 text-to-speech classes (`OfflineTts*`, `GeneratedAudio`, `GenerationConfig`, `TtsKt`), cut from the AAR | sherpa-onnx GitHub release `v2.0.4`, `sherpa-onnx-2.0.4.aar` (SHA-256 1a0408dd...0905efc) | Apache-2.0 (k2-fsa sherpa-onnx authors) | classes.dex |
+| `libsherpa-onnx-jni.so` (arm64-v8a; x86_64 in debug) | same AAR, `jni/` | Apache-2.0; links espeak-ng (GPL-3.0-or-later) through piper-phonemize | lib/ |
+| `libonnxruntime.so` (arm64-v8a; x86_64 in debug) | same AAR, `jni/` | MIT, Copyright (c) Microsoft Corporation | lib/ |
+| espeak-ng-data (cut to the en, hi and te dictionaries) | inside each voice archive below (identical copies) | GPL-3.0-or-later (espeak-ng) | assets/voices/espeak-ng-data |
+| Piper voice en_US amy, medium, int8 | sherpa-onnx release `tts-models`, `vits-piper-en_US-amy-medium-int8.tar.bz2` | model card: dataset from MycroftAI mimic3-voices, "License: See URL"; fine-tuned from the en_US lessac voice | assets/voices/en-f |
+| Piper voice en_US ryan, medium, int8 | `vits-piper-en_US-ryan-medium-int8.tar.bz2` | CC BY-NC-SA 4.0 (RyanSpeech dataset, per model card) | assets/voices/en-m |
+| Piper voice hi_IN priyamvada, medium, int8 | `vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2` | CC BY-NC-SA 4.0 (per model card) | assets/voices/hi-f |
+| Piper voice hi_IN pratham, medium, int8 | `vits-piper-hi_IN-pratham-medium-int8.tar.bz2` | CC BY-NC-SA 4.0 (per model card) | assets/voices/hi-m |
+
+The Telugu voices in the app use the two Hindi models above with Telugu text rewritten into Devanagari letters (`core/voice/TeluguScript.kt`); no Telugu voice model is packed.
+
 ## Used by the Gradle build (18 Dec 2026)
 
 | What | From | Licence | Checked |
