@@ -706,6 +706,10 @@ object Matcher {
     private fun findApp(norm: String): String? =
         appNames.entries.firstOrNull { contains(norm, it.key) }?.value
 
+    /** The slots the keyword readers find for [id] in [text], for a rung that chose [id] another way (the embedding picker). */
+    fun slotsFor(id: RecipeId, text: String): Map<String, String> =
+        withSlots(Match(id, 1, emptyList()), " " + normalize(text) + " ").slots
+
     /** The package for an app name a person or the model gave ("WhatsApp" -> com.whatsapp), or null when unknown. */
     fun appPackage(name: String): String? = findApp(normalize(name))
 
