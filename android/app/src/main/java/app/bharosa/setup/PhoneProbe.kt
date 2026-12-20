@@ -82,6 +82,12 @@ object PermissionPages {
      * needs a permission only system apps get, so it is not in the public SDK and would throw for Bharosa. With
      * [highlight], Settings is asked to scroll to and highlight Bharosa's row (the fragment-args extras); phones
      * that ignore them still open the list. Every Android version gets this list (core/setup/OnboardingPlan).
+     *
+     * The ":settings:fragment_args_key" and ":settings:show_fragment_args" extras are not in the Android SDK:
+     * they are an undocumented convention of AOSP's Settings app (SettingsActivity / HighlightablePreference),
+     * keyed by the row's preference key, which AOSP sets to the service's flattened ComponentName. A maker's
+     * Settings may use other keys or ignore them. Phone-only, untested: no phone has shown the row lit up yet
+     * (Robolectric only checks the extras are on the Intent).
      */
     fun accessibility(ctx: Context, highlight: Boolean): Intent {
         val i = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
