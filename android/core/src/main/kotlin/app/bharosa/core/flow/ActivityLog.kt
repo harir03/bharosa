@@ -171,4 +171,27 @@ object ActivityLog {
         Approval.TAPPED -> Words("You tapped Yes", "आपने हाँ दबाया", "మీరు అవును నొక్కారు")            // needs native check
         Approval.NONE -> Words("No yes needed", "हाँ की ज़रूरत नहीं थी", "అవును అవసరం లేదు")            // needs native check
     }
+
+    /**
+     * A row's heading in a list: the recipe's label when a recipe did it, else
+     * what kind of thing happened (the log's own line is English only).
+     */
+    fun title(e: Entry, label: Words?): Words = label ?: when (e.kind) {
+        Kind.WARNING -> Words("Warning about a message or photo", "संदेश या फ़ोटो पर चेतावनी", "సందేశం లేదా ఫోటోపై హెచ్చరిక")          // needs native check
+        Kind.REFUSED -> Words("Said no: money, bank or code", "मना किया: पैसा, बैंक या कोड", "వద్దన్నాను: డబ్బు, బ్యాంక్ లేదా కోడ్")      // needs native check
+        Kind.ASKED -> Words("Message for someone you trust", "भरोसेमंद के लिए संदेश", "నమ్మినవారికి సందేశం")                            // needs native check
+        Kind.CHANGED, Kind.OPENED, Kind.UNDONE -> Words(e.what, e.what, e.what)
+    }
+
+    /** A row's short status line: how the yes was given for a change, else what became of it. */
+    fun status(e: Entry): Words = when (e.kind) {
+        Kind.CHANGED -> if (e.undone) PUT_BACK_LATER else approvalWords(e.approval)
+        Kind.OPENED -> Words("Page opened for you to finish", "पेज खुला, आप पूरा कीजिए", "పేజీ తెరిచాను, మీరు పూర్తి చేయండి")        // needs native check
+        Kind.UNDONE -> Words("Put back", "वापस कर दिया", "వెనక్కి పెట్టాను")                                                    // needs native check
+        Kind.WARNING -> Words("I warned you", "मैंने सावधान किया", "హెచ్చరించాను")                                              // needs native check
+        Kind.REFUSED -> Words("Nothing was changed", "कुछ नहीं बदला", "ఏమీ మార్చలేదు")                                          // needs native check
+        Kind.ASKED -> Words("Ready for you to send", "आपके भेजने के लिए तैयार", "మీరు పంపడానికి సిద్ధం")                            // needs native check
+    }
+
+    private val PUT_BACK_LATER = Words("Changed, then put back", "बदला, फिर वापस किया", "మార్చాను, తర్వాత వెనక్కి పెట్టాను")   // needs native check
 }
