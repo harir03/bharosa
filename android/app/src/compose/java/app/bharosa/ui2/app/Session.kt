@@ -214,6 +214,35 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         if (i.action == Intent.ACTION_SEND && s.setupDone) main.postDelayed({ if (!destroyed) onShared(i) }, 600)
     }
 
+    /**
+     * One way in from outside (EntryIntents.take): the tile, floating mic, widget,
+     * side-key sheet and Share. Same rules as MainActivity.onEntry: nothing runs
+     * before setup is finished; words said in the side-key sheet can answer a
+     * waiting yes or no, a widget shortcut never can; Read aloud reads the text.
+     */
+    fun handle(request: EntryRequest) {
+        if (!s.setupDone) { flow.note("Ignored before setup is finished: ${request.from}"); return }
+        when (request) {
+            is EntryRequest.Listen -> main.postDelayed({ if (!destroyed && !flow.busy && awaiting == null) micStart() }, 300)
+            is EntryRequest.Heard -> {
+                if (awaiting != null) { deliver(Reply.Spoken(request.said, "the assistant sheet")); return }
+                if (flow.busy) { flow.note("Ignored while busy: \"${request.said}\" from the ${request.from}"); return }
+                main.post { if (!destroyed) hear(request.said, "voice", null, "said in the side-key assistant sheet") }
+            }
+            is EntryRequest.Task -> {
+                val said = request.shortcut.sentence.get(lang.tag)
+                if (awaiting != null) { flow.note("Widget shortcut ignored: Bharosa is waiting for a yes or no"); return }
+                if (flow.busy) { flow.note("Ignored while busy: \"$said\" from the ${request.from}"); return }
+                main.post { if (!destroyed) hear(said, "tapped", null, "the home-screen widget's shortcut") }
+            }
+            is EntryRequest.SharedText ->
+                if (request.readAloud) main.postDelayed({ if (!destroyed) readAloud(request.text, "shared") }, 300)
+                else main.postDelayed({ if (!destroyed) onShared(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, request.text)) }, 600)
+            is EntryRequest.SharedPicture ->
+                main.postDelayed({ if (!destroyed) onShared(Intent(Intent.ACTION_SEND).setType(request.mime).putExtra(Intent.EXTRA_STREAM, request.uri)) }, 600)
+        }
+    }
+
     fun onPermission(requestCode: Int) {
         setup.permissionResult(requestCode)
         refreshSetup()

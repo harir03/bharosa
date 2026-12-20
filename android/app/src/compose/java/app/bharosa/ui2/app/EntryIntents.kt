@@ -83,25 +83,3 @@ object EntryIntents {
         return r
     }
 }
-
-/**
- * Bridge until [Session] takes an [EntryRequest] itself. Session.kt is owned by
- * another change; when it gets a member `fun handle(request: EntryRequest)` that
- * member wins over this extension and this function can be deleted.
- *
- * Here it goes through what Session.onIntent already reads (listening, Share
- * text, Share picture), so Session's own guards (setup finished, not busy)
- * still apply. Words said in the assistant sheet, widget shortcuts and Read
- * aloud have no public way in yet: the first two open listening so the person
- * says it again, and Read aloud falls back to the scam check of the shared text.
- */
-fun Session.handle(request: EntryRequest) {
-    when (request) {
-        is EntryRequest.Listen, is EntryRequest.Heard, is EntryRequest.Task ->
-            onIntent(Intent().putExtra(Entry.EXTRA_LISTEN, true), first = true)
-        is EntryRequest.SharedText ->
-            onIntent(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, request.text), first = true)
-        is EntryRequest.SharedPicture ->
-            onIntent(Intent(Intent.ACTION_SEND).setType(request.mime).putExtra(Intent.EXTRA_STREAM, request.uri), first = true)
-    }
-}
