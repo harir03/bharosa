@@ -310,9 +310,15 @@ class OnboardingPlan(
                     PlanCmd.Open(s, null, detailsPage = details, hint = Perm.OVERLAY in p.granted))
             }
             else -> {
-                // With the service on, the cursor points; without it, the step is only spoken.
+                // With the service on, the cursor points and the service speaks each step where it shows
+                // (so nothing is said here, and two voices never overlap); without it, the path is spoken before leaving.
                 val guide = if (p.cursorReady) PermissionGuides.forStep(s, appName) else null
-                listOf(PlanCmd.Say(instruction(s, p)), PlanCmd.Open(s, guide))
+                val say = when {
+                    guide != null -> null
+                    s.kind == PlanKind.DIALOG -> PlanWords.dialogSay(s.perm!!)
+                    else -> instruction(s, p)
+                }
+                listOfNotNull(say?.let { PlanCmd.Say(it) }, PlanCmd.Open(s, guide))
             }
         }
     }
