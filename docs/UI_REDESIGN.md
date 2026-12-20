@@ -1,4 +1,19 @@
-# App UI redesign (18 Dec)
+# App UI redesign
+
+## Bold dark (20 Dec)
+
+Hari picked "bold dark" for the app (and a dark launch page for the site). Changed in `ui/Kit.kt`, `MainActivity.buildHome`, `res/values` and the launcher icon; the first-run and language screens take the new look through `Kit`.
+
+- Night #07080d behind every screen with a soft cyan glow at the top and a violet one low down (`NightGlow`, replaces the blueprint grid).
+- One accent, electric cyan #5be1ff (dark ink on it, about 12:1). Cards are raised #12151e with a hairline edge and 24 dp corners; buttons have 20 dp corners.
+- The mic is a 216 dp cyan-to-violet orb at the top of the home screen, with two glow rings that breathe slowly (2.4 s). The caption sits under it as a speech bubble labelled BHAROSA, then Yes and No, typing, and the tiles.
+- Problem tiles carry a small dot: cyan for a fix to the phone, violet for an everyday task. The words still say what each does.
+- Step readout in mint on black; launcher icon is the mic on the same orb.
+- Kept: every size rule (text 20 sp and up, buttons 64 dp and up, Yes and No 104 dp green and red), TalkBack labels, the order of Yes and No under the caption.
+
+Not checked: never seen on a screen (no emulator or SDK on the cloud box). Checked only by `:appcheck:compileKotlin` and `:core:test`.
+
+## Blueprint redesign (18 Dec)
 
 Hari asked for a major UI change "using the UI design skills and pre made components instead of making altogether new ones". This note is the critique of the old screen, what changed, and what is still open.
 

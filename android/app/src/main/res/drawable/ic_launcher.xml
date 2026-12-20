@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher icon: the microphone on a teal circle (Bharosa's colour, 0,105,92). -->
+<!-- Launcher icon (bold dark, 20 Dec): the white microphone on the same cyan-to-violet orb as the home screen's mic, on night. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><shape android:shape="oval"><solid android:color="#FF00695C" /></shape></item>
-    <item android:drawable="@drawable/ic_bharosa" android:top="10dp" android:bottom="10dp" android:left="10dp" android:right="10dp" />
+    <item><shape android:shape="oval"><solid android:color="#FF07080D" /></shape></item>
+    <item android:top="4dp" android:bottom="4dp" android:left="4dp" android:right="4dp">
+        <shape android:shape="oval">
+            <gradient android:angle="315" android:startColor="#FF5BE1FF" android:centerColor="#FF6FA8FF" android:endColor="#FF8B7CFF" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_bharosa" android:top="12dp" android:bottom="12dp" android:left="12dp" android:right="12dp" />
 </layer-list>

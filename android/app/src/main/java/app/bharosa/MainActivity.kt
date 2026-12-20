@@ -770,8 +770,19 @@ class MainActivity : Activity() {
         }
         col.addView(langs, k.matchWrap())
 
-        // What Bharosa is saying, large, for people who can't hear it well.
+        // The mic: the one big action, a glowing orb at the top of the screen.
+        val mic = k.orb(twoLine(UiWords.SPEAK)) { mic() }.apply {
+            textSize = if (lang == Lang.EN) 26f else 21f
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, android.R.drawable.ic_btn_speak_now, 0, 0)
+            compoundDrawablePadding = k.dp(4)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(k.onPrimary)
+            contentDescription = say(UiWords.SPEAK)
+        }
+        col.addView(mic, (mic.layoutParams as LinearLayout.LayoutParams).apply { topMargin = k.dp(20) })
+
+        // What Bharosa is saying, large, for people who can't hear it well: a speech bubble under the orb.
         val talk = k.card(k.card, 20)
+        talk.addView(k.eyebrow("Bharosa").apply { setPadding(0, 0, 0, k.dp(6)); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
         caption = k.text(say(UiWords.PROMPT), 26f, bold = true, color = k.onContainer).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
@@ -783,22 +794,13 @@ class MainActivity : Activity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         talk.addView(hint)
-        col.addView(talk, k.matchWrap(16))
+        col.addView(talk, k.matchWrap(20))
 
         // Yes and No, right under the question while Bharosa asks.
         yesNo = k.row().apply { visibility = View.GONE }
         yesNo.addView(k.button(twoLine(UiWords.YES), Kit.Style.FILLED, 26f, fill = k.yes) { deliver(Reply.Tapped(Confirm.Answer.YES)) }, k.weight(12, 104))
         yesNo.addView(k.button(twoLine(UiWords.NO), Kit.Style.FILLED, 26f, fill = k.no) { deliver(Reply.Tapped(Confirm.Answer.NO)) }, k.weight(0, 104))
         col.addView(yesNo, k.matchWrap(12))
-
-        // The mic: the one big action.
-        val mic = k.button(twoLine(UiWords.SPEAK), Kit.Style.FILLED, 28f) { mic() }.apply {
-            setCompoundDrawablesRelativeWithIntrinsicBounds(android.R.drawable.ic_btn_speak_now, 0, 0, 0)
-            compoundDrawablePadding = k.dp(12)
-            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(k.onPrimary)
-            contentDescription = say(UiWords.SPEAK)
-        }
-        col.addView(mic, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, k.dp(128)).apply { topMargin = k.dp(16) })
 
         // Or type it.
         val typeRow = k.row()
@@ -807,7 +809,7 @@ class MainActivity : Activity() {
             setTextColor(k.onSurface); setHintTextColor(k.muted)
             minHeight = k.dp(64)
             setPadding(k.dp(16), k.dp(12), k.dp(16), k.dp(12))
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(k.card); cornerRadius = k.dp(20).toFloat(); setStroke(k.dp(1), k.outline) }
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(k.card); cornerRadius = k.dp(32).toFloat(); setStroke(k.dp(1), k.outline) }
             // Should-fix 8: a hardware Enter (scrcpy) arrives as key down and key up; send once, on down.
             setOnEditorActionListener { _, actionId, event ->
                 val key = when {
@@ -831,7 +833,10 @@ class MainActivity : Activity() {
         for ((id, label) in Recipes.labels) {
             val tile = k.button(twoLine(label), Kit.Style.TONAL, 19f) { flow.tapped(id, BigButtons.slots(id)) }.apply {
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                minHeight = k.dp(96); minimumHeight = k.dp(96)
+                minHeight = k.dp(104); minimumHeight = k.dp(104)
+                // A cyan dot on a fix for the phone, a violet one on an everyday task.
+                setCompoundDrawablesRelativeWithIntrinsicBounds(k.dot(if (id.kind == RecipeId.Kind.FIX) k.cyan else k.violet), null, null, null)
+                compoundDrawablePadding = k.dp(12)
             }
             val lp = android.widget.GridLayout.LayoutParams(
                 android.widget.GridLayout.spec(n / 2), android.widget.GridLayout.spec(n % 2, 1f)).apply {
@@ -862,7 +867,7 @@ class MainActivity : Activity() {
         details.addView(k.text("Step readout", 16f, bold = true).apply { setPadding(0, k.dp(12), 0, k.dp(4)) })
         readout = TextView(this).apply {
             typeface = Typeface.MONOSPACE; textSize = 12f
-            setBackgroundColor(Color.rgb(20, 20, 20)); setTextColor(Color.rgb(170, 255, 170))
+            setBackgroundColor(Color.rgb(4, 5, 8)); setTextColor(Color.rgb(124, 245, 196))
             setPadding(k.dp(8), k.dp(8), k.dp(8), k.dp(8)); setTextIsSelectable(true)
         }
         details.addView(readout)

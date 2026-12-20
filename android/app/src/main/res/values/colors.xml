@@ -2,4 +2,7 @@
 <resources>
     <color name="blueprint">#0B3577</color>
     <color name="cyan">#8FD3FF</color>
+    <!-- Bold dark (20 Dec): the night behind every screen and the one accent (ui/Kit.kt). -->
+    <color name="night">#07080D</color>
+    <color name="accent">#5BE1FF</color>
 </resources>
