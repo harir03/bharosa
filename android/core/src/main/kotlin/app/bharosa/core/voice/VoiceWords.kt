@@ -39,6 +39,8 @@ object VoiceWords {
     val VOICE = Words("Voice", "आवाज़", "గొంతు")                                                     // needs native check
     /** Under the Settings row when no voice was chosen. */
     val USUAL = Words("The phone's usual voice", "फ़ोन की अपनी आवाज़", "ఫోన్ మామూలు గొంతు")               // needs native check
+    /** The Settings row when a voice is chosen but the phone's voices have not been read yet. */
+    val YOUR_CHOICE = Words("Your chosen voice", "आपकी चुनी हुई आवाज़", "మీరు ఎంచుకున్న గొంతు")          // needs native check
     /** Said in the new voice once it is chosen. */
     val SAVED = Words("I will speak in this voice now.", "अब मैं इसी आवाज़ में बोलूँगा।", "ఇకపై ఈ గొంతుతో మాట్లాడతాను.")  // needs native check
     /** What Play says, in the language the voice is for. */

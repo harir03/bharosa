@@ -134,11 +134,12 @@ fun VoiceScreen(s: UiStore, a: UiActions, onBack: () -> Unit) {
     }
 }
 
-/** The Settings row's line: the chosen voice ("Voice 2") or the phone's usual one, and the speed. */
+/**
+ * The Settings row's line: the chosen voice ("Voice 2"), "Your chosen voice" before the list has
+ * been read (review V9), or the phone's usual one; and the speed (core VoiceChoice.summary).
+ */
 @Composable
 fun voiceSummary(s: UiStore): String {
     val v = s.voice
-    val name = v.options.firstOrNull { it.name == v.chosen && it.name.isNotEmpty() }?.label?.t()
-        ?: if (v.chosen.isNullOrEmpty()) VoiceWords.USUAL.t() else null
-    return listOfNotNull(name, v.pace.words.t()).joinToString(" · ")
+    return listOf(app.bharosa.core.voice.VoiceChoice.summary(v.options, v.chosen).t(), v.pace.words.t()).joinToString(" · ")
 }
