@@ -75,14 +75,18 @@ These Bharosa files contain code adapted (translated to Kotlin where needed, ren
 | android/core/src/main/kotlin/app/bharosa/core/drive/StepPage.kt | https://github.com/StarLight1212/open-skydive-mobile `android/src/org/opensky/Pilot.java` (`Frame`, `sameDecisionPage`) | MIT | Copyright (c) 2026 StarLight1212 | 1dabf65dc62a9d686dec75c1aa9be7a801e71554 |
 | android/core/src/main/kotlin/app/bharosa/core/drive/StepPlanner.kt | same file (`decide`, the local route in `fast`, the step and no-progress limits) | MIT | same | same |
 | android/app/src/main/java/app/bharosa/access/StepRunner.kt | same file (the confirm bar, `plan`, `later`, `listen`, `result`) | MIT | same | same |
+| android/core/src/main/kotlin/app/bharosa/core/read/Reader.kt | https://github.com/StarLight1212/open-skydive-mobile `android/src/org/opensky/TextReader.java` (the part list with back and next, the speed steps, the ticket that ignores a cut-off part's "done", going back to the start when finished) | MIT | Copyright (c) 2026 StarLight1212 | 1dabf65dc62a9d686dec75c1aa9be7a801e71554 |
+| android/app/src/main/java/app/bharosa/read/TextReader.kt | same file (`speak`, `complete`, `stop` on TextToSpeech) | MIT | same | same |
+| android/app/src/main/java/app/bharosa/notify/MessageReader.kt | https://github.com/colonelpanic8/freefall `android/app/src/main/java/io/github/colonelpanic8/freefall/notifications/FreefallNotificationListener.kt` (`extractTitleAndText`, `extractMessagingLines`: the conversation title, the newest message and its sender; skipping group summaries and Bharosa's own notifications) | MIT | Copyright (c) 2026 Ivan Malison | 307976d87f968b4bf3e6aa1940c431041d6465f7 |
 
-Both projects use the same MIT licence text:
+These projects use the same MIT licence text:
 
 ```
 MIT License
 
 Copyright (c) 2026 Thomas Dimson and contributors
 Copyright (c) 2026 StarLight1212
+Copyright (c) 2026 Ivan Malison
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -103,4 +107,4 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-Not adapted: their network code (both send the screen or the request online), their model calls, their app lists and their user interface text. Bharosa's own checks (core/access/Guard.kt), app list (core/drive/AppBook.kt), prompt (core/drive/StepPrompt.kt) and all spoken lines are Bharosa's.
+Not adapted: their network code (the first two send the screen or the request online), their model calls, their app lists and their user interface text. Bharosa's own checks (core/access/Guard.kt), app list (core/drive/AppBook.kt), prompt (core/drive/StepPrompt.kt) and all spoken lines are Bharosa's.
