@@ -10,7 +10,6 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import app.bharosa.MainActivity
 import app.bharosa.core.access.Found
 import app.bharosa.core.access.Finder
 import app.bharosa.core.access.GuideEnd
@@ -469,8 +468,7 @@ class BharosaAccess : AccessibilityService() {
 
     internal fun backToBharosa() {
         try {
-            startActivity(Intent(this, MainActivity::class.java).addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            startActivity(app.bharosa.Entry.open(this))
         } catch (_: RuntimeException) { performGlobalAction(GLOBAL_ACTION_BACK) }
         bubble?.show()
     }

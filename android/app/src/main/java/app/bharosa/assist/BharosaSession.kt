@@ -3,7 +3,6 @@ package app.bharosa.assist
 import android.Manifest
 import android.app.KeyguardManager
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Bundle
@@ -26,7 +25,7 @@ import app.bharosa.voice.SherpaSpeechIn
  * assistant. It starts listening at once and, from what Android hands every
  * assistant, keeps the words of the screen behind it (never a password or PIN
  * screen) and a small picture of it, so "is this a scam?" or "is this made by
- * AI?" are about that screen. What was said goes to MainActivity, which runs
+ * AI?" are about that screen. What was said goes to the main screen (Entry.home), which runs
  * it like any spoken request: every change still waits for a yes there.
  * Nothing on the lock screen. Phone-only, untested.
  */
@@ -140,7 +139,7 @@ class BharosaSession(ctx: Context) : VoiceInteractionSession(ctx) {
             val i = when {
                 said != null -> Entry.heard(context, said, read)
                 listenThere -> Entry.listen(context, Entry.FROM_ASSISTANT)
-                else -> Intent(context, app.bharosa.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                else -> Entry.open(context)
             }
             try { context.startActivity(i) } catch (_: RuntimeException) {
                 try { startAssistantActivity(i) } catch (_: RuntimeException) { }

@@ -8,8 +8,12 @@
   Here: the new Compose screen (app.bharosa.ui2.app.ComposeMainActivity) is the
   launcher, the side-key assistant and the Share target. The old screen
   (app.bharosa.MainActivity) stays declared and exported, without those
-  filters, so anything that opens it by name still works (the Ask Bharosa
-  tile, the floating mic and the accessibility service open it by class today).
+  filters, so anything that opens it by name still works. Bharosa's own ways in
+  (tile, floating mic, widget, assistant sheet, the accessibility service's way
+  back) open app.bharosa.Entry.home(), which is the Compose screen in this build.
+  Share > "Read aloud with Bharosa" (the ReadAloud alias in src/main) is
+  re-pointed at the Compose screen below, so each build shows one "Check with
+  Bharosa" and one "Read aloud" share target (core test EntryRoutingTest).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -71,5 +75,12 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+
+        <!-- Same alias as src/main (same name, label and filter), pointed at the Compose screen.
+             Declared after ComposeMainActivity: an alias's target must come first. -->
+        <activity-alias
+            android:name="app.bharosa.ReadAloud"
+            android:targetActivity="app.bharosa.ui2.app.ComposeMainActivity"
+            tools:replace="android:targetActivity" />
     </application>
 </manifest>
