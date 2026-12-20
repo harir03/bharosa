@@ -11,6 +11,7 @@ import android.widget.EditText
 import android.widget.TextView
 import app.bharosa.MainActivity
 import app.bharosa.core.RecipeId
+import app.bharosa.core.flow.NetCalls
 import app.bharosa.model.CloudEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,6 +72,19 @@ class UiTest {
         assertTrue(FirstRun.done(app))
         assertTrue(texts(a.window.decorView).any { it.contains("Step readout") })
         assertTrue(texts(a.window.decorView).any { it.startsWith("Bharosa network calls: 0") })
+    }
+
+    /** S6-1: with the cloud AI on, the header names it and shows the real count, not a constant 0. Sends nothing. */
+    @Test fun headerCountsTheCloudAisRequestsWhenItIsOn() {
+        CloudEngine.setEnabled(app, true)
+        FirstRun.markDone(app)
+        val before = NetCalls.total
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        shadowOf(Looper.getMainLooper()).idle()
+        val header = texts(a.window.decorView).first { it.startsWith("Bharosa network calls: ") }
+        assertTrue(header, header.startsWith("Bharosa network calls: ${NetCalls.total} (cloud AI on)"))
+        assertEquals("opening the screen sends nothing", before, NetCalls.total)
+        a.finish()
     }
 
     @Test fun typedRequestRunsTheFlowAndWritesTheLog() {

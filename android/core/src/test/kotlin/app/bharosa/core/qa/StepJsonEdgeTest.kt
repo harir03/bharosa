@@ -56,10 +56,16 @@ class StepJsonEdgeTest {
         assertEquals("say \"हाँ\" 👍\nthen go", decode(text))
     }
 
-    @Test fun cloudCallsIsAlwaysZero() {
+    @Test fun cloudCallsIsWhatTheLineCarries() {
+        // 0 only when no network call was made (the default); S6-1: a real count otherwise.
         for (st in Stage.entries) assertTrue(Step(0, st, "x").toJsonLine().endsWith("\"cloudCalls\":0}"))
+        for (st in Stage.entries) assertTrue(Step(0, st, "x", cloudCalls = 7).toJsonLine().endsWith("\"cloudCalls\":7}"))
+        val line = Step(1, Stage.HEARD, "x", ms = 1.0, lang = "te-IN", cloudCalls = 12).toJsonLine()
+        assertTrue(line.endsWith(",\"ms\":1.0,\"lang\":\"te-IN\",\"cloudCalls\":12}"), line)
         val m = MeterSample(0, 1, "SET_\"ALARM\"", "DONE", 1.0, null, null, null, null, null, null).toJsonLine()
         assertTrue(m.contains("\"recipe\":\"SET_\\\"ALARM\\\"\"")); assertTrue(m.endsWith("\"cloudCalls\":0}"))
+        val m1 = MeterSample(0, 1, "TORCH_ON", "DONE", 1.0, null, null, null, null, null, null, cloudCalls = 1).toJsonLine()
+        assertTrue(m1.endsWith("\"cloudCalls\":1}"), m1)
     }
 
     @Test fun msUsesADotInEveryLocale() {

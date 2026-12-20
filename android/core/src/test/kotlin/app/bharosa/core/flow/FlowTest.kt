@@ -28,6 +28,8 @@ private class FakePort(var lang: String = "en-IN") : FlowPort {
     var pendingAsk: ((Reply) -> Unit)? = null
     var buttonsShown = 0
     var stopAsks = 0
+    /** This fake phone's own network counter (the app's is NetCalls). */
+    val net = NetCounter()
 
     /** Each stage takes 5 ms on this fake phone. */
     private fun tick() { nanos += 5_000_000 }
@@ -46,6 +48,7 @@ private class FakePort(var lang: String = "en-IN") : FlowPort {
     override fun started(request: Int) { calls += "started $request" }
     override fun step(step: Step) { steps += step }
     override fun finished(summary: Summary) { summaries += summary }
+    override fun cloudCalls() = net.total
 
     fun answer(reply: Reply) {
         val cb = pendingAsk ?: error("no ask pending")
@@ -95,6 +98,43 @@ class FlowTest {
         assertTrue(port.last.totalMs > port.last.waitedMs)
         assertEquals(port.steps, port.last.steps)
         assertTrue(port.steps.all { it.cloudCalls == 0 && it.lang == "en-IN" })
+    }
+
+    @Test fun everyStepCarriesTheNetworkCallsSentSoFar() {
+        val port = FakePort()
+        val flow = Flow(port, pickOf(RecipeId.CALLS_SILENT))
+        flow.note("cloud AI off")
+        port.net.sent()                                   // the model's read of the sentence, before the flow hears it
+        port.fixResult = { port.net.sent(); Did(true, "calls silent", Words("Done.", "हो गया।", "అయిపోయింది.")) }
+        flow.heard("calls")
+        port.answer(Reply.Tapped(Confirm.Answer.YES))
+        flow.note("after")
+        assertEquals(0, port.steps.first().cloudCalls)
+        val byStage = port.steps.drop(1).dropLast(1)
+        assertTrue(byStage.takeWhile { it.stage != Stage.FIX }.all { it.cloudCalls == 1 }, "${port.steps}")
+        assertTrue(byStage.dropWhile { it.stage != Stage.FIX }.all { it.cloudCalls == 2 }, "${port.steps}")
+        assertEquals(2, port.steps.last().cloudCalls)
+        assertTrue(port.steps.last().toJsonLine().endsWith("\"cloudCalls\":2}"))
+    }
+
+    @Test fun theDefaultPortCountsTheAppsOwnCounter() {
+        val bare = object : FlowPort {
+            override fun langTag() = "en-IN"
+            override fun wallMillis() = 0L
+            override fun monoNanos() = 0L
+            override fun needsYes(id: RecipeId) = false
+            override fun detect(id: RecipeId, slots: Map<String, String>) = Found(true, emptyList(), Words("", "", ""))
+            override fun fix(id: RecipeId, slots: Map<String, String>) = Did(true, "", Words("", "", ""))
+            override fun verify(id: RecipeId, slots: Map<String, String>): Found? = null
+            override fun say(text: String, then: () -> Unit) = then()
+            override fun askYes(then: (Reply) -> Unit) {}
+            override fun stopAsking() {}
+            override fun showButtons() {}
+            override fun started(request: Int) {}
+            override fun step(step: Step) {}
+            override fun finished(summary: Summary) {}
+        }
+        assertEquals(NetCalls.total, bare.cloudCalls())
     }
 
     @Test fun tappedYesAlsoFixes() {
