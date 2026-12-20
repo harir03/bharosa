@@ -2,7 +2,15 @@
 
 Bharosa is a voice helper built into the phone for elders. They say what is wrong in their own language, and it fixes the phone for them, helps with tasks in other apps, and checks whether a message or a photo is a scam or made by AI. Built for the iQOO Builders Cup 2026.
 
-Website: https://bharosa-site.vercel.app
+## Round 2 links
+
+| Link | Where |
+| --- | --- |
+| Prototype | https://bharosa-site.vercel.app/ |
+| Demo video | The intro film on the website: https://bharosa-site.vercel.app/#film (file: [`website/public/video/bharosa-intro.mp4`](website/public/video/bharosa-intro.mp4)) |
+| Team video | https://youtu.be/2_RyzmylsUk?si=N-WR4M4LUDC2onQw |
+| Code | https://github.com/harir03/bharosa |
+| Pitch deck | https://drive.google.com/drive/folders/1-Z1TAd3g6DOzpisdo-2RGNWwR8RBifuj?usp=sharing |
 
 ## What the app does (20 Dec 2026, `main`)
 

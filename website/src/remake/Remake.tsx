@@ -52,6 +52,7 @@ function Tag({ s }: { s: Status }) {
 const NAV = [
   ["Film", "#film"],
   ["Download", "#download"],
+  ["Links", "#links"],
   ["Problem", "#problem"],
   ["How it works", "#how"],
   ["Try it", "#try"],
@@ -171,7 +172,7 @@ function Hero() {
               </div>
             </div>
             <div className="hero-art relative border-t border-[var(--rule)] lg:border-t-0 lg:border-l">
-              <IsoPhone kind="fix" className="h-full max-h-[78svh] w-full" />
+              <IsoPhone kind="fix" live className="h-full max-h-[78svh] w-full" />
               <p className="rk-mono rk-muted absolute bottom-4 left-5">An illustration of the steps, not a screenshot of the app</p>
             </div>
           </div>
@@ -292,6 +293,58 @@ function Intro() {
                 {apk.sha256 && <span className="mt-1 block break-all">SHA-256 {apk.sha256}</span>}
               </p>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* ---------------- submission links ---------------- */
+
+function SubmissionLinks() {
+  const items: [string, string, string, string][] = [
+    ["Prototype", "This site: the film, the APK and how it works", "bharosa-site.vercel.app", LINKS.prototype],
+    ["Demo video", "The 42-second film, on this page", "bharosa-site.vercel.app/#film", "#film"],
+    ["Team video", "The team behind Bharosa", "youtube.com", LINKS.teamVideo],
+    ["Code", "The full repository, app and site", "github.com/harir03/bharosa", LINKS.repo],
+    ["Pitch deck", "The Round 2 slides", "drive.google.com", LINKS.deck],
+  ]
+  const shown = items.filter(([, , , href]) => href)
+  return (
+    <section id="links" className="scroll-mt-16">
+      <div className="rk-wrap">
+        <div className="rk-sheet border-t border-[var(--rule)]">
+          <div className="flex flex-wrap items-end justify-between gap-4 px-5 pt-10 pb-6 sm:px-8">
+            <div>
+              <Label n="02.1" className="rk-muted">Submission</Label>
+              <h2 className="rk-display mt-4 text-[clamp(1.6rem,2.6vw,2.4rem)] leading-[0.95] tracking-[-0.04em]">Everything for Round 2, in one place</h2>
+            </div>
+            <p className="rk-mono rk-muted max-w-[34ch]">iQOO Builders Cup 2026 · Smart Living</p>
+          </div>
+          <div className={`grid border-t border-[var(--rule)] sm:grid-cols-2 ${shown.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+            {shown.map(([t, d, host, href], i) => (
+              <a
+                key={t}
+                href={href}
+                {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
+                className="rk-link group relative flex min-h-[170px] flex-col gap-5 border-[var(--rule)] px-5 py-6 transition-colors hover:bg-[var(--ink)] hover:text-[var(--paper)] sm:px-8 border-b sm:[&:nth-child(odd)]:border-r lg:border-b-0 lg:border-r lg:last:border-r-0"
+              >
+                <span className="rk-mono text-[var(--blue)] group-hover:text-[var(--paper)]">0{i + 1}</span>
+                <span className="flex flex-1 flex-col">
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="rk-display text-[clamp(1.3rem,1.8vw,1.7rem)] tracking-[-0.035em]">{t}</span>
+                    {href.startsWith("http") ? (
+                      <ArrowUpRight className="size-5 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    ) : (
+                      <ArrowRight className="size-5 shrink-0 rotate-90 transition-transform group-hover:translate-y-0.5" />
+                    )}
+                  </span>
+                  <span className="mt-2 block text-[13.5px] text-[var(--ink-2)] group-hover:text-[var(--paper)]">{d}</span>
+                  <span className="rk-mono rk-muted mt-auto block pt-3 text-[10px] group-hover:text-[var(--paper)]">{host}</span>
+                </span>
+              </a>
+            ))}
           </div>
         </div>
       </div>
@@ -679,7 +732,7 @@ function Footer() {
   const cols: [string, [string, string][]][] = [
     ["On this page", [["Film", "#film"], ["How it works", "#how"], ["Try it", "#try"], ["Download", "#download"]]],
     ["Proof", [["Feature checklist", LINKS.checklist], ["Test report", LINKS.testReport], ["Code", LINKS.repo]]],
-    ["More", [["Pitch deck", LINKS.deck], ["Concept demo", LINKS.conceptDemo]]],
+    ["More", [["Pitch deck", LINKS.deck], ["Team video", LINKS.teamVideo], ["Demo video", "#film"], ["Concept demo", LINKS.conceptDemo]]],
   ]
   return (
     <footer>
@@ -728,6 +781,8 @@ function startPage() {
   M.loaded = true
   M.lenis?.start()
   M.hero?.play()
+  ;(window as unknown as { __rkStarted?: boolean }).__rkStarted = true
+  window.dispatchEvent(new Event("rk:start"))
 }
 
 function Loader() {
@@ -942,6 +997,7 @@ export default function Remake() {
       <main>
         <Hero />
         <Intro />
+        <SubmissionLinks />
         <Problems />
         <HowMap />
         <Replay />
