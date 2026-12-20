@@ -131,12 +131,14 @@ fun HintBox(text: String) {
 private fun ListeningBody(s: UiStore) {
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp))
-        Eyebrow(ScreenWords.YOU_SAID.t())
-        Spacer(Modifier.height(10.dp))
-        if (s.live.isBlank()) {
-            Text(ScreenWords.LISTENING.t(), style = MaterialTheme.typography.displaySmall, color = Ink.Muted)
-        } else {
+        if (s.live.isNotBlank() || s.phase == Phase.LISTENING) {
+            Eyebrow(ScreenWords.YOU_SAID.t())
+            Spacer(Modifier.height(10.dp))
+        }
+        if (s.live.isNotBlank()) {
             Text(s.live, style = MaterialTheme.typography.displaySmall, color = Ink.Text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        } else if (s.phase == Phase.LISTENING) {
+            Text(ScreenWords.LISTENING.t(), style = MaterialTheme.typography.displaySmall, color = Ink.Muted)
         }
         s.liveEnglish?.takeIf { !s.lang.startsWith("en") }?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Muted) }
         if (s.caption.isNotBlank() && s.phase != Phase.LISTENING) {

@@ -420,7 +420,8 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
                 s.phase = Phase.DONE
             }
             current = null
-            s.feed = feed.entries()
+            // StepLog writes on its own thread; read the feed once the meter line is on disk.
+            main.postDelayed({ if (!destroyed) s.feed = feed.entries() }, 400)
         }
     }
 
@@ -491,6 +492,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     }
 
     private fun pickPhoto() {
+        s.phase = Phase.IDLE
         tell(ScreenWords.PICK_PHOTO.now())
         val i = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
         try { @Suppress("DEPRECATION") act.startActivityForResult(i, REQ_PICK_PHOTO) } catch (_: ActivityNotFoundException) { tell(AiCheck.SHARE_A_PHOTO.now()) }

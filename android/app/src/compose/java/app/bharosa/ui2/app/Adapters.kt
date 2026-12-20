@@ -65,7 +65,7 @@ class StepLogFeed(private val ctx: Context, private val file: File, private val 
     private fun id(e: ActivityLog.Entry) = "${e.atMillis}-${e.request}"
 
     override fun entries(limit: Int): List<FeedEntry> {
-        val lines = try { if (file.isFile) file.readLines().takeLast(4000) else emptyList() } catch (_: Exception) { emptyList() }
+        val lines = tail(file, TAIL_BYTES)
         last = ActivityLog.parse(lines, limit)
         val newestChange = last.firstOrNull { it.changed }
         return last.map { e ->
@@ -90,6 +90,19 @@ class StepLogFeed(private val ctx: Context, private val file: File, private val 
     }
 
     override fun observe(onChange: () -> Unit): Unsubscribe = listeners.add(onChange)
+
+    /** The last [bytes] of the log as lines (the log only grows), dropping the first, cut line. */
+    private fun tail(f: File, bytes: Long): List<String> = try {
+        if (!f.isFile) emptyList() else java.io.RandomAccessFile(f, "r").use { r ->
+            val start = (r.length() - bytes).coerceAtLeast(0)
+            r.seek(start)
+            val buf = ByteArray((r.length() - start).toInt())
+            r.readFully(buf)
+            String(buf, Charsets.UTF_8).lines().let { if (start > 0) it.drop(1) else it }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    private companion object { const val TAIL_BYTES = 512L * 1024 }
 
     /** Where a change of this kind can be seen and changed by hand. */
     private fun place(id: RecipeId): Intent? = when (id) {

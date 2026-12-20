@@ -111,7 +111,7 @@ private val details = TaskDetails.rows(TaskDetails.Inputs(
     9_840.0, 82, 82, 31.4, 31.9, Readout.Ram(88_000, 3_100_000_000, 8_000_000_000), 0, "Gemma 4 E2B on this phone", null,
 ))
 
-private class Frame_(val name: String, val lang: String, val tab: Tab?, val screen: @Composable (UiStore) -> Unit, val prep: UiStore.() -> Unit = {})
+private class Frame_(val name: String, val lang: String, val tab: Tab?, val screen: @Composable (UiStore) -> Unit, val fontScale: Float = 1f, val prep: UiStore.() -> Unit = {})
 
 private val home: @Composable (UiStore) -> Unit = { s -> HomeTab(s, noop) }
 
@@ -161,6 +161,11 @@ private val frames = listOf(
         result = ResultCard(TrustedAsk.About.AI_PHOTO, null, null, true, CheckVerdict.of(AiCheck.Result(AiCheck.Verdict.MADE_BY_AI, null, listOf("trainedAlgorithmicMedia"))))
     },
     Frame_("14-home-hindi-cloud", "hi-IN", Tab.HOME, home) { cloud = true },
+    Frame_("16-home-big-text", "te-IN", Tab.HOME, home, fontScale = 1.3f),
+    Frame_("17-ask-big-text", "te-IN", Tab.HOME, home, fontScale = 1.3f) {
+        phase = Phase.ASKING
+        ask = AskCard("మీ ఫోన్ నిశ్శబ్దంలో ఉంది, అందుకే కాల్స్ మోగట్లేదు. రింగ్ ఆన్ చేయనా?", Parts.NAMES.getValue(RecipeId.CALLS_SILENT).te, true)
+    },
     Frame_("15-ask-english", "en-IN", Tab.HOME, home) {
         phase = Phase.ASKING
         ask = AskCard("Your phone is on silent, so calls don't ring. Shall I turn ringing on?", "Call ringing", true)
@@ -173,7 +178,7 @@ fun main(args: Array<String>) {
     for (f in frames) {
         if (args.isNotEmpty() && args.none { f.name.startsWith(it) }) continue
         val s = store(f.lang).apply(f.prep)
-        val scene = ImageComposeScene((w * scale).toInt(), (h * scale).toInt(), Density(scale)) {
+        val scene = ImageComposeScene((w * scale).toInt(), (h * scale).toInt(), Density(scale, f.fontScale)) {
             CompositionLocalProvider(LocalIcons provides XmlIcons) {
                 BharosaTheme(fonts) { Frame(s, noop, f.tab, {}, showBar = f.tab != null) { f.screen(s) } }
             }
