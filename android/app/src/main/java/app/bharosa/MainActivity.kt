@@ -769,7 +769,10 @@ class MainActivity : Activity() {
     /**
      * Shared to Bharosa: text is scam-checked, a picture is checked for AI
      * labels. The picture is read from the sharing app's content Uri once, in
-     * memory, and not kept.
+     * memory. Since 20 Dec it stays in memory (up to 8 MB) for 15 minutes so the
+     * person can send it to a trusted person; only then is a copy saved to
+     * Pictures/Bharosa for WhatsApp to read (removed after a day). Shared text
+     * is kept in memory for "read this"; Share > Read aloud reads it instead.
      */
     private fun onShared(i: Intent?) {
         if (i?.action != Intent.ACTION_SEND || firstRun != null) return
