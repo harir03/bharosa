@@ -106,6 +106,8 @@ class AutoSpeechIn(
         android.stop()
     }
 
+    override fun finish() { current?.finish() }
+
     override fun engineFor(lang: Lang): String {
         val c = sherpa.choice(lang)
         return if (c.engine == Engine.SHERPA) sherpa.engineFor(lang)

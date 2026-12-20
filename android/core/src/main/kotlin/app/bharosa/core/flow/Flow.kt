@@ -316,6 +316,21 @@ class Flow internal constructor(
         else port.step(Step(port.wallMillis(), Stage.INFO, text, null, port.langTag()))
     }
 
+    /**
+     * "Stop" (core/voice/StopWords, the app's StopBus, 20 Dec): end the request
+     * now, whatever it waits for. A pending question is dropped with no answer,
+     * so nothing more changes; speech still in flight finds the request gone and
+     * goes no further. A change already made stays, and Undo still puts it back.
+     * False when nothing was running.
+     */
+    fun stop(source: String = "voice"): Boolean {
+        val r = current ?: return false
+        if (r.asking) { r.asking = false; port.stopAsking() }
+        record(r, Stage.INFO, "Stopped ($source): nothing more was changed", null)
+        end(r, Ending.CANCELLED)
+        return true
+    }
+
     /** Bharosa went to the background (Activity.onPause). Settings pages opened before now wait for the person. */
     fun left() {
         pages.forEach { it.armed = true }

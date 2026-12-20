@@ -107,6 +107,23 @@ class MainActivity : Activity() {
     private val picked by lazy { app.bharosa.model.PickedModel(this) }
     /** "What should I do here?" with the camera: the photo goes to Gemma, the answer is spoken. */
     private val cam by lazy { app.bharosa.explain.CameraExplain(this) { lang.tag } }
+
+    // ---- 20 Dec: stop anywhere, hold to talk, chimes, trusted people, read aloud, today's list ----
+    private val earcons by lazy { app.bharosa.voice.Earcons(this) }
+    private val askTrusted by lazy { app.bharosa.trusted.AskTrusted(this) }
+    private val reader by lazy { app.bharosa.read.TextReader(this) }
+    /** The last scam or AI check, for "ask my son" and the Ask buttons (fresh for AskTrusted.FRESH_MS). */
+    private var lastCheck: app.bharosa.trusted.AskTrusted.What? = null
+    /** The last text shared to Bharosa, for "read this" while the screen is open. Not saved. */
+    private var lastText: String? = null
+    /** True from mic() until its listen returns (or is stopped). */
+    private var micOpen = false
+    private var stopReg: (() -> Unit)? = null
+    /** A contact is being picked for the trusted list; ask them about [lastCheck] when it comes back. */
+    private var askAfterPick = false
+    private var trustedRow: LinearLayout? = null
+    /** "What I did today" for a screen: today's entries and their Undo (ui/ActivityFeed). */
+    val activityFeed by lazy { app.bharosa.ui.ActivityFeed(log.file, { flow.canUndo }) { flow.undo("list") } }
     private var home: View? = null
     private lateinit var scroll: ScrollView
     private lateinit var header: TextView
@@ -142,6 +159,7 @@ class MainActivity : Activity() {
         val embedRung = app.bharosa.embed.EmbedEngine.rung(this)
         flow = Flow(port, Ladder(listOfNotNull(ModelPicker { modelAnswers[it.trim()] }, embedRung, KeywordPicker()))) { hot() }
         lang = savedLang()
+        stopReg = app.bharosa.voice.StopBus.register("screen") { src -> stopHere(src) }
         voices = Voices.create(this, ::line) { p, l -> runOnUiThread { tellVoice(p, l) } }
         app.bharosa.access.BharosaAccess.lang = lang.tag
         voices.input.prepare(lang)
@@ -224,6 +242,7 @@ class MainActivity : Activity() {
             return
         }
         if (requestCode == REQ_PICK_MODEL) { onModelPicked(if (resultCode == RESULT_OK) data?.data else null); return }
+        if (requestCode == app.bharosa.trusted.ContactPick.REQ) { onTrustedPicked(if (resultCode == RESULT_OK) data else null); return }
         if (requestCode != REQ_SPEECH_APP) return
         val text = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (resultCode == RESULT_OK && !text.isNullOrBlank()) hear(text, "voice", null, "the phone's voice-typing screen")
@@ -301,6 +320,8 @@ class MainActivity : Activity() {
         // so nothing runs against this Activity or writes to the closed log after this.
         main.removeCallbacksAndMessages(null)
         awaiting = null
+        stopReg?.invoke(); stopReg = null
+        reader.release(); earcons.release()
         modelThread.execute { model?.close() }
         modelThread.shutdown()
         languageCard?.destroy()
@@ -540,8 +561,14 @@ class MainActivity : Activity() {
             if (hasMic() && voices.input.available) {
                 readEngine()
                 flow.note(VoiceClaims.listeningForYes(engineKind))
+                micOpen = false
+                earcons.play(app.bharosa.core.voice.Earcon.Kind.START)
                 voices.input.listen(lang) { text ->
+                    if (destroyed) return@listen
+                    earcons.play(app.bharosa.core.voice.Earcon.Kind.STOP)
                     if (awaiting == null) return@listen          // already answered by a tap
+                    // "Stop" while asking stops everything (20 Dec); it is a no as well, so nothing changes.
+                    if (app.bharosa.core.voice.StopWords.isStop(text)) { stopAll("voice", text.orEmpty()); return@listen }
                     if (text.isNullOrBlank()) {
                         // Nothing heard: keep Yes/No up and wait for a tap. Silence never acts.
                         flow.note("No spoken answer; waiting for a tap on Yes or No")
@@ -635,11 +662,17 @@ class MainActivity : Activity() {
         if (!hasMic()) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC); return }
         val ear = voices.input
         if (!ear.available) { if (!speechApp()) tellVoice(VoiceProblem.NO_RECOGNIZER, lang); return }
+        // Barge-in (20 Dec): pressing the mic while Bharosa talks or reads stops the talking first.
+        if (voices.output.speaking) voices.output.stop()
+        if (reader.playing) reader.pause()
         val t0 = System.nanoTime()
         val before = ear.lastTiming
         val chosen = ear.choice(lang).engine
+        micOpen = true
+        earcons.play(app.bharosa.core.voice.Earcon.Kind.START)
         ear.listen(lang) { text ->
             if (destroyed) return@listen
+            if (micOpen) { micOpen = false; earcons.play(app.bharosa.core.voice.Earcon.Kind.STOP) }
             // HEARD shows the wait the speaker feels: ms from the end of speech to text, when the engine reports it.
             val t = ear.lastTiming?.takeIf { it !== before }
             val ms = t?.afterSpeechMs?.toDouble() ?: t?.totalMs?.toDouble() ?: ((System.nanoTime() - t0) / 1e6)
@@ -716,6 +749,7 @@ class MainActivity : Activity() {
         if (m == null || !m.ready || hot() || cloud()) {
             flow.note("${rules.readout} · from $from · checklist only, " + (if (cloud()) "never sent to the cloud AI" else "no model"))
             tell(app.bharosa.core.check.ScamCheck.words(rules))
+            rememberCheck(app.bharosa.trusted.AskTrusted.What.Text(text, rules, System.currentTimeMillis()))
             return
         }
         caption.text = THINKING.get(lang.tag)
@@ -733,6 +767,7 @@ class MainActivity : Activity() {
                 val r = app.bharosa.core.check.ScamCheck.withModel(rules, said)
                 flow.note("${r.readout} · from $from · ${GemmaPrompt.MODEL} on this phone said ${said ?: "nothing"} in ${"%.0f".format(ms)} ms")
                 tell(app.bharosa.core.check.ScamCheck.words(r))
+                rememberCheck(app.bharosa.trusted.AskTrusted.What.Text(text, r, System.currentTimeMillis()))
             }
         }.start()
     }
@@ -740,7 +775,10 @@ class MainActivity : Activity() {
     /**
      * Shared to Bharosa: text is scam-checked, a picture is checked for AI
      * labels. The picture is read from the sharing app's content Uri once, in
-     * memory, and not kept.
+     * memory. Since 20 Dec it stays in memory (up to 8 MB) for 15 minutes so the
+     * person can send it to a trusted person; only then is a copy saved to
+     * Pictures/Bharosa for WhatsApp to read (removed after a day). Shared text
+     * is kept in memory for "read this"; Share > Read aloud reads it instead.
      */
     private fun onShared(i: Intent?) {
         if (i?.action != Intent.ACTION_SEND || firstRun != null) return
@@ -748,6 +786,9 @@ class MainActivity : Activity() {
         if (type.startsWith("text/")) {
             val text = i.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return
             i.action = null
+            lastText = text
+            // Share > "Read aloud with Bharosa" (the .ReadAloud alias) reads it instead of checking it.
+            if (i.component?.className?.endsWith(".ReadAloud") == true) { readAloud(text, "a shared text"); return }
             scamCheck(text.takeLast(app.bharosa.core.check.ScamCheck.MAX_TEXT), "a shared message")
             return
         }
@@ -770,9 +811,127 @@ class MainActivity : Activity() {
                     val r = app.bharosa.core.check.AiCheck.check(bytes)
                     flow.note("${r.readout} · ${bytes.size / 1024} KB shared picture, read on this phone")
                     tell(app.bharosa.core.check.AiCheck.words(r))
+                    // Kept in memory only, and only while it can still be sent to a trusted person.
+                    rememberCheck(app.bharosa.trusted.AskTrusted.What.Photo(bytes.takeIf { it.size <= MAX_ASK_PHOTO_BYTES }, r, System.currentTimeMillis()))
                 }
             }.start()
         }
+    }
+
+    // ---- stop anywhere, trusted people, read aloud (20 Dec) -------------------
+
+    /** StopBus: this screen's speech, mic and yes question, the flow, and the service's jobs. Changes nothing on the phone. */
+    private fun stopHere(source: String) {
+        if (destroyed) return
+        voices.output.stop()
+        micStop()
+        if (awaiting != null) { awaiting = null; yesNo.visibility = View.GONE }
+        flow.stop(source)
+        app.bharosa.access.BharosaAccess.stopEverything()
+    }
+
+    /** "Stop", "ruko", "ఆపు": stops everything that runs (StopBus), then shows that it stopped. */
+    private fun stopAll(source: String, said: String) {
+        app.bharosa.voice.StopBus.stop(source)
+        flow.note("Heard ($source): \"$said\" · stop: speech, listening and any task stopped; nothing more changed")
+        caption.text = STOPPED.get(lang.tag)
+    }
+
+    private fun micStop() {
+        if (micOpen) { micOpen = false; earcons.play(app.bharosa.core.voice.Earcon.Kind.STOP) }
+        voices.input.stop()
+    }
+
+    private fun freshCheck(): app.bharosa.trusted.AskTrusted.What? =
+        lastCheck?.takeIf { System.currentTimeMillis() - it.atMillis < app.bharosa.trusted.AskTrusted.FRESH_MS }
+
+    private fun rememberCheck(w: app.bharosa.trusted.AskTrusted.What) {
+        lastCheck = w
+        trustedRow?.visibility = View.VISIBLE
+    }
+
+    /** "Ask my son", "beta se poocho", "maa abbayini adugu" after a check. False when it is not such a sentence. */
+    private fun onTrustedAsk(said: String): Boolean {
+        val what = freshCheck() ?: return false
+        if (!app.bharosa.core.trusted.TrustedAsk.isAsk(said, askTrusted.store.load())) return false
+        flow.note("Heard: \"$said\" · ask a trusted person about the last check")
+        showAsk(askTrusted.askBySaying(said, what, lang.tag))
+        return true
+    }
+
+    /** The Ask buttons: the first person on the list, or the next one after the last asked. */
+    private fun askTrustedButton(first: Boolean) {
+        val what = freshCheck() ?: run { trustedRow?.visibility = View.GONE; return }
+        showAsk(if (first) askTrusted.askFirst(what, lang.tag) else askTrusted.askSomeoneElse(what, lang.tag))
+    }
+
+    private fun showAsk(o: app.bharosa.trusted.AskTrusted.Outcome) {
+        when (o) {
+            is app.bharosa.trusted.AskTrusted.Outcome.Opened -> { flow.note(o.log); caption.text = o.say; voices.output.say(lang, o.say) }
+            is app.bharosa.trusted.AskTrusted.Outcome.PickContact -> {
+                caption.text = o.say; voices.output.say(lang, o.say)
+                askAfterPick = true
+                try { @Suppress("DEPRECATION") startActivityForResult(app.bharosa.trusted.ContactPick.intent(), app.bharosa.trusted.ContactPick.REQ) }
+                catch (_: RuntimeException) { askAfterPick = false; flow.note("Trusted list: no contacts app to pick from") }
+            }
+            is app.bharosa.trusted.AskTrusted.Outcome.Failed -> { caption.text = o.say; voices.output.say(lang, o.say) }
+        }
+    }
+
+    /** A contact came back from the picker: add them to the trusted list, then ask them if that is why it was opened. */
+    private fun onTrustedPicked(data: Intent?) {
+        val wanted = askAfterPick
+        askAfterPick = false
+        val p = app.bharosa.trusted.ContactPick.person(this, data)
+        if (p == null) { flow.note("Trusted list: no contact picked"); return }
+        val list = askTrusted.store.add(p)
+        flow.note("Trusted list: added a ${p.relation.say.en} (${list.size} on the list)")
+        val what = freshCheck()
+        if (wanted && what != null) {
+            val i = list.people.indexOfFirst { it.waNumber == p.waNumber }.coerceAtLeast(0)
+            showAsk(askTrusted.open(list.people[i], i, what, lang.tag))
+        }
+    }
+
+    /** "Read this": the last shared text, else the words on the app behind Bharosa (never a password screen). */
+    private fun onReadAsk(said: String): Boolean {
+        if (!app.bharosa.core.read.ReadWords.isReadAsk(said)) return false
+        val front = app.bharosa.access.BharosaAccess.frontWords()?.takeIf { !it.privateScreen }
+        val text = lastText ?: front?.text
+        flow.note("Heard: \"$said\" · read aloud: " + when { lastText != null -> "the last shared text"; text != null -> "the screen of ${front?.pkg}"; else -> "nothing to read" })
+        if (text == null) { tell(app.bharosa.core.read.ReadWords.NOTHING_TO_READ); return true }
+        readAloud(text, null)
+        return true
+    }
+
+    /** Reads [text] aloud part by part (read/TextReader). Codes in it are said as "a code", never read out. */
+    private fun readAloud(text: String, from: String?) {
+        val safe = app.bharosa.core.notify.ReadAloud.hideCodes(text, CODE_HIDDEN.get(lang.tag))
+        if (from != null) flow.note("Read aloud: ${from}, ${safe.length} characters, read on this phone")
+        if (!reader.start(safe, lang)) { tell(app.bharosa.core.read.ReadWords.NOTHING_TO_READ); return }
+        caption.text = READING.get(lang.tag)
+    }
+
+    /** The menu's "Read my messages aloud": off by default; on needs Android's notification access too. */
+    private fun toggleReadMessages() {
+        val mr = app.bharosa.notify.MessageReader
+        if (mr.enabled(this)) {
+            mr.setEnabled(this, false)
+            app.bharosa.voice.StopBus.stop("menu")
+            flow.note("Read messages aloud: turned off")
+            tell(READ_MESSAGES_STOPPED)
+        } else {
+            mr.setEnabled(this, true)
+            flow.note("Read messages aloud: turned on" + if (mr.hasAccess(this)) "" else "; asking for notification access")
+            if (mr.hasAccess(this)) tell(app.bharosa.core.notify.ReadAloud.TURNED_ON)
+            else {
+                tell(READ_MESSAGES_ACCESS)
+                try { startActivity(mr.accessSettings(this)) } catch (_: RuntimeException) {
+                    try { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (_: RuntimeException) { }
+                }
+            }
+        }
+        redrawHome()
     }
 
     // ---- tasks in other apps (access/StepRunner) -----------------------------
@@ -840,8 +999,11 @@ class MainActivity : Activity() {
     private fun hear(text: String?, source: String, listenMs: Double? = null, detail: String? = null) {
         val m = model
         val said = text?.trim().orEmpty()
+        if (app.bharosa.core.voice.StopWords.isStop(said)) { stopAll(source, said); return }
         val kw = if (said.isEmpty()) null else Matcher.read(said)
         if (said.isNotEmpty()) app.bharosa.access.BharosaAccess.stopExplain()
+        if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onTrustedAsk(said)) return
+        if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onReadAsk(said)) return
         if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onCheck(said)) return
         if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onExplain(said)) return
         if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onScreenTask(said, source)) return
@@ -895,12 +1057,15 @@ class MainActivity : Activity() {
             menu.add(0, MENU_PERMISSIONS, 1, say(UiWords.PERMISSIONS)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             menu.add(0, MENU_LANGUAGES, 2, say(UiWords.LANGUAGES)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             menu.add(0, MENU_MODEL, 3, say(UiWords.MODEL)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
+            menu.add(0, MENU_READ_MESSAGES, 4, say(if (app.bharosa.notify.MessageReader.enabled(this@MainActivity)) READ_MESSAGES_OFF else READ_MESSAGES_ON))
+                .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_DETAILS -> { toggleDetails(); true }
                     MENU_PERMISSIONS -> { showFirstRun(); true }
                     MENU_LANGUAGES -> { showLanguages(); true }
                     MENU_MODEL -> { showModel(); true }
+                    MENU_READ_MESSAGES -> { toggleReadMessages(); true }
                     else -> false
                 }
             }
@@ -928,6 +1093,16 @@ class MainActivity : Activity() {
             contentDescription = say(UiWords.SPEAK)
         }
         col.addView(mic, (mic.layoutParams as LinearLayout.LayoutParams).apply { topMargin = k.dp(20) })
+        // Hold to talk (20 Dec): hold the orb and let go to send; a tap still listens, a tap while listening stops.
+        app.bharosa.voice.HoldToTalkTouch.attach(mic, app.bharosa.voice.HoldToTalkTouch(
+            listening = { micOpen },
+            speaking = { voices.output.speaking || reader.playing },
+            onHush = { voices.output.stop(); if (reader.playing) reader.pause() },
+            onStart = { mic() },
+            onSend = { voices.input.finish() },
+            onStop = { micStop() },
+            onHolding = { h -> if (h) caption.text = LET_GO.get(lang.tag) },
+        ))
 
         // What Bharosa is saying, large, for people who can't hear it well: a speech bubble under the orb.
         val talk = k.card(k.card, 20)
@@ -944,6 +1119,13 @@ class MainActivity : Activity() {
         }
         talk.addView(hint)
         col.addView(talk, k.matchWrap(20))
+
+        // After a scam or AI check: ask a trusted person (20 Dec). Hidden until there is a check to ask about.
+        val ask = k.row().apply { visibility = if (freshCheck() != null) View.VISIBLE else View.GONE }
+        ask.addView(k.button(twoLine(ASK_FIRST), Kit.Style.TONAL, 19f) { askTrustedButton(first = true) }, k.weight(12))
+        ask.addView(k.button(twoLine(ASK_ELSE), Kit.Style.OUTLINED, 19f) { askTrustedButton(first = false) }, k.weight(0))
+        trustedRow = ask
+        col.addView(ask, k.matchWrap(12))
 
         // Yes and No, right under the question while Bharosa asks.
         yesNo = k.row().apply { visibility = View.GONE }
@@ -1087,5 +1269,24 @@ class MainActivity : Activity() {
         private const val MENU_LANGUAGES = 3
         private const val MENU_MODEL = 4
         private const val REQ_PICK_MODEL = 41
+        private const val MENU_READ_MESSAGES = 5
+        /** A shared picture up to this size is kept in memory to send to a trusted person. */
+        private const val MAX_ASK_PHOTO_BYTES = 8 * 1024 * 1024
+        // 20 Dec lines. Hindi and Telugu need a native check, like the others.
+        private val STOPPED = app.bharosa.core.flow.Words("Stopped.", "रोक दिया।", "ఆపేశాను.")                                 // needs native check
+        private val LET_GO = app.bharosa.core.flow.Words("Listening. Let go when you're done.", "सुन रहा हूँ। बोलकर छोड़ दीजिए।", "వింటున్నాను. చెప్పాక వదలండి.") // needs native check
+        private val READING = app.bharosa.core.flow.Words("Reading it aloud. Say stop to stop.", "पढ़कर सुना रहा हूँ। रोकने के लिए 'रुको' कहिए।",
+            "చదివి వినిపిస్తున్నాను. ఆపాలంటే 'ఆపు' అనండి.")                                                                // needs native check
+        private val CODE_HIDDEN = app.bharosa.core.flow.Words("a code", "एक कोड", "ఒక కోడ్")
+        private val ASK_FIRST = Say("Ask someone I trust", "भरोसेमंद से पूछो", "నమ్మినవారిని అడుగు")                       // needs native check
+        private val ASK_ELSE = Say("Ask someone else", "किसी और से पूछो", "ఇంకొకరిని అడుగు")                              // needs native check
+        private val READ_MESSAGES_ON = Say("Read my messages aloud", "मेरे संदेश पढ़कर सुनाओ", "నా సందేశాలు చదివి వినిపించు") // needs native check
+        private val READ_MESSAGES_OFF = Say("Stop reading my messages", "संदेश पढ़ना बंद करो", "సందేశాలు చదవడం ఆపు")         // needs native check
+        private val READ_MESSAGES_STOPPED = app.bharosa.core.flow.Words("I won't read your messages aloud any more.",
+            "अब मैं आपके संदेश नहीं पढ़ूँगा।", "ఇక మీ సందేశాలు చదవను.")                                                     // needs native check
+        private val READ_MESSAGES_ACCESS = app.bharosa.core.flow.Words(
+            "One more step: on the next page, turn on Bharosa so it can see new messages.",
+            "एक कदम और: अगले पेज पर भरोसा चालू कीजिए ताकि वह नए संदेश देख सके।",
+            "ఇంకో అడుగు: తర్వాతి పేజీలో భరోసాను ఆన్ చేయండి, అప్పుడు కొత్త సందేశాలు చూడగలదు.")                            // needs native check
     }
 }

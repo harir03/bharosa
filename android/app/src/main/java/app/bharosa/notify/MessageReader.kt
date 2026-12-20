@@ -1,0 +1,176 @@
+package app.bharosa.notify
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.provider.Telephony
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import app.bharosa.core.notify.ReadAloud
+import app.bharosa.core.notify.ReadQueue
+import app.bharosa.voice.StopBus
+import java.util.Locale
+
+/**
+ * Read my messages aloud (built 20 Dec): new WhatsApp and SMS messages are
+ * read out as "<sender> says <text>" in the chosen language.
+ *
+ * OFF by default. It does nothing unless the person turns it on in Bharosa
+ * ([setEnabled]) AND gives notification access in Android's settings
+ * ([accessSettings]); either one off means silence. The rules of what is
+ * never read (codes, passwords, bank and payment alerts, business senders)
+ * are core's [ReadAloud]. Nothing is stored or sent: each message is read
+ * from the notification once and forgotten. "Stop" (StopBus) stops the line
+ * and empties the queue. Not on a call, on silent or vibrate, or in Do Not
+ * Disturb.
+ *
+ * Phone-only, untested.
+ */
+class MessageReader : NotificationListenerService() {
+
+    private val main = Handler(Looper.getMainLooper())
+    private val queue = ReadQueue()
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var speaking = false
+    private var unregister: (() -> Unit)? = null
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        unregister?.invoke()
+        unregister = StopBus.register("messages read aloud") { stopReading() }
+    }
+
+    override fun onListenerDisconnected() {
+        shutdown()
+        super.onListenerDisconnected()
+    }
+
+    override fun onDestroy() {
+        shutdown()
+        super.onDestroy()
+    }
+
+    private fun shutdown() {
+        unregister?.invoke(); unregister = null
+        queue.clear()
+        tts?.shutdown(); tts = null; ttsReady = false; speaking = false
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        val n = sbn ?: return
+        if (!enabled(this) || n.packageName == packageName) return
+        if (quietNow()) return
+        val note = n.notification ?: return
+        val (sender, text) = senderAndText(note)
+        val summary = (note.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+        val defaultSms = try { Telephony.Sms.getDefaultSmsPackage(this) } catch (_: RuntimeException) { null }
+        val d = ReadAloud.decide(n.packageName, sender, text, lang(this), defaultSms, summary)
+        if (d !is ReadAloud.Decision.Read) return
+        main.post {
+            if (queue.offer(n.key + "|" + text.hashCode(), d.line)) pump()
+        }
+    }
+
+    private fun quietNow(): Boolean {
+        val am = getSystemService(AudioManager::class.java)
+        val nm = getSystemService(NotificationManager::class.java)
+        val inCall = am?.mode == AudioManager.MODE_IN_CALL || am?.mode == AudioManager.MODE_IN_COMMUNICATION || am?.mode == AudioManager.MODE_RINGTONE
+        val dnd = (nm?.currentInterruptionFilter ?: NotificationManager.INTERRUPTION_FILTER_ALL) > NotificationManager.INTERRUPTION_FILTER_ALL
+        return ReadAloud.quietTime(am?.ringerMode == AudioManager.RINGER_MODE_NORMAL, inCall, dnd)
+    }
+
+    /** Main thread: say the next line once the last one is over. */
+    private fun pump() {
+        if (speaking) return
+        val t = tts
+        if (t == null) {
+            tts = TextToSpeech(this) { status -> main.post { ttsReady = status == TextToSpeech.SUCCESS; if (ttsReady) pump() else queue.clear() } }
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) { main.post { speaking = false; pump() } }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) { main.post { speaking = false; pump() } }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) { main.post { speaking = false } }
+            })
+            return
+        }
+        if (!ttsReady || quietNow()) { if (quietNow()) queue.clear(); return }
+        val line = queue.next() ?: return
+        val tag = lang(this)
+        val locale = Locale.forLanguageTag(tag)
+        val r = t.setLanguage(locale)
+        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) { pump(); return }
+        speaking = true
+        val attrs = Bundle().apply { putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_NOTIFICATION) }
+        if (t.speak(line.get(tag), TextToSpeech.QUEUE_ADD, attrs, "m" + System.nanoTime()) != TextToSpeech.SUCCESS) speaking = false
+    }
+
+    private fun stopReading() {
+        queue.clear()
+        speaking = false
+        try { tts?.stop() } catch (_: RuntimeException) { }
+    }
+
+    companion object {
+        private const val PREFS = "read_messages"
+        private const val KEY_ON = "on"
+
+        /** The person's own switch in Bharosa. Off by default. */
+        fun enabled(ctx: Context): Boolean = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ON, false)
+
+        fun setEnabled(ctx: Context, on: Boolean) {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, on).apply()
+        }
+
+        /** Android's notification access for this listener (the second switch). */
+        fun hasAccess(ctx: Context): Boolean = try {
+            ctx.getSystemService(NotificationManager::class.java)
+                ?.isNotificationListenerAccessGranted(ComponentName(ctx, MessageReader::class.java)) == true
+        } catch (_: RuntimeException) { false }
+
+        /** The settings page where the person allows notification access for Bharosa. */
+        fun accessSettings(ctx: Context): Intent =
+            if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(ctx, MessageReader::class.java).flattenToString())
+            else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+
+        /** The chosen language tag, as the home screen saved it ("te-IN" when unset). */
+        fun lang(ctx: Context): String = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE).getString("lang", null) ?: "te-IN"
+
+        /**
+         * Who sent it and what it says. A chat's newest message (and its
+         * sender) when the app posts a conversation; else the title and text.
+         */
+        @Suppress("DEPRECATION")
+        fun senderAndText(n: Notification): Pair<String?, String?> {
+            val extras = n.extras ?: Bundle.EMPTY
+            val title = (extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) ?: extras.getCharSequence(Notification.EXTRA_TITLE))?.toString()?.trim()
+            val last = extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.lastOrNull() as? Bundle
+            if (last != null) {
+                val text = last.getCharSequence("text")?.toString()?.trim()
+                val from = last.getCharSequence("sender")?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: (if (Build.VERSION.SDK_INT >= 28) (last.getParcelable("sender_person") as? android.app.Person)?.name?.toString()?.trim() else null)
+                val group = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.trim()
+                val who = when {
+                    from.isNullOrEmpty() -> title
+                    group != null && group != from -> "$from, $group"
+                    else -> from
+                }
+                if (!text.isNullOrEmpty()) return who to text
+            }
+            val body = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim()
+            return title to body
+        }
+    }
+}

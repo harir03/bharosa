@@ -32,6 +32,8 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <!-- Optional: CALL_FAMILY finds a family member's number among the contacts. Read only; the call is placed by the person. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- The listening chime's gentle buzz when the phone is on silent or vibrate (voice/Earcons). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Granted by the user on a Settings page (font size, brightness, timeout). -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -60,6 +62,8 @@
              AppNotif.DEFAULT_PACKAGE is com.whatsapp), so APP_NOTIFICATIONS can read
              whether the app is installed and its notification state on Android 11+. -->
         <package android:name="com.whatsapp" />
+        <!-- Ask a trusted person (trusted/AskTrusted): WhatsApp Business when plain WhatsApp is not installed. -->
+        <package android:name="com.whatsapp.w4b" />
         <package android:name="com.phonepe.app" />
         <package android:name="com.google.android.youtube" />
         <package android:name="org.telegram.messenger" />
@@ -115,6 +119,33 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+
+        <!-- Share > "Read aloud with Bharosa" (20 Dec): the same screen, which reads the shared
+             text aloud part by part (read/TextReader) instead of scam-checking it. -->
+        <activity-alias
+            android:name=".ReadAloud"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:label="@string/share_read">
+            <intent-filter android:label="@string/share_read">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Read my messages aloud (notify/MessageReader, 20 Dec). Off by default: it reads
+             nothing until the person turns it on in Bharosa and allows notification access
+             in Android's settings. Only WhatsApp and SMS; never codes, passwords or bank alerts. -->
+        <service
+            android:name=".notify.MessageReader"
+            android:exported="true"
+            android:label="@string/read_messages_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <!-- "Ask Bharosa" Quick Settings tile: opens Bharosa listening (ui/AskTile.kt). -->
         <service
