@@ -90,6 +90,9 @@ object Privacy {
         return SensorPlan(c != null, c, lines, say, c?.let { guide(s, it) })
     }
 
+    /** Android's permission controller (AOSP, and Google's on Play phones). */
+    val PERMISSION_PACKAGES = setOf("com.android.permissioncontroller", "com.google.android.permissioncontroller")
+
     fun switchLabel(s: Sensor) = when (s) { Sensor.MIC -> "Microphone access"; Sensor.CAMERA -> "Camera access" }
 
     fun guide(s: SensorState, c: SensorCause): Tri {
@@ -118,11 +121,15 @@ object Privacy {
                     Tri("Choose 'Allow only while using the app'.", "'ऐप इस्तेमाल करते समय ही अनुमति दें' चुनिए।",   // needs native check
                         "'యాప్ వాడుతున్నప్పుడు మాత్రమే అనుమతించు' ఎంచుకోండి."), wantChecked = true)),                    // needs native check
                 mustShow = listOfNotNull(s.appName),
+                // App info is in Settings; its Permissions pages are in Android's permission controller.
+                inPackages = app.bharosa.core.access.TapWant.SETTINGS_PACKAGES + PERMISSION_PACKAGES,
                 done = Tri("Done. ${s.appName} may use the ${w.en} now.", "हो गया। ${s.appName} अब ${w.hi} इस्तेमाल कर सकता है।",   // needs native check
                     "అయిపోయింది. ${s.appName} ఇప్పుడు ${w.te} వాడగలదు."))                                                         // needs native check
             SensorCause.SWITCH_MAY_BLOCK -> GuideWant(listOf(
                 GuideStep(listOf(switchLabel(s.sensor), "${w.hi} एक्सेस", "${w.te} యాక్సెస్", if (s.sensor == Sensor.MIC) "Mic access" else "Camera"),
                     guide(s, SensorCause.SWITCH_MAY_BLOCK), wantChecked = true)),
+                // Android 13+ may show Privacy in the permission controller (Security & privacy) rather than Settings.
+                inPackages = app.bharosa.core.access.TapWant.SETTINGS_PACKAGES + PERMISSION_PACKAGES,
                 done = Tri("The ${w.en} switch is on.", "${w.hi} का स्विच चालू है।", "${w.te} స్విచ్ ఆన్‌లో ఉంది."))   // needs native check
             null -> null
         }

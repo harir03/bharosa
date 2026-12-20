@@ -78,6 +78,7 @@ class NewFixesTest {
         assertEquals("WhatsApp is not allowed to use the microphone. Shall I open its page so you can allow it?", p.say.en)
         val g = Privacy.guideWant(s)!!
         assertEquals(3, g.steps.size); assertEquals(listOf("WhatsApp"), g.mustShow); assertEquals(true, g.steps.last().wantChecked)
+        assertTrue("com.google.android.permissioncontroller" in g.inPackages && "com.android.settings" in g.inPackages)
     }
 
     @Test fun grantedAppOrNoAppPointsAtAndroidsSwitchWhichCantBeRead() {
