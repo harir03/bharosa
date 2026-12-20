@@ -1,5 +1,6 @@
 package app.bharosa.access
 
+import app.bharosa.core.overlay.HitAges
 import android.content.Context
 import android.os.Looper
 import app.bharosa.Lang
@@ -125,6 +126,8 @@ class OverAppEdgeTest {
             assertTrue("taller at 1.3: ${big.measuredHeight} vs ${normal.measuredHeight}", big.measuredHeight > normal.measuredHeight * 1.15f)
             assertEquals(1000, big.measuredWidth)
             val stop = big.card!!.hits.first { it.id == "stop" }
+            // A new button ignores touches for a moment (tap guard, review M4).
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(HitAges.SETTLE_MS + 100))
             val t = android.os.SystemClock.uptimeMillis()
             val x = (stop.l + 4f) * big.unit; val y = (stop.t + 4f) * big.unit
             big.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0))
