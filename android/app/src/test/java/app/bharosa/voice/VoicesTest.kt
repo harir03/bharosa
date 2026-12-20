@@ -1,5 +1,4 @@
-// Not run on the cloud computer: Robolectric needs androidx.test from Google's Maven,
-// which is blocked there. Run on the laptop: ./gradlew :app:testDebugUnitTest
+// Run with the Android SDK: ./gradlew :app:testDebugUnitTest (first run 20 Dec, cloud computer).
 package app.bharosa.voice
 
 import app.bharosa.Lang

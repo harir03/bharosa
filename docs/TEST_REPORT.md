@@ -1,5 +1,63 @@
 # Bharosa test report
 
+## Tester round 6 (2026-12-20): first run with the Android SDK, `remake/stest` on `build/remake` `ca45487`
+
+Scope: until today the cloud computer had no Android SDK, so the app was only compile-checked (`:appcheck`, `:composecheck`) and the Robolectric tests in `android/app/src/test` had never run. `ca45487` made `:app:assembleDebug` pass. This round runs `:core:test` and, for the first time, `:app:testDebugUnitTest`, and adds Robolectric tests for app code that had none. No device, no emulator (no KVM): nothing here ran on a phone, and Robolectric's shadows are not a phone.
+
+**Commands** (from `android/`, `ANDROID_HOME` = SDK with platform 36 and build-tools 36): `./gradlew --no-daemon --max-workers=2 :core:test`, then `./gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --continue`. Robolectric 4.18.1 on its Android 15 (sdk 35) and Android 10 (sdk 29) jars.
+
+Network: Robolectric's `nativeruntime-dist-compat` and `android-all-instrumented` jars are on Maven Central, which redirects them to `gcp.mirrors.maven.org`; the proxy refused that host (403) on the first try, so `:app:testDebugUnitTest` failed before any test. The environment's allowed hosts now include `gcp.mirrors.maven.org` (approved 20 Dec), after which the jars downloaded.
+
+### Results
+
+| Suite | Before this round | After |
+|---|---|---|
+| `:core:test` (JVM) | 878 tests, 0 failures, 4 skipped (134 classes), never changed this round | same: 878 / 0 / 4 skipped |
+| `:app:testDebugUnitTest` (Robolectric), first run | 16 tests, **1 failure** (5 classes) | **36 tests, 0 failures** (9 classes) |
+
+The 4 skipped core tests are the product questions already listed (round 5: postal PIN codes, unsaved numbers; VoiceChoiceEdgeTest: 2).
+
+Per class, Robolectric:
+
+| Class | Tests | Failures | Note |
+|---|---|---|---|
+| ServicesTest | 1 | 0 | existing |
+| recipes.IntentsTest | 4 | 0 | existing |
+| recipes.SoundRecipeTest | 3 | 0 | existing |
+| ui.UiTest | 5 | 0 | existing; 1 failed before the test-side fix below |
+| voice.VoicesTest | 3 | 0 | existing |
+| setup.PermissionPagesTest | 8 | 0 | new |
+| setup.PermissionPagesAndroid10Test | 1 | 0 | new, sdk 29 |
+| EntryTest | 7 | 0 | new |
+| trusted.StoresTest | 4 | 0 | new |
+
+**Pass rate** (`tests/requests.csv`, printed by `RequestsCsvTest` in `:core:test`, keyword rung through `pickAll`): en 54/55, hi 63/63, te 63/63, **overall 180/181 = 99.4%**. The one miss is still en-20 ("I am not getting any sound when my daughter phones me", expected CALLS_SILENT, got nothing). Same caveats as before: every row was written by Claude, not elders; Hindi and Telugu need a native check.
+
+### Failure in the first run
+
+`UiTest.typedRequestRunsTheFlowAndWritesTheLog` (UiTest.kt:94): the Yes row was GONE (`expected:<0> but was:<8>`) after typing "torch" and Go. Cause: cloud AI is on by default since 20 Dec (`CloudEngine.enabled` defaults to true), so the old screen picked the cloud engine; `hear()` posted the sentence to the cloud endpoint and showed "One moment…" for up to 12 s (`CloudAi.WAIT_MS`), and the test looked for the Yes before any reply. The proxy log of that run shows the refused connection to the endpoint's host. The test predates the cloud default. **Fixed in the test**: `UiTest.clean()` turns cloud AI off (`CloudEngine.setEnabled(app, false)`), so the test checks the on-phone flow and makes no network call. Main code unchanged.
+
+### Main-code bug for the fixer (not changed here)
+
+| # | Where | What | Evidence | Suggested fix |
+|---|---|---|---|---|
+| S6-1 | core/src/main/kotlin/app/bharosa/core/flow/Readout.kt:44 (`append(VoiceClaims.NETWORK)`), called from app/src/main/java/app/bharosa/MainActivity.kt:696; core/.../Contracts.kt:45 and core/.../flow/Meter.kt:43 | The old screen's header always says "Bharosa network calls: 0", and every step-log line has `"cloudCalls":0`, even with cloud AI on (the default) and the sentence posted to Gemini. Readout.kt:30 and Contracts.kt:36 still say the app has no INTERNET permission; it has (AndroidManifest.xml:17, merged debug manifest line 27). The Compose screen counts its cloud requests (ui2/app/Session.kt `netCalls`), so this is the old screen (the launcher of the no-SDK APK) and the log. | The first-run UiTest screen showed "Bharosa network calls: 0" next to "Cloud AI ON: model requests go over the internet to Gemini"; the step log's INFO line had `"cloudCalls":0`. | Give `Readout.header` the count of Bharosa's own requests (as Session does) and write it into `Step.cloudCalls`/the meter line; say "network calls: N (cloud AI)" when cloud AI is on; fix the two comments. `ReadoutMeterTest.headerAlwaysSaysZeroBharosaNetworkCalls` and `StepJsonEdgeTest.cloudCallsIsAlwaysZero` would need to change with it. |
+
+Feature checklist: 'No INTERNET permission' and '0 cloud calls' moved from built + tested here to not built (docs/FEATURE_CHECKLIST.md).
+
+### New Robolectric tests (only tests)
+
+- **PermissionPagesTest** (setup/PhoneProbe.kt, touched in `ca45487`): the accessibility step opens `ACTION_ACCESSIBILITY_SETTINGS`, never the system-only details page, with `:settings:fragment_args_key` = `app.bharosa/app.bharosa.access.BharosaAccess` and the same key inside the `:settings:show_fragment_args` bundle; without details, and as the fallback, the plain list with no extras. Every Settings-page step's page and data URI; dialog steps have no page and fall back to App info; battery's fallback order. MessageReader is found as the notification listener and its own detail page is opened with its component. Nothing read as granted on a fresh install; each grant read from its own place (runtime permissions, DND policy access, overlay, battery, the enabled-services list); another package whose name starts with `app.bharosa` is not Bharosa's service. `PermissionPages.open` returns null when nothing resolves and otherwise the first page that opens.
+- **PermissionPagesAndroid10Test** (sdk 29, minSdk): no notifications step, and the listener page is the list (the detail page is Android 11+).
+- **EntryTest** (Entry.kt): the Gradle build opens the Compose screen; words and screen from the assistant sheet come back only with the process token, a forged intent's words and screen are dropped and its "assistant" is not believed; shortcut ids and actions; blank and 2000-character words (cut to 500); `clear()` takes every extra off; a private or OTP screen is never pictured; the saved language, else English.
+- **StoresTest**: TrustedStore keeps people and their order across instances; ContactPick turns a picked row into a person (relation from the name, SMS when WhatsApp is not installed, the number as the name when there is none, null for no digits or no row); FamilyBook cleans numbers and looks them up in any case; calls only open the dialer (`ACTION_DIAL`), the timer carries its length.
+
+Robolectric limits met: it answers `Settings.System.canWrite` with true and has no switch for it, so WRITE_SETTINGS is not checked; whether Settings honours the highlight extras is phone-only.
+
+### Not run here
+
+Maestro flows (no device, no KVM for an emulator); `:app:lint`; the demo site (not in scope this round). `:appcheck` and `:composecheck` were not re-run (no main code changed).
+
 ## Tester round 5 (2026-12-20), `remake/ttest` on `build/remake` `ba8854e`
 
 Scope: everything added since `edefbba` (the new fixes and tasks, trusted people, read aloud, the reader, side key / headset / shortcuts, onboarding plan and downloads, the screen check, core/ui). Run on the cloud computer: no device, no Android SDK, Google's Maven blocked. Nothing here ran on a phone.

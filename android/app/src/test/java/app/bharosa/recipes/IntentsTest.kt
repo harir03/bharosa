@@ -1,5 +1,4 @@
-// Not run on the cloud computer; run with ./gradlew :app:testDebugUnitTest
-// (Robolectric needs androidx.test from Google's Maven, blocked there).
+// Run with the Android SDK: ./gradlew :app:testDebugUnitTest (first run 20 Dec, cloud computer).
 package app.bharosa.recipes
 
 import android.content.Intent
