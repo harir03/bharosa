@@ -26,6 +26,18 @@ Bharosa is a voice helper built into the phone for elders. They say what is wron
 
 The look: warm paper, black ink, ruled lines, one blue for the mic and the main action. All screens: [`docs/img/ui/Bharosa_remake_UI_screens.pdf`](docs/img/ui/Bharosa_remake_UI_screens.pdf).
 
+### How it fits together
+
+![Architecture: the website on Vercel with the cloud AI endpoint, the Bharosa app, and Android underneath](docs/img/diagrams/architecture.png)
+
+*The website hands out the APK and hosts `/api/ai`; the app hears, picks a tested fix, asks first and acts through Android; the orange path to the cloud models is used only when the Cloud AI switch is on.*
+
+![User flow: fixing something, and checking a scam or AI picture with a trusted person](docs/img/diagrams/user-flow.png)
+
+*One request: Bharosa says what it found, waits for a yes (no always wins), fixes, checks and speaks the result; a scam or AI check can end with a message you send to a trusted person, whose reply shows over the app.*
+
+Sources: [`docs/img/diagrams/`](docs/img/diagrams/) (HTML and SVG, rebuilt with `build_diagrams.py`).
+
 ### Try it
 
 Install the debug APK (`bharosa-main-20dec.apk`, Android 10 to 16). It is signed with the same debug key as the 20 Dec remake APK; uninstall any older prototype first. Then open Bharosa and follow setup.

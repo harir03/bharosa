@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>What happens when you ask Bharosa</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #0a0a0c;
+      --color-ink:     #f2f2f2;
+      --color-muted:   #b4b4ba;
+      --color-accent:  #ff6a2b;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1240px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+    svg { width: 100%; min-width: 1200px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">User flow · flowchart on planes</p>
+    <h1>What happens when you ask Bharosa</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1200 900" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="user-flow-title user-flow-desc">
+        <title id="user-flow-title">What happens when you ask Bharosa</title>
+        <desc id="user-flow-desc">Two planes: fixing something (speak, Bharosa says what it found, asks first, fixes, checks, speaks the result with Undo) and checking a scam or AI picture with a trusted person.</desc>
+        <defs>
+<marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#b4b4ba"/></marker>
+<marker id="arrow-start" markerWidth="8" markerHeight="6" refX="1" refY="3" orient="auto"><polygon points="8 0, 0 3, 8 6" fill="#b4b4ba"/></marker>
+<marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#ff6a2b"/></marker>
+<marker id="arrow-accent-start" markerWidth="8" markerHeight="6" refX="1" refY="3" orient="auto"><polygon points="8 0, 0 3, 8 6" fill="#ff6a2b"/></marker>
+</defs>
+        <rect width="100%" height="100%" fill="#0a0a0c"/>
+<text x="60" y="36" fill="#8a8a92" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.16em">BHAROSA · USER FLOW</text>
+<text x="1140" y="36" fill="#8a8a92" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="end" letter-spacing="0.16em">WHAT ONE REQUEST LOOKS LIKE</text>
+<line x1="160" y1="64" x2="160" y2="484" stroke="rgba(242,242,242,0.28)" stroke-width="0.8" stroke-dasharray="4,3" data-role="trace"/>
+<line x1="1040" y1="64" x2="1040" y2="484" stroke="rgba(242,242,242,0.28)" stroke-width="0.8" stroke-dasharray="4,3" data-role="trace"/>
+<line x1="41.2" y1="402" x2="41.2" y2="814" stroke="rgba(242,242,242,0.28)" stroke-width="0.8" stroke-dasharray="4,3" data-role="trace"/>
+<line x1="1158.8" y1="402" x2="1158.8" y2="814" stroke="rgba(242,242,242,0.28)" stroke-width="0.8" stroke-dasharray="4,3" data-role="trace"/>
+<g data-plane="A · FIX SOMETHING ON THE PHONE">
+<polygon points="160,64 41.2,394 41.2,402 160,72" fill="#0e0e11" stroke="rgba(242,242,242,0.55)" stroke-width="0.8"/>
+<polygon points="1040,64 1158.8,394 1158.8,402 1040,72" fill="#0e0e11" stroke="rgba(242,242,242,0.55)" stroke-width="0.8"/>
+<polygon points="41.2,394 1158.8,394 1158.8,402 41.2,402" fill="#0e0e11" stroke="rgba(242,242,242,0.55)" stroke-width="0.8"/>
+<polygon points="160,64 1040,64 1158.8,394 41.2,394" fill="#121216" stroke="rgba(242,242,242,0.55)" stroke-width="1"/>
+<text x="256" y="94" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.16em">A · FIX SOMETHING ON THE PHONE</text>
+</g>
+<g data-plane="B · IS THIS A SCAM, OR MADE BY AI?">
+<polygon points="160,484 41.2,814 41.2,822 160,492" fill="#0e0e11" stroke="rgba(242,242,242,0.55)" stroke-width="0.8"/>
+<polygon points="1040,484 1158.8,814 1158.8,822 1040,492" fill="#0e0e11" stroke="rgba(242,242,242,0.55)" stroke-width="0.8"/>
+<polygon points="41.2,814 1158.8,814 1158.8,822 41.2,822" fill="#0e0e11" stroke="rgba(242,242,242,0.55)" stroke-width="0.8"/>
+<polygon points="160,484 1040,484 1158.8,814 41.2,814" fill="#121216" stroke="rgba(242,242,242,0.55)" stroke-width="1"/>
+<text x="256" y="514" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.16em">B · IS THIS A SCAM, OR MADE BY AI?</text>
+</g>
+<line x1="330" y1="182" x2="390" y2="182" stroke="#b4b4ba" stroke-width="1.1" marker-end="url(#arrow)"/>
+<line x1="630" y1="182" x2="670" y2="182" stroke="#b4b4ba" stroke-width="1.1" marker-end="url(#arrow)"/>
+<line x1="850" y1="182" x2="910" y2="182" stroke="#b4b4ba" stroke-width="1.1" marker-end="url(#arrow)"/>
+<rect x="867.52" y="161" width="24.96" height="14" rx="2" fill="#121216"/>
+<text x="880" y="172" fill="#b4b4ba" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">NO</text>
+<line x1="760" y1="238" x2="760" y2="290" stroke="#ff6a2b" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<rect x="768" y="257" width="32.44" height="14" rx="2" fill="#121216"/>
+<text x="784.22" y="268" fill="#ff6a2b" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">YES</text>
+<line x1="660" y1="332" x2="600" y2="332" stroke="#b4b4ba" stroke-width="1.1" marker-end="url(#arrow)"/>
+<line x1="400" y1="332" x2="340" y2="332" stroke="#b4b4ba" stroke-width="1.1" marker-end="url(#arrow)"/>
+<path d="M 170,182 L 138,182 Q 130,182 130,190 L 130,594 Q 130,602 138,602 L 170,602" fill="none" stroke="#b4b4ba" stroke-width="1.1" marker-end="url(#arrow)"/>
+<rect x="138" y="445" width="84.8" height="14" rx="2" fill="#0a0a0c"/>
+<text x="180.4" y="456" fill="#b4b4ba" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">SCAM / AI?</text>
+<line x1="410" y1="602" x2="480" y2="602" stroke="#b4b4ba" stroke-width="1.1" marker-end="url(#arrow)"/>
+<line x1="720" y1="602" x2="790" y2="602" stroke="#b4b4ba" stroke-width="1.1" marker-end="url(#arrow)"/>
+<rect x="738.78" y="581" width="32.44" height="14" rx="2" fill="#121216"/>
+<text x="755" y="592" fill="#b4b4ba" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">ASK</text>
+<line x1="915" y1="644" x2="915" y2="710" stroke="#b4b4ba" stroke-width="1.1" marker-end="url(#arrow)"/>
+<line x1="790" y1="752" x2="720" y2="752" stroke="#b4b4ba" stroke-width="1.1" marker-end="url(#arrow)"/>
+<rect x="731.3" y="731" width="47.4" height="14" rx="2" fill="#121216"/>
+<text x="755" y="742" fill="#b4b4ba" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">REPLY</text>
+<g data-node="You speak">
+<rect x="170" y="140" width="160" height="84" rx="20" fill="#0a0a0c"/>
+<rect x="170" y="140" width="160" height="84" rx="20" fill="rgba(242,242,242,0.03)" stroke="#b4b4ba" stroke-width="1" stroke-dasharray="4,3"/>
+<rect x="186" y="148" width="30.4" height="14" rx="2" fill="none" stroke="rgba(242,242,242,0.45)" stroke-width="0.8"/>
+<text x="201.2" y="158.8" fill="#b4b4ba" font-size="10" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">YOU</text>
+<text x="250" y="180" fill="#f2f2f2" font-size="16" font-family="'Geist', 'Inter', system-ui, sans-serif" text-anchor="middle" font-weight="600">You speak</text>
+<text x="250" y="198" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">“calls don't ring”</text>
+</g>
+<g data-node="Bharosa hears">
+<rect x="390" y="140" width="240" height="84" rx="4" fill="#0a0a0c"/>
+<rect x="390" y="140" width="240" height="84" rx="4" fill="rgba(242,242,242,0.03)" stroke="rgba(242,242,242,0.85)" stroke-width="1"/>
+<rect x="398" y="148" width="37.2" height="14" rx="2" fill="none" stroke="rgba(242,242,242,0.45)" stroke-width="0.8"/>
+<text x="416.6" y="158.8" fill="#b4b4ba" font-size="10" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">HEAR</text>
+<text x="510" y="180" fill="#f2f2f2" font-size="16" font-family="'Geist', 'Inter', system-ui, sans-serif" text-anchor="middle" font-weight="600">Bharosa hears</text>
+<text x="510" y="198" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">finds the cause</text>
+<text x="510" y="214" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">says what it found</text>
+</g>
+<g data-node="Ask first">
+<polygon points="760,126 850,182 760,238 670,182" fill="#0a0a0c"/>
+<polygon points="760,126 850,182 760,238 670,182" fill="rgba(255,106,43,0.10)" stroke="#ff6a2b" stroke-width="1.4"/>
+<text x="760" y="180" fill="#f2f2f2" font-size="16" font-family="'Geist', 'Inter', system-ui, sans-serif" text-anchor="middle" font-weight="600">Ask first</text>
+<text x="760" y="199" fill="#ff6a2b" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">yes or no?</text>
+</g>
+<g data-node="Stop">
+<rect x="910" y="140" width="140" height="84" rx="20" fill="#0a0a0c"/>
+<rect x="910" y="140" width="140" height="84" rx="20" fill="rgba(242,242,242,0.03)" stroke="rgba(242,242,242,0.85)" stroke-width="1"/>
+<text x="980" y="171" fill="#f2f2f2" font-size="16" font-family="'Geist', 'Inter', system-ui, sans-serif" text-anchor="middle" font-weight="600">Stop</text>
+<text x="980" y="189" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">no always wins</text>
+<text x="980" y="205" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">nothing changes</text>
+</g>
+<g data-node="Fix it">
+<rect x="660" y="290" width="200" height="84" rx="4" fill="#0a0a0c"/>
+<rect x="660" y="290" width="200" height="84" rx="4" fill="rgba(242,242,242,0.03)" stroke="rgba(242,242,242,0.85)" stroke-width="1"/>
+<rect x="668" y="298" width="30.4" height="14" rx="2" fill="none" stroke="rgba(242,242,242,0.45)" stroke-width="0.8"/>
+<text x="683.2" y="308.8" fill="#b4b4ba" font-size="10" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">FIX</text>
+<text x="760" y="330" fill="#f2f2f2" font-size="16" font-family="'Geist', 'Inter', system-ui, sans-serif" text-anchor="middle" font-weight="600">Fix it</text>
+<text x="760" y="348" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">tested recipe only</text>
+<text x="760" y="364" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">setting · intent · tap</text>
+</g>
+<g data-node="Check it held">
+<rect x="400" y="290" width="200" height="84" rx="4" fill="#0a0a0c"/>
+<rect x="400" y="290" width="200" height="84" rx="4" fill="rgba(242,242,242,0.03)" stroke="rgba(242,242,242,0.85)" stroke-width="1"/>
+<rect x="408" y="298" width="44" height="14" rx="2" fill="none" stroke="rgba(242,242,242,0.45)" stroke-width="0.8"/>
+<text x="430" y="308.8" fill="#b4b4ba" font-size="10" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CHECK</text>
+<text x="500" y="330" fill="#f2f2f2" font-size="16" font-family="'Geist', 'Inter', system-ui, sans-serif" text-anchor="middle" font-weight="600">Check it held</text>
+<text x="500" y="348" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">reads it again</text>
+<text x="500" y="364" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">says if it didn't</text>
+</g>
+<g data-node="Says the result">
+<rect x="150" y="290" width="190" height="84" rx="20" fill="#0a0a0c"/>
+<rect x="150" y="290" width="190" height="84" rx="20" fill="rgba(242,242,242,0.03)" stroke="rgba(242,242,242,0.85)" stroke-width="1"/>
+<text x="245" y="321" fill="#f2f2f2" font-size="16" font-family="'Geist', 'Inter', system-ui, sans-serif" text-anchor="middle" font-weight="600">Says the result</text>
+<text x="245" y="339" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">in your language</text>
+<text x="245" y="355" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">Undo for 30 min</text>
+</g>
+<text x="196" y="720" fill="#8a8a92" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.06em">· THE SCAM CHECK NEVER USES</text>
+<text x="210" y="740" fill="#8a8a92" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.06em">THE CLOUD AI</text>
+<text x="196" y="760" fill="#8a8a92" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.06em">· NOTHING GOES TO YOUR PERSON</text>
+<text x="210" y="780" fill="#8a8a92" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.06em">UNTIL YOU PRESS SEND</text>
+<g data-node="Reads the screen">
+<rect x="170" y="560" width="240" height="84" rx="4" fill="#0a0a0c"/>
+<rect x="170" y="560" width="240" height="84" rx="4" fill="rgba(242,242,242,0.03)" stroke="rgba(242,242,242,0.85)" stroke-width="1"/>
+<rect x="178" y="568" width="37.2" height="14" rx="2" fill="none" stroke="rgba(242,242,242,0.45)" stroke-width="0.8"/>
+<text x="196.6" y="578.8" fill="#b4b4ba" font-size="10" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">READ</text>
+<text x="290" y="600" fill="#f2f2f2" font-size="16" font-family="'Geist', 'Inter', system-ui, sans-serif" text-anchor="middle" font-weight="600">Reads the screen</text>
+<text x="290" y="618" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">message, photo, video</text>
+<text x="290" y="634" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">mic or side key</text>
+</g>
+<g data-node="Verdict sheet">
+<rect x="480" y="560" width="240" height="84" rx="4" fill="#0a0a0c"/>
+<rect x="480" y="560" width="240" height="84" rx="4" fill="rgba(242,242,242,0.03)" stroke="rgba(242,242,242,0.85)" stroke-width="1"/>
+<rect x="488" y="568" width="44" height="14" rx="2" fill="none" stroke="rgba(242,242,242,0.45)" stroke-width="0.8"/>
+<text x="510" y="578.8" fill="#b4b4ba" font-size="10" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">SHEET</text>
+<text x="600" y="600" fill="#f2f2f2" font-size="16" font-family="'Geist', 'Inter', system-ui, sans-serif" text-anchor="middle" font-weight="600">Verdict sheet</text>
+<text x="600" y="618" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">scam? made by AI?</text>
+<text x="600" y="634" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">said in plain words</text>
+</g>
+<g data-node="Ask a trusted person">
+<rect x="790" y="560" width="250" height="84" rx="4" fill="#0a0a0c"/>
+<rect x="790" y="560" width="250" height="84" rx="4" fill="rgba(242,242,242,0.03)" stroke="rgba(242,242,242,0.85)" stroke-width="1"/>
+<rect x="798" y="568" width="30.4" height="14" rx="2" fill="none" stroke="rgba(242,242,242,0.45)" stroke-width="0.8"/>
+<text x="813.2" y="578.8" fill="#b4b4ba" font-size="10" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">ASK</text>
+<text x="915" y="600" fill="#f2f2f2" font-size="16" font-family="'Geist', 'Inter', system-ui, sans-serif" text-anchor="middle" font-weight="600">Ask a trusted person</text>
+<text x="915" y="618" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">prepares WhatsApp / SMS</text>
+<text x="915" y="634" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">screen picture, codes hidden</text>
+</g>
+<g data-node="You press Send">
+<rect x="790" y="710" width="250" height="84" rx="4" fill="#0a0a0c"/>
+<rect x="790" y="710" width="250" height="84" rx="4" fill="rgba(242,242,242,0.03)" stroke="#b4b4ba" stroke-width="1" stroke-dasharray="4,3"/>
+<rect x="798" y="718" width="30.4" height="14" rx="2" fill="none" stroke="rgba(242,242,242,0.45)" stroke-width="0.8"/>
+<text x="813.2" y="728.8" fill="#b4b4ba" font-size="10" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">YOU</text>
+<text x="915" y="750" fill="#f2f2f2" font-size="16" font-family="'Geist', 'Inter', system-ui, sans-serif" text-anchor="middle" font-weight="600">You press Send</text>
+<text x="915" y="768" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">Bharosa never sends</text>
+<text x="915" y="784" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">it only prepares</text>
+</g>
+<g data-node="Their reply">
+<rect x="470" y="710" width="250" height="84" rx="20" fill="#0a0a0c"/>
+<rect x="470" y="710" width="250" height="84" rx="20" fill="rgba(242,242,242,0.03)" stroke="rgba(242,242,242,0.85)" stroke-width="1"/>
+<text x="595" y="741" fill="#f2f2f2" font-size="16" font-family="'Geist', 'Inter', system-ui, sans-serif" text-anchor="middle" font-weight="600">Their reply</text>
+<text x="595" y="759" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">shows over the app</text>
+<text x="595" y="775" fill="#b4b4ba" font-size="12" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle">and is read aloud</text>
+</g>
+<line x1="60" y1="844" x2="1140" y2="844" stroke="rgba(242,242,242,0.14)" stroke-width="0.8"/>
+<text x="60" y="870" fill="#8a8a92" font-size="10" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.16em">LEGEND</text>
+<rect x="150" y="859" width="34" height="14" rx="7" fill="none" stroke="rgba(242,242,242,0.85)" stroke-width="1"/>
+<text x="194" y="870" fill="#b4b4ba" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.06em">START / END</text>
+<rect x="307.86" y="859" width="34" height="14" rx="2" fill="none" stroke="rgba(242,242,242,0.45)" stroke-width="0.8"/>
+<text x="324.86" y="869.5" fill="#b4b4ba" font-size="9" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">TAG</text>
+<text x="351.86" y="870" fill="#b4b4ba" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.06em">STEP</text>
+<polygon points="431.9,858 448.9,866 431.9,874 414.9,866" fill="none" stroke="#ff6a2b" stroke-width="1.2"/>
+<text x="458.9" y="870" fill="#b4b4ba" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.06em">DECISION</text>
+<rect x="550.98" y="859" width="34" height="14" rx="2" fill="none" stroke="#b4b4ba" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="594.98" y="870" fill="#b4b4ba" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.06em">WHAT THE PERSON DOES</text>
+<line x1="774.1800000000001" y1="866" x2="808.1800000000001" y2="866" stroke="#ff6a2b" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<text x="818.18" y="870" fill="#b4b4ba" font-size="11" font-family="'Geist Mono', 'DejaVu Sans Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.06em">ONLY AFTER A YES</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

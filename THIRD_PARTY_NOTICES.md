@@ -178,3 +178,37 @@ SOFTWARE.
 ```
 
 Not adapted: their network code (they send the screen or the request online), their model calls, their app lists and their user interface text. Bharosa's own checks (core/access/Guard.kt), app list (core/drive/AppBook.kt), prompt (core/drive/StepPrompt.kt) and all spoken lines are Bharosa's.
+
+## README diagrams (docs/img/diagrams, 20 Dec 2026)
+
+Drawn with the diagram-design skill. Its scripts (self_check.py, verify_geometry.py, export_svg.py) were run from a local clone and are not in this repository.
+
+| Repo path | Adapted from | Licence | Copyright | Commit |
+|---|---|---|---|---|
+| docs/img/diagrams/build_diagrams.py and the HTML/SVG it writes (page template, arrow markers, node box with type tag, masked arrow labels, legend strip) | https://github.com/cathrynlavery/diagram-design `skills/diagram-design/assets/template-dark.html`, `example-architecture-dark.html`, `references/primitives-core.md` | MIT | Copyright (c) 2025 Cathryn Lavery | 95425ddeaa260935288e498ac36f1a8a7cbd90e6 |
+
+The PNGs were drawn from the SVGs with resvg and the Geist and Geist Mono fonts (SIL Open Font License 1.1, Vercel); neither the renderer nor the fonts are in this repository. The HTML and SVG ask Google Fonts for the same families.
+
+```
+MIT License
+
+Copyright (c) 2025 Cathryn Lavery
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
