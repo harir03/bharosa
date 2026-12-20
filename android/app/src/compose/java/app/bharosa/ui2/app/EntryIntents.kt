@@ -50,6 +50,8 @@ object EntryIntents {
             }
             if (type.startsWith("image/")) {
                 @Suppress("DEPRECATION") val uri = i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) ?: return null
+                // Only another app's content:// picture, never a file or Bharosa's own data (core SharedUri).
+                if (!app.bharosa.core.entry.SharedUri.acceptable(uri.scheme, uri.authority, app.bharosa.core.access.Guard.OWN_PACKAGE)) return null
                 return EntryRequest.SharedPicture(uri, type)
             }
             return null

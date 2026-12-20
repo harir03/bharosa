@@ -214,7 +214,6 @@ object TrustedMessage {
     const val MAX_QUOTE = 1200
 
     private val CODE_WORDS = Regex("(?i)(otp|one[- ]time|verification|code|pin|password|cvv|ओटीपी|कोड|पिन|पासवर्ड|ఓటీపీ|కోడ్|పిన్|పాస్‌వర్డ్|పాస్వర్డ్)")
-    private val NUMBER = Regex("(?<![\\d₹.,])\\d{4,8}(?![\\d.,])")
 
     /**
      * The quoted message, with any one-time code hidden: when the message
@@ -223,7 +222,10 @@ object TrustedMessage {
      */
     fun quote(message: String): String {
         val t = message.replace(Regex("\\s+"), " ").trim().let { if (it.length > MAX_QUOTE) it.take(MAX_QUOTE) + "…" else it }
-        return if (CODE_WORDS.containsMatchIn(t)) NUMBER.replace(t, "••••") else t
+        // Security review (20 Dec): the read-aloud code words too ("login", "do not share", "MPIN"), and
+        // codes next to a dash or colon ("G-482913") or split in two ("482 913").
+        return if (CODE_WORDS.containsMatchIn(t) || app.bharosa.core.notify.ReadAloud.talksOfCode(t))
+            app.bharosa.core.notify.ReadAloud.maskCodes(t, "••••") else t
     }
 
     /** "<who> got this message…" for a scam check, in [lang]. [who] null: "I got this message". */

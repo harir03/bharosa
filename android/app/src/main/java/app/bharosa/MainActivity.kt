@@ -340,6 +340,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Thread { app.bharosa.trusted.AskTrusted.cleanup(this) }.start()
         firstRun?.refresh()
         languageCard?.refresh()
         // Back from a Settings page a fix opened: read it back and log a VERIFY step.
@@ -844,7 +845,7 @@ class MainActivity : Activity() {
      * labels. The picture is read from the sharing app's content Uri once, in
      * memory. Since 20 Dec it stays in memory (up to 8 MB) for 15 minutes so the
      * person can send it to a trusted person; only then is a copy saved to
-     * Pictures/Bharosa for WhatsApp to read (removed after a day). Shared text
+     * Pictures/Bharosa for WhatsApp to read (removed after half an hour). Shared text
      * is kept in memory for "read this"; Share > Read aloud reads it instead.
      */
     private fun onShared(i: Intent?) {
@@ -862,6 +863,8 @@ class MainActivity : Activity() {
         if (type.startsWith("image/")) {
             @Suppress("DEPRECATION") val uri = i.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
             i.action = null
+            // Only another app's content:// picture, never a file or Bharosa's own data (core SharedUri).
+            if (!app.bharosa.core.entry.SharedUri.acceptable(uri.scheme, uri.authority, packageName)) { flow.note("AI check: refused a shared address that is not another app's picture"); return }
             caption.text = THINKING.get(lang.tag)
             Thread {
                 val bytes = try {
@@ -963,16 +966,22 @@ class MainActivity : Activity() {
     /** "Read this": the last shared text, else the words on the app behind Bharosa (never a password screen). */
     private fun onReadAsk(said: String): Boolean {
         if (!app.bharosa.core.read.ReadWords.isReadAsk(said)) return false
-        val front = app.bharosa.access.BharosaAccess.frontWords()?.takeIf { !it.privateScreen }
+        val seen = app.bharosa.access.BharosaAccess.frontWords()?.takeIf { !it.privateScreen }
+        // Never a payment or bank app, nor a screen with card, account or password details (security review).
+        val refused = seen?.let { f -> app.bharosa.core.read.ReadWords.screenRefusal(f.text, app.bharosa.core.explain.ExplainTour.moneyApp(f.pkg,
+            try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(f.pkg, 0)).toString() } catch (_: Exception) { null })) }
+        val front = seen?.takeIf { refused == null }
         val text = lastText ?: front?.text
-        flow.note("Heard: \"$said\" · read aloud: " + when { lastText != null -> "the last shared text"; text != null -> "the screen of ${front?.pkg}"; else -> "nothing to read" })
-        if (text == null) { tell(app.bharosa.core.read.ReadWords.NOTHING_TO_READ); return true }
+        flow.note("Heard: \"$said\" · read aloud: " + when { lastText != null -> "the last shared text"; text != null -> "the screen of ${front?.pkg}"; refused != null -> "refused, a private or money screen of ${seen?.pkg}"; else -> "nothing to read" })
+        if (text == null) { tell((refused ?: app.bharosa.core.read.ReadWords.NOTHING_TO_READ)); return true }
         readAloud(text, null)
         return true
     }
 
     /** Reads [text] aloud part by part (read/TextReader). Codes in it are said as "a code", never read out. */
     private fun readAloud(text: String, from: String?) {
+        // Never while a mic listens: shared words read aloud must not be heard as the person's yes (security review).
+        if (app.bharosa.core.voice.MicGate.shared.listening(android.os.SystemClock.elapsedRealtime())) { flow.note("Read aloud skipped: Bharosa is listening"); return }
         val safe = app.bharosa.core.notify.ReadAloud.hideCodes(text, CODE_HIDDEN.get(lang.tag))
         if (from != null) flow.note("Read aloud: ${from}, ${safe.length} characters, read on this phone")
         if (!reader.start(safe, lang)) { tell(app.bharosa.core.read.ReadWords.NOTHING_TO_READ); return }

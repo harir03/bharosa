@@ -147,6 +147,8 @@ object PermissionGuides {
         app.bharosa.core.fix.AppBatteryState(OWN_PACKAGE, appName, installed = true, ignoringBatteryOptimizations = false)).copy(waitForPage = true)
 
     const val OWN_PACKAGE = "app.bharosa"
+    /** Bharosa's name as Android's dialogs print it (res/values/strings.xml app_name, one for every language). */
+    const val APP_NAME = "Bharosa"
 
     // ---- runtime permission dialogs ------------------------------------------------
 
@@ -162,9 +164,14 @@ object PermissionGuides {
         else -> listOf("Allow", "अनुमति दें", "అనుమతించు", "అనుమతించండి")                         // needs native check
     }
 
-    /** The guide armed just before Bharosa asks Android for a runtime permission: the pointer on the dialog's Allow. */
-    fun dialog(p: Perm): GuideWant = GuideWant(
+    /**
+     * The guide armed just before Bharosa asks Android for a runtime permission: the pointer on the dialog's Allow.
+     * Only on a dialog that names Bharosa (security review, 20 Dec): the guide waits up to 90 s, and must
+     * never tell the person to allow another app's request that pops up meanwhile.
+     */
+    fun dialog(p: Perm, appName: String = APP_NAME): GuideWant = GuideWant(
         steps = listOf(GuideStep(dialogAllow(p), PlanWords.dialogSay(p), whole = true)),
+        mustShow = listOf(appName),
         inPackages = app.bharosa.core.access.Guard.PERMISSION_DIALOG_PACKAGES,
         done = done(PlanWords.title(PlanWords.stepOf(p))),
         pointInPermissionDialog = true,
@@ -199,7 +206,7 @@ object PermissionGuides {
         PlanStep.NOTIFICATION_LISTENER -> notificationListener(appName)
         PlanStep.OVERLAY -> overlay(appName)
         PlanStep.BATTERY -> battery()
-        PlanStep.MIC, PlanStep.NOTIFICATIONS, PlanStep.CALENDAR, PlanStep.CONTACTS -> dialog(step.perm!!)
+        PlanStep.MIC, PlanStep.NOTIFICATIONS, PlanStep.CALENDAR, PlanStep.CONTACTS -> dialog(step.perm!!, appName)
         else -> null
     }
 }

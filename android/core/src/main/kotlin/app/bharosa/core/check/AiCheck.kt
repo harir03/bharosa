@@ -46,7 +46,8 @@ object AiCheck {
     /** AUTOMATIC1111's PNG "parameters" text: these words together only come from Stable Diffusion. */
     private val A1111 = listOf("Steps: ", "Sampler: ", "CFG scale: ")
 
-    private fun isImage(b: ByteArray): Boolean {
+    /** JPEG, PNG, WebP or HEIC by its first bytes (also: only such bytes are ever attached for a trusted person). */
+    fun isImage(b: ByteArray): Boolean {
         if (b.size < 12) return false
         val jpeg = b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte()
         val png = b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte() && b[2] == 'N'.code.toByte() && b[3] == 'G'.code.toByte()

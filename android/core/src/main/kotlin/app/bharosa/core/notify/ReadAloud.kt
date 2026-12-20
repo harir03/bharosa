@@ -54,11 +54,43 @@ object ReadAloud {
     fun isCodeOrPassword(text: String): Boolean = CODE.containsMatchIn(text) || CODE_SHAPE.containsMatchIn(text)
 
     /**
+     * Any run of 4 to 8 digits, with or without a dash, dot, colon or letter
+     * next to it ("G-482913", "OTP:482913", "482913."), and a 6-digit code
+     * written in two halves ("482 913", "482-913"). Used only once the text
+     * talks of a code, so over-hiding a year or an amount there is fine. A
+     * 10-digit phone number stays (a trusted person may want the scammer's number).
+     */
+    private val ANY_CODE = Regex("(?<!\\d)\\d{3}[ -]\\d{3}(?!\\d)|(?<!\\d)\\d{4,8}(?!\\d)")
+
+    /**
      * For reading long text aloud: when the text talks of an OTP, PIN, code or
      * password, every code-shaped number in it is said as [hidden] instead, so a
      * code is never read out. Other text is left as it is.
+     * Security review (20 Dec): a code next to a dash or colon ("G-482913",
+     * "OTP:482913") or split in two ("482 913") used to be read out.
      */
-    fun hideCodes(text: String, hidden: String): String = if (CODE.containsMatchIn(text)) CODE_SHAPE.replace(text, hidden) else text
+    fun hideCodes(text: String, hidden: String): String = if (talksOfCode(text)) maskCodes(text, hidden) else text
+
+    /** The text speaks of an OTP, PIN, password, login or "do not share" (English, Hindi, Telugu). */
+    fun talksOfCode(text: String): Boolean = CODE.containsMatchIn(text)
+
+    /** Every code-shaped number in [text] as [hidden], whatever the text says (see [hideCodes]). */
+    fun maskCodes(text: String, hidden: String): String = ANY_CODE.replace(text, hidden)
+
+    /** Words that mark a screen holding card, account, ID or password details (never read aloud). */
+    private val PRIVATE_DATA = rx("card number", "\\bcvv\\b", "\\bexpiry\\b", "valid thru", "account number", "a/c no", "acct no", "\\bifsc\\b",
+        "aadhaar", "pan card", "pan number", "upi pin", "\\bmpin\\b", "atm pin", "password", "passcode", "available balance", "avl bal",
+        "कार्ड नंबर", "खाता संख्या", "आधार", "पासवर्ड", "కార్డు నంబర్", "కార్డ్ నంబర్", "ఖాతా నంబర్", "ఆధార్", "పాస్‌వర్డ్", "పాస్వర్డ్")
+
+    /**
+     * "Read this" on another app's screen (security review, 20 Dec): never a
+     * payment or bank app ([moneyApp], from core/explain/ExplainTour.moneyApp),
+     * and never a screen showing card, account, Aadhaar, balance or password
+     * details, the same screens the screen tour refuses. A screen with only an
+     * OTP message on it may be read, with the code hidden ([hideCodes]).
+     */
+    fun screenMayBeRead(text: String?, moneyApp: Boolean): Boolean =
+        text != null && !moneyApp && !PRIVATE_DATA.containsMatchIn(text)
     fun isMoney(text: String): Boolean = MONEY.containsMatchIn(text)
     fun isBusinessSender(sender: String): Boolean = BUSINESS.matches(sender.trim())
 

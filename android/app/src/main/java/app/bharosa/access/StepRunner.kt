@@ -230,13 +230,16 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
         val id = epoch
         val r = app.bharosa.assist.Recognizers.create(svc)
         mic = r
+        // While this mic listens for "Do it", nobody else's words are read aloud (core/voice/MicGate).
+        app.bharosa.core.voice.MicGate.shared.open(GATE, SystemClock.elapsedRealtime())
         r.setRecognitionListener(object : RecognitionListener {
             override fun onResults(results: Bundle?) {
+                app.bharosa.core.voice.MicGate.shared.close(GATE)
                 if (id != epoch) return
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 heard(text, keep)
             }
-            override fun onError(error: Int) { if (id == epoch) { pending = keep; label?.text = w(NOT_HEARD) ; if (keep != null) doIt?.apply { isEnabled = true; alpha = 1f } } }
+            override fun onError(error: Int) { app.bharosa.core.voice.MicGate.shared.close(GATE); if (id == epoch) { pending = keep; label?.text = w(NOT_HEARD) ; if (keep != null) doIt?.apply { isEnabled = true; alpha = 1f } } }
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
@@ -277,7 +280,7 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
     fun stop(words: String?) {
         epoch++
         pending = null
-        mic?.destroy(); mic = null
+        mic?.destroy(); mic = null; app.bharosa.core.voice.MicGate.shared.close(GATE)
         svc.unring()
         val had = planner != null
         planner = null
@@ -329,6 +332,8 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
     }
 
     companion object {
+        /** The step task's key in core/voice/MicGate. */
+        private const val GATE = "step-task"
         private fun t(en: String, hi: String, te: String) = Tri(en, hi, te)
         // Hindi and Telugu lines need a native check.
         val START = t("I'll do this step by step. Before each tap I show it and wait for Do it. Say stop, or press Stop, at any time.",

@@ -155,7 +155,7 @@ class OnboardingGuideWaitsForThePageTest {
 
     @Test fun afterAStepShowedBackInBharosaEndsTheGuide() {
         val g = GuideJob(PermissionGuides.dialog(Perm.MIC), 0)
-        g.onScreen(page(DIALOG, "Allow?", "While using the app" to null), 5)
+        g.onScreen(page(DIALOG, "Allow Bharosa to record audio?", "While using the app" to null), 5)
         assertEquals(GuideEnd.LEFT, assertIs<GuideNext.End>(g.onScreen(own, 10)).end)
     }
 }
