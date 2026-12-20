@@ -10,6 +10,7 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
@@ -235,19 +236,43 @@ class OverWindow(private val ctx: Context) {
     }
 
     /** The screen's size in px. */
-    fun screen(): Rect = try { wm.maximumWindowMetrics.bounds } catch (_: RuntimeException) {
-        ctx.resources.displayMetrics.let { Rect(0, 0, it.widthPixels, it.heightPixels) }
-    }
+    fun screen(): Rect = screenBounds(ctx)
 
     /** The navigation bar's height at the bottom, px (0 when unknown). */
-    fun bottomInset(): Int = try {
+    fun bottomInset(): Int = if (Build.VERSION.SDK_INT >= 30) try {
         wm.currentWindowMetrics.windowInsets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
-    } catch (_: Throwable) { 0 }
+    } catch (_: RuntimeException) { 0 } else systemDimen("navigation_bar_height", 0)
 
     /** The status bar's height at the top, px (24 dp when unknown). */
-    fun topInset(): Int = try {
+    fun topInset(): Int = if (Build.VERSION.SDK_INT >= 30) try {
         wm.currentWindowMetrics.windowInsets.getInsets(android.view.WindowInsets.Type.statusBars()).top
-    } catch (_: Throwable) { (24 * ctx.resources.displayMetrics.density).toInt() }
+    } catch (_: RuntimeException) { (24 * ctx.resources.displayMetrics.density).toInt() }
+        else systemDimen("status_bar_height", (24 * ctx.resources.displayMetrics.density).toInt())
+
+    /** Android 10: the system's own bar height (there is no WindowMetrics before API 30). */
+    @SuppressLint("DiscouragedApi", "InternalInsetResource")
+    private fun systemDimen(name: String, fallback: Int): Int = try {
+        val id = ctx.resources.getIdentifier(name, "dimen", "android")
+        if (id != 0) ctx.resources.getDimensionPixelSize(id) else fallback
+    } catch (_: RuntimeException) { fallback }
+}
+
+/**
+ * The whole screen in px. WindowManager's window metrics are API 30; on
+ * Android 10 (minSdk 29) calling them is a NoSuchMethodError, an Error that
+ * would take the accessibility service and the app down (review 20 Dec, lint
+ * NewApi), so Android 10 reads the display's real size instead.
+ */
+internal fun screenBounds(ctx: Context): Rect {
+    val wm = ctx.service<WindowManager>()
+    if (Build.VERSION.SDK_INT >= 30) try { return wm.maximumWindowMetrics.bounds } catch (_: RuntimeException) { }
+    return try {
+        val p = android.graphics.Point()
+        @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(p)
+        Rect(0, 0, p.x, p.y)
+    } catch (_: RuntimeException) {
+        ctx.resources.displayMetrics.let { Rect(0, 0, it.widthPixels, it.heightPixels) }
+    }
 }
 
 /**

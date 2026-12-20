@@ -148,6 +148,19 @@ class OverlayViewsTest {
         assertFalse(ScreenLock.lockedOrDark(app))
     }
 
+    /** Review 20 Dec (lint NewApi): the window sizes must not call API 30 methods on Android 10. */
+    @Test @Config(sdk = [29]) fun window_sizes_work_on_android_10() {
+        val r = screenBounds(app)
+        assertTrue(r.width() > 0 && r.height() > 0)
+        val win = OverWindow(app)
+        assertTrue(win.bottomInset() >= 0)
+        assertTrue(win.topInset() >= 0)
+        val paper = PaperPaint(app)
+        val v = PaperCardView(app, paper, { w -> OverlayCards.caption(paper, w, "BHAROSA", "Hello", emptyList()) })
+        assertTrue(win.show(v, 0, 0, touchable = false))
+        win.hide()
+    }
+
     @Test fun the_last_ask_is_kept_for_the_reply() {
         val store = TrustedStore(app)
         val r = AskRecord("Ravi", "SON", "+919876543210", "com.whatsapp", 123L, via = "com.whatsapp")

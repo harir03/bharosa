@@ -296,7 +296,8 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
 
     private fun disableDoIt() { doItOn = false; render() }
 
-    private fun screenRect(): Rect = wm.maximumWindowMetrics.bounds
+    /** Not WindowManager.maximumWindowMetrics directly: that is API 30 and crashes on Android 10 (screenBounds). */
+    private fun screenRect(): Rect = screenBounds(svc)
 
     /** New words on the bar. */
     private fun show(words: String) { text = words; render() }
