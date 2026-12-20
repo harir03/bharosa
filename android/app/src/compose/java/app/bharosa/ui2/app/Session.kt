@@ -235,18 +235,6 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         voices.release(); log.close()
     }
 
-    /** The side key, the Ask Bharosa tile (EXTRA_LISTEN) and Share to Bharosa. */
-    fun onIntent(i: Intent?, first: Boolean) {
-        if (i == null || !first) return
-        val asked = i.action == Intent.ACTION_ASSIST || i.action == Intent.ACTION_VOICE_COMMAND || i.getBooleanExtra(app.bharosa.MainActivity.EXTRA_LISTEN, false)
-        if (asked && s.setupDone && !flow.busy) {
-            i.removeExtra(app.bharosa.MainActivity.EXTRA_LISTEN)
-            flow.note("Opened from the assistant key or the tile: listening")
-            main.postDelayed({ if (!destroyed && !flow.busy) micStart() }, 300)
-        }
-        if (i.action == Intent.ACTION_SEND && s.setupDone) main.postDelayed({ if (!destroyed) onShared(i) }, 600)
-    }
-
     /**
      * One way in from outside (EntryIntents.take): the tile, floating mic, widget,
      * side-key sheet and Share. Same rules as MainActivity.onEntry: nothing runs
@@ -271,7 +259,8 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
             is EntryRequest.SharedText ->
                 // Never while Bharosa waits for a yes: a shared "haan" read aloud must not answer it (security review).
                 if (awaiting != null) flow.note("Shared text ignored: Bharosa is waiting for a yes or no")
-                else if (request.readAloud) main.postDelayed({ if (!destroyed) readAloud(request.text, "shared") }, 300)
+                // Kept as lastText (review O13), so "read this" afterwards reads it again, as onShared and the old screen do.
+                else if (request.readAloud) { lastText = request.text; main.postDelayed({ if (!destroyed) readAloud(request.text, "shared") }, 300) }
                 else main.postDelayed({ if (!destroyed) onShared(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, request.text)) }, 600)
             is EntryRequest.SharedPicture ->
                 if (awaiting != null) flow.note("Shared picture ignored: Bharosa is waiting for a yes or no")
