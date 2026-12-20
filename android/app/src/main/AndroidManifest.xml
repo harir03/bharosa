@@ -125,6 +125,14 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
             </intent-filter>
+            <!-- A voice note, call recording or video (20 Dec): Bharosa can't tell AI from the sound, so it
+                 says so, checks any words that came with it and can send it to a trusted person. -->
+            <intent-filter android:label="@string/share_check">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
         </activity>
 
         <!-- Share > "Read aloud with Bharosa" (20 Dec): the same screen, which reads the shared
@@ -226,5 +234,13 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/bharosa_access" />
         </service>
+        <!-- Ask a trusted person (20 Dec): a shared recording or a screen check's screenshot, from
+             Bharosa's private cache, read-only, only to the app the person sends it with (a one-time
+             grant on the Share intent). Not exported; deleted after 15 or 30 minutes (trusted/AskFileProvider). -->
+        <provider
+            android:name=".trusted.AskFileProvider"
+            android:authorities="app.bharosa.askfiles"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

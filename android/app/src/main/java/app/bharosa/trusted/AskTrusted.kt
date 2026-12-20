@@ -78,8 +78,14 @@ class AskTrusted(private val act: Activity) {
     /** What was checked, kept for a few minutes so the person can ask about it. */
     sealed interface What {
         val atMillis: Long
-        data class Text(val message: String, val check: ScamCheck.Result?, override val atMillis: Long) : What
-        data class Photo(val bytes: ByteArray?, val check: AiCheck.Result?, override val atMillis: Long) : What
+        /** [screenshot]: the checked screen's picture, only where core ScreenPicture.mayAttach allowed it (screen checks). */
+        data class Text(val message: String, val check: ScamCheck.Result?, override val atMillis: Long,
+                        val screenshot: app.bharosa.core.trusted.ScreenPicture.Kept? = null) : What
+        data class Photo(val bytes: ByteArray?, val check: AiCheck.Result?, override val atMillis: Long,
+                         val screenshot: app.bharosa.core.trusted.ScreenPicture.Kept? = null) : What
+        /** A shared voice note, call recording or video (SharedMedia); [file] is its copy in the cache, null when it can't go along. */
+        data class Recording(val kind: app.bharosa.core.check.MediaKind, val check: app.bharosa.core.check.RecordingCheck.Result,
+                             val file: java.io.File?, override val atMillis: Long) : What
     }
 
     /** What happened, for the caption, the voice and the log. */
@@ -125,6 +131,19 @@ class AskTrusted(private val act: Activity) {
 
     /** Opens the prepared message to [p]. WhatsApp first when chosen and installed; otherwise, or if it fails, SMS. */
     fun open(p: TrustedPerson, index: Int, what: What, lang: String, who: String? = null): Outcome {
+        // A recording, or a screen check's screenshot, goes along as a file (openWithFile); a photo as before.
+        if (what is What.Recording) return openRecording(p, index, what, lang, who)
+        val shot = when (what) { is What.Text -> what.screenshot; is What.Photo -> what.screenshot; else -> null }?.get(System.currentTimeMillis())
+            ?.takeIf { AiCheck.isImage(it) }
+        if (shot != null) {
+            val text = when (what) {
+                is What.Text -> TrustedMessage.forText(what.message, what.check, lang, who)
+                is What.Photo -> TrustedMessage.forPhoto(what.check, lang, who, photoAttached = true)
+                else -> ""
+            } + " " + TrustedMessage.SCREENSHOT_NOTE.get(lang)
+            val f = saveShot(shot)
+            if (f != null) openWithFile(p, index, f, "image/jpeg", text, lang)?.let { return it.first }
+        }
         val wa = if (p.channel == Channel.WHATSAPP) whatsApp(act) else null
         if (wa != null) {
             // Only real picture bytes are ever saved and attached (security review).
@@ -132,6 +151,7 @@ class AskTrusted(private val act: Activity) {
             val text = when (what) {
                 is What.Text -> TrustedMessage.forText(what.message, what.check, lang, who)
                 is What.Photo -> TrustedMessage.forPhoto(what.check, lang, who, photoAttached = image != null)
+                is What.Recording -> TrustedMessage.forRecording(what.kind, what.check, lang, who, attached = false)
             }
             val i = Intent(Intent.ACTION_SEND).apply {
                 setPackage(wa)
@@ -146,11 +166,75 @@ class AskTrusted(private val act: Activity) {
         val text = when (what) {
             is What.Text -> TrustedMessage.forText(what.message, what.check, lang, who)
             is What.Photo -> TrustedMessage.forPhoto(what.check, lang, who, photoAttached = false)
+            is What.Recording -> TrustedMessage.forRecording(what.kind, what.check, lang, who, attached = false)
         }
         val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(p.digits))).putExtra("sms_body", text)
         if (start(sms)) return opened(p, index, false, Channel.SMS, lang)
         return Outcome.Failed(FAILED.get(lang))
     }
+
+    /**
+     * A recording (Hari, 20 Dec: "send the recording and stuff to them and ask whether it is AI
+     * scam or not"): the file itself goes along ([openWithFile]); when it can't (over 64 MB, not
+     * whole, unreadable), the words go alone and Bharosa says why.
+     */
+    private fun openRecording(p: TrustedPerson, index: Int, what: What.Recording, lang: String, who: String?): Outcome {
+        val f = what.file?.takeIf { it.isFile && what.check.attachable }
+        if (f != null) {
+            val text = TrustedMessage.forRecording(what.kind, what.check, lang, who, attached = true)
+            openWithFile(p, index, f, app.bharosa.core.trusted.AskFiles.mimeOf(f.name), text, lang)?.let { (o, via) ->
+                return if (o is Outcome.Opened) o.copy(log = TrustedMessage.logRecording(p, true, via)) else o
+            }
+        }
+        // Words only: WhatsApp text, else SMS, as for a message.
+        val text = TrustedMessage.forRecording(what.kind, what.check, lang, who, attached = false)
+        val why = if (what.check.tooBig) app.bharosa.core.check.RecordingCheck.TOO_BIG.get(lang) else null
+        val wa = if (p.channel == Channel.WHATSAPP) whatsApp(act) else null
+        if (wa != null && start(Intent(Intent.ACTION_SEND).setPackage(wa).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                .putExtra("jid", p.waNumber + "@s.whatsapp.net")))
+            return withWhy(opened(p, index, false, Channel.WHATSAPP, lang), why, TrustedMessage.logRecording(p, false, "WhatsApp"))
+        if (start(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(p.digits))).putExtra("sms_body", text)))
+            return withWhy(opened(p, index, false, Channel.SMS, lang), why, TrustedMessage.logRecording(p, false, "SMS"))
+        return Outcome.Failed(FAILED.get(lang))
+    }
+
+    private fun withWhy(o: Outcome, why: String?, log: String): Outcome =
+        if (o is Outcome.Opened) o.copy(say = listOfNotNull(why, o.say).joinToString(" "), log = log) else o
+
+    /**
+     * Opens a message with [f] (from Bharosa's cache, AskFileProvider) attached, read-only, for the
+     * one app that opens it: WhatsApp to [p] when chosen and installed, else the phone's messages app
+     * (MMS) to [p]'s number, else the share menu. The person presses Send. Null when none opened.
+     * The second value names the way, for the log.
+     */
+    private fun openWithFile(p: TrustedPerson, index: Int, f: java.io.File, mime: String, text: String, lang: String): Pair<Outcome, String>? {
+        val uri = AskFileProvider.uri(act, f)
+        fun send(pkg: String?) = Intent(Intent.ACTION_SEND).apply {
+            if (pkg != null) setPackage(pkg)
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, text)
+            clipData = android.content.ClipData.newRawUri("", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val wa = if (p.channel == Channel.WHATSAPP) whatsApp(act) else null
+        if (wa != null && start(send(wa).putExtra("jid", p.waNumber + "@s.whatsapp.net")))
+            return opened(p, index, true, Channel.WHATSAPP, lang) to "WhatsApp"
+        val sms = try { android.provider.Telephony.Sms.getDefaultSmsPackage(act) } catch (_: RuntimeException) { null }
+        if (sms != null && start(send(sms).putExtra("address", p.digits).putExtra("sms_body", text)))
+            return opened(p, index, true, Channel.SMS, lang) to "messages (MMS)"
+        val chooser = Intent.createChooser(send(null), CHOOSE.get(lang)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (start(chooser)) {
+            val o = opened(p, index, true, p.channel, lang)
+            return (if (o is Outcome.Opened) o.copy(say = CHOOSE_THEN.get(lang).format(p.name) + " " + o.say) else o) to "share menu"
+        }
+        return null
+    }
+
+    /** A screen check's screenshot as a file in Bharosa's cache (15 minutes), for [openWithFile]. */
+    private fun saveShot(bytes: ByteArray): java.io.File? = try {
+        AskFileProvider.newFile(act, app.bharosa.core.trusted.AskFiles.Kind.SCREENSHOT, "image/jpeg").also { it.writeBytes(bytes) }
+    } catch (_: Exception) { null }
 
     private fun opened(p: TrustedPerson, index: Int, photo: Boolean, ch: Channel, lang: String): Outcome {
         lastAsked = index
@@ -200,6 +284,12 @@ class AskTrusted(private val act: Activity) {
             "इस फ़ोन पर WhatsApp या मैसेज नहीं खुल सका।",                 // needs native check
             "ఈ ఫోన్‌లో WhatsApp గానీ మెసేజ్‌లు గానీ తెరవలేకపోయాను.")      // needs native check
 
+        private val CHOOSE = app.bharosa.core.flow.Words("Send with", "इससे भेजें", "దీనితో పంపండి")                 // needs native check
+        private val CHOOSE_THEN = app.bharosa.core.flow.Words(
+            "Pick WhatsApp or Messages, then choose %s.",
+            "WhatsApp या मैसेज चुनिए, फिर %s को चुनिए।",                                              // needs native check
+            "WhatsApp లేదా మెసేజ్‌లు ఎంచుకుని, తర్వాత %s ని ఎంచుకోండి.")                                    // needs native check
+
         /** How long a picture saved for WhatsApp stays in the gallery (security review: was a day). */
         private const val KEEP_SHARED_SEC = 30 * 60L
 
@@ -210,6 +300,8 @@ class AskTrusted(private val act: Activity) {
          * checked picture doesn't linger in the gallery or a photo backup.
          */
         fun cleanup(ctx: Context) {
+            // Recordings and screenshots in Bharosa's own cache (AskFileProvider): 30 and 15 minutes.
+            AskFileProvider.cleanup(ctx)
             val before = System.currentTimeMillis() / 1000 - KEEP_SHARED_SEC
             try {
                 ctx.contentResolver.delete(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,

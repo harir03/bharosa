@@ -15,7 +15,7 @@ import kotlin.test.fail
  * manifest merger does for what it uses (tools:node="remove" on a filter,
  * tools:replace on an attribute, new elements added), then each build must have
  * exactly one launcher, one side-key target, one "Check with Bharosa" text
- * share, one "Read aloud" text share and one picture share, all on that build's
+ * share, one "Read aloud" text share, one picture share and one recording share, all on that build's
  * main screen. Not the real merger (no Android SDK here).
  */
 class EntryRoutingTest {
@@ -94,6 +94,11 @@ class EntryRoutingTest {
         assertTrue(text.all { it.first == home }, "text shares open $home: $text")
         val pic = targets(cs) { "android.intent.action.SEND" in it.actions && it.mimes.any { m -> m.startsWith("image/") } }
         assertEquals(listOf(home to "@string/share_check"), pic, "one picture share")
+        // A voice note, call recording or video (20 Dec): one share target, on the same screen.
+        val sound = targets(cs) { "android.intent.action.SEND" in it.actions && "audio/*" in it.mimes }
+        assertEquals(listOf(home to "@string/share_check"), sound, "one recording share")
+        val video = targets(cs) { "android.intent.action.SEND" in it.actions && "video/*" in it.mimes }
+        assertEquals(listOf(home to "@string/share_check"), video, "one video share")
         // Every alias points at a declared activity.
         for ((n, c) in cs) if (c.alias) assertTrue(cs[c.target]?.alias == false, "$n targets ${c.target}, not a declared activity")
     }
@@ -128,5 +133,18 @@ class EntryRoutingTest {
         // The Compose screen hands every intent to the session through EntryIntents.
         val act = file("app/src/compose/java/app/bharosa/ui2/app/ComposeMainActivity.kt").readText()
         assertEquals(2, Regex("""EntryIntents\.take\(intent\)\?\.let \{ session\.handle\(it\) \}""").findAll(act).count(), "onCreate and onNewIntent")
+    }
+
+    /** The recordings and screenshots for a trusted person: a provider nobody can open without Bharosa's one-time grant. */
+    @Test fun askFilesProviderIsPrivateAndGrantOnly() {
+        val f = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val appEl = f.newDocumentBuilder().parse(file("app/src/main/AndroidManifest.xml")).documentElement.kids("application").single()
+        val p = appEl.kids("provider").single { it.a("name") == ".trusted.AskFileProvider" }
+        assertEquals("false", p.a("exported"))
+        assertEquals("true", p.a("grantUriPermissions"))
+        assertEquals("app.bharosa.askfiles", p.a("authorities"))
+        assertTrue("const val AUTHORITY = \"app.bharosa.askfiles\"" in file("app/src/main/java/app/bharosa/trusted/AskFileProvider.kt").readText())
+        // Its own authority is Bharosa's, so a shared address can never point back into it (core SharedUri).
+        assertTrue(!app.bharosa.core.entry.SharedUri.acceptable("content", "app.bharosa.askfiles", "app.bharosa"))
     }
 }
