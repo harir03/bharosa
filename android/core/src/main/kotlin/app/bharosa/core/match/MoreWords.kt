@@ -45,13 +45,15 @@ object MoreWords {
     /** Relation words, by the relation slot value they give. // needs native check */
     val relations: List<Pair<String, List<String>>> = listOf(
         "son" to listOf("son", "beta", "bete", "बेटा", "बेटे", "ladka", "लड़का", "koduku", "కొడుకు", "abbayi", "అబ్బాయి"),
-        "daughter" to listOf("daughter", "beti", "बेटी", "ladki", "लड़की", "kuthuru", "kooturu", "కూతురు", "ammayi", "అమ్మాయి"),
+        "daughter" to listOf("daughter", "beti", "बेटी", "ladki", "लड़की", "kuthuru", "kooturu", "కూతురు", "ammayi", "అమ్మాయి",
+            // Telugu changes the stem's end before -ki: కూతురికి, kuthuriki.
+            "kuthur", "kootur", "కూతుర"),
         "wife" to listOf("wife", "patni", "पत्नी", "biwi", "बीवी", "bharya", "భార్య"),
         "husband" to listOf("husband", "pati", "पति", "bhartha", "bharta", "భర్త"),
-        "brother" to listOf("brother", "bhai", "भाई", "bhaiya", "भैया", "anna", "అన్న", "tammudu", "తమ్ముడు"),
+        "brother" to listOf("brother", "bhai", "भाई", "bhaiya", "भैया", "anna", "అన్న", "tammudu", "తమ్ముడు", "tammud", "thammud", "తమ్ముడ"),
         "sister" to listOf("sister", "behen", "bahen", "बहन", "didi", "दीदी", "akka", "అక్క", "chelli", "చెల్లి"),
-        "grandson" to listOf("grandson", "pota", "पोता", "navasa", "नवासा", "manavadu", "మనవడు", "manumadu", "మనుమడు"),
-        "granddaughter" to listOf("granddaughter", "poti", "पोती", "navasi", "नवासी", "manavaralu", "మనవరాలు"),
+        "grandson" to listOf("grandson", "pota", "पोता", "navasa", "नवासा", "manavadu", "మనవడు", "manumadu", "మనుమడు", "manavad", "మనవడ"),
+        "granddaughter" to listOf("granddaughter", "poti", "पोती", "navasi", "नवासी", "manavaralu", "మనవరాలు", "manavaral", "మనవరాల"),
         "mother" to listOf("mother", "mom", "mummy", "माँ", "मां", "mummy ji", "amma", "అమ్మ", "अम्मा"),
         "father" to listOf("father", "dad", "papa", "पापा", "pitaji", "पिताजी", "babuji", "बाबूजी", "nanna", "నాన్న"),
     ).map { (r, ws) -> r to ws.map(::n) }
@@ -62,9 +64,13 @@ object MoreWords {
     private val callVerbs = ns(listOf("karo", "kar", "karna", "kardo", "karein", "kijiye", "lagao", "laga", "lagado", "milao",
         "करो", "कर", "करना", "करें", "कीजिए", "लगाओ", "लगा", "मिलाओ",
         "cheyyi", "chey", "cheyi", "cheyandi", "cheyyandi", "kalupu", "kalapandi",
-        "చేయి", "చెయ్యి", "చేయండి", "చెయ్యండి", "కలుపు", "కలపండి"))
+        "చేయి", "చెయ్యి", "చేయండి", "చెయ్యండి", "కలుపు", "కలపండి",
+        // "phone mat karo", "call cheyyaku": still the call request, which the matcher then refuses.
+        "mat", "मत", "cheyyaku", "cheyaku", "చేయకు", "చెయ్యకు"))
     /** Words that may come before the call word at the start: "please call my son". */
-    private val callLead = ns(listOf("please", "can", "could", "you", "bharosa", "just", "now", "abhi", "zara", "jara"))
+    private val callLead = ns(listOf("please", "can", "could", "you", "bharosa", "just", "now", "abhi", "zara", "jara",
+        // "don't call my son", "never call Ravi": still a call request, which the matcher then refuses.
+        "don", "t", "dont", "do", "not", "never"))
     /** Never a name after "call": "call me", "phone karo mujhe". */
     private val notNames = ns(listOf("me", "him", "her", "them", "us", "it", "someone", "somebody", "back", "now", "please",
         "my", "the", "to", "a", "on", "up", "and", "is", "was", "not", "from", "when", "who", "mujhe", "mujhko", "मुझे", "humein",
@@ -80,7 +86,9 @@ object MoreWords {
     private val openFillers = ns(listOf("please", "the", "app", "application", "my", "for", "me", "bharosa", "now", "just",
         "karo", "kar", "do", "dijiye", "dijie", "kijiye", "na", "ji", "abhi", "zara", "जरा", "ज़रा", "करो", "कर", "दो", "दीजिए",
         "कीजिए", "जी", "अभी", "ऐप", "एप", "cheyyi", "chey", "cheyandi", "cheyyandi", "andi", "ippudu", "యాప్", "చేయి",
-        "చేయండి", "అండి", "ఇప్పుడు", "ni", "ని", "ను", "nu", "can", "you", "could", "up"))
+        "చేయండి", "అండి", "ఇప్పుడు", "ni", "ని", "ను", "nu", "can", "you", "could", "up",
+        // "don't open WhatsApp", "WhatsApp mat kholo": still the open request, which the matcher then refuses.
+        "don", "t", "dont", "do", "not", "never", "mat", "मत", "vaddu", "వద్దు"))
 
     private val timerWords = listOf("timer", "टाइमर", "टायमर", "taimar", "టైమర్", "countdown", "stopwatch timer")
     private val reminderWords = listOf("remind me", "reminder", "remind me to", "set a reminder", "रिमाइंडर", "rimainder",
@@ -241,6 +249,10 @@ object MoreWords {
     private val secondUnit = ns(listOf("second", "seconds", "sec", "secs", "सेकंड", "सेकेंड", "सेकण्ड", "సెకన్", "సెకండ్", "sekan", "sekand"))
     private val hourUnit = ns(listOf("hour", "hours", "hr", "hrs", "ghanta", "ghante", "घंटा", "घंटे", "గంట", "ganta", "gantalu"))
     private val halfWords = ns(listOf("half", "aadha", "आधा", "आधे", "ara", "అర"))
+    private val andWords = ns(listOf("and", "aur", "और", "mariyu"))
+    /** One and a half, two and a half, in one word ("dedh ghanta", "ఒకటిన్నర గంట"), in halves. */
+    private val halves: Map<String, Int> = mapOf("dedh" to 3, "derh" to 3, "डेढ़" to 3, "डेढ" to 3, "dhai" to 5, "dhaai" to 5, "ढाई" to 5,
+        "okatinnara" to 3, "ఒకటిన్నర" to 3, "rendunnara" to 5, "రెండున్నర" to 5).mapKeys { n(it.key) }
     private val small: Map<String, Int> = buildMap {
         listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten").forEachIndexed { i, w -> put(w, i + 1) }
         put("fifteen", 15); put("twenty", 20); put("thirty", 30); put("forty", 40); put("forty five", 45); put("sixty", 60)
@@ -284,9 +296,19 @@ object MoreWords {
             // "10 minutes", "a minute", "ek minute": the number before the unit.
             val num = numberAt(tk, i - 1) ?: (if (tk.getOrNull(i - 1) in setOf("a", "an", "ek")) 1 else null)
             val secs = when (u) { 'h' -> 3600; 'm' -> 60; else -> 1 }
+            // "2 and a half minutes", "one and a half hours": the whole number before "and a half".
+            val whole = if (tk.getOrNull(i - 1) in halfWords) {
+                var j = i - 2
+                if (tk.getOrNull(j) in setOf("a", "an")) j--
+                if (tk.getOrNull(j) in andWords) numberAt(tk, j - 1) else null
+            } else null
+            // "1 hour and a half": the half after the unit.
+            val halfAfter = tk.getOrNull(i + 1) in andWords &&
+                (tk.getOrNull(i + 2) in halfWords || (tk.getOrNull(i + 2) in setOf("a", "an") && tk.getOrNull(i + 3) in halfWords))
             when {
-                half && numberAt(tk, i - 1) == null -> { total += secs / 2; any = true }
-                num != null -> { total += num * secs; any = true }
+                tk.getOrNull(i - 1) in halves -> { total += halves.getValue(tk[i - 1]) * secs / 2; any = true }
+                half && numberAt(tk, i - 1) == null -> { total += (whole ?: 0) * secs + secs / 2; any = true }
+                num != null -> { total += num * secs + (if (halfAfter) secs / 2 else 0); any = true }
             }
         }
         if (!any) Regex("^(\\d{1,3})(min|mins|m|sec|secs|s)$").let { re ->
@@ -309,6 +331,7 @@ object MoreWords {
         "next", "morning", "evening", "night", "afternoon", "am", "pm", "baje", "बजे", "kal", "कल", "aaj", "आज", "subah", "सुबह",
         "shaam", "sham", "शाम", "raat", "रात", "dopahar", "दोपहर", "ko", "को", "రేపు", "repu", "ఈరోజు", "eeroju", "ivala",
         "ఉదయం", "udayam", "సాయంత్రం", "sayantram", "రాత్రి", "ratri", "గంటలకు", "gantalaku", "ki", "కి", "please"))
+    private val whatLeads = ns(listOf("to", "for", "about"))
     private val whatSkips = ns(listOf("to", "about", "for", "of", "the", "my", "ki", "ka", "ke", "की", "का", "के", "ani", "అని",
         "ani", "mujhe", "मुझे", "naaku", "నాకు", "that", "i", "need", "have", "should", "must", "set", "a", "reminder"))
 
@@ -326,7 +349,11 @@ object MoreWords {
         val piece = if (english) {
             // "remind me to X at 5": the words after, up to a time or day word.
             val after = tk.drop(end).dropWhile { it in whatSkips }
-            after.takeWhile { it !in whatStops && it.none(Char::isDigit) }
+            after.takeWhile { it !in whatStops && it.none(Char::isDigit) }.ifEmpty {
+                // "remind me at 12 pm to take my bag", "set a reminder at 4 for gas booking": the words after "to"/"for".
+                val k = after.indexOfFirst { it in whatLeads }
+                if (k < 0) emptyList() else after.drop(k + 1).dropWhile { it in whatSkips }.takeWhile { it !in whatStops && it.none(Char::isDigit) }
+            }
         } else {
             // "5 baje bill bharna yaad dilana", "రేపు 5 కి బిల్ కట్టమని గుర్తు చేయి": the words before.
             tk.take(at.first).reversed().takeWhile { it !in whatStops && it.none(Char::isDigit) }.reversed()
@@ -372,6 +399,18 @@ object MoreWords {
             RecipeId.TIMER -> if (timerSeconds(norm) != null) plus(1) else m
             else -> m
         }
+    }
+
+    /**
+     * Matcher.readClauses' hook for "two requests in one clause": REMINDER and
+     * SET_ALARM share their words ("remind me to pay the bill at 5"), so both
+     * found in one clause are one request, not two; [pairWinner] keeps one.
+     */
+    fun sameRequest(found: List<Match>, norm: String): List<Match> {
+        val ids = found.map { it.recipe }.toSet()
+        if (RecipeId.SET_ALARM !in ids || RecipeId.REMINDER !in ids) return found
+        val keep = pairWinner(setOf(RecipeId.SET_ALARM, RecipeId.REMINDER), norm)
+        return found.filter { it.recipe != RecipeId.SET_ALARM && it.recipe != RecipeId.REMINDER || it.recipe == keep }
     }
 
     /** Matcher.pairWinner's last case: two recipes tied, and one of them is new. */

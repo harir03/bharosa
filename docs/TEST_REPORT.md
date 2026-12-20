@@ -1,5 +1,177 @@
 # Bharosa test report
 
+## Tester round 5 (2026-12-20), `remake/ttest` on `build/remake` `ba8854e`
+
+Scope: everything added since `edefbba` (the new fixes and tasks, trusted people, read aloud, the reader, side key / headset / shortcuts, onboarding plan and downloads, the screen check, core/ui). Run on the cloud computer: no device, no Android SDK, Google's Maven blocked. Nothing here ran on a phone.
+
+**Command** (from `android/`): `/opt/gradle/bin/gradle -q --rerun-tasks :core:test :appcheck:compileKotlin :composecheck:compileKotlin`, then `:composecheck:previews` (18 preview renders). Exit 0.
+
+**Result: 816 tests, 0 failures, 2 skipped (128 classes).** Before this round: 775 tests, 0 failures, 0 skipped (124 classes). The 41 new tests are in `core/src/test/.../qa/Round5*Test.kt`. The 2 skipped are product decisions (below), not bugs.
+
+`tests/requests.csv` now has 181 rows (was 160) and is checked with `pickAll`, the path the app's Flow uses (it used `pick` for single requests, which hid bug R5-1): en 54/55, hi 63/63, te 63/63, overall 180/181 = 99.4% (the miss is still en-20). Every recipe added since `edefbba` has an English, Hindi (script and Roman) and Telugu (script and Roman) row. Rows were written by the tester, not native speakers: needs a native check.
+
+### Bugs found and fixed (each has a test that failed before the fix)
+
+| # | Bug | Fix | Test |
+|---|---|---|---|
+| R5-1 | Every reminder ("remind me to pay the bill at 5", "yaad dilana", "గుర్తు చేయి") gave two requests through `pickAll`: a REMINDER and a plain SET_ALARM, so two clocks would be set (each after its own yes). | `MoreWords.sameRequest`, a one-line hook in `Matcher.readClauses`: REMINDER and SET_ALARM in one clause are one request. | `Round5MatcherEdgeTest.aReminderIsOneRequestNotAnAlarmToo`, `RequestsCsvTest` |
+| R5-2 | "Remind me at 12 pm to take my bag", "set a reminder at 4 pm for gas booking" lost what to remind of and became a bare alarm. | `reminderWhat` reads the words after "to/for/about" when the time comes first. | `reminderWhatAfterTheTime` |
+| R5-3 | Timer lengths: "2 and a half minutes" gave 30 seconds, "one and a half hours" 30 minutes, "1 hour and a half" 1 hour; "dedh ghanta" gave no length. | `timerSeconds` counts the whole number before "and a half", a half after the unit, and dedh/dhai/okatinnara/rendunnara. | `timerHalvesAndBoundaries` |
+| R5-4 | "Don't call my son", "never call my son" started the ringer fix (CALLS_SILENT) instead of being refused; "phone mat karo", "call cheyyaku" were not refused. | Negation words may lead or follow the call word (`callLead`, `callVerbs`); "call" and "dial" are action verbs for "don't"/"never" (Matcher.actionVerbs, additive). | `dontCallIsARefusalNotTheRingerFix` |
+| R5-5 | "Don't open WhatsApp", "WhatsApp mat kholo" started the WhatsApp notification fix. | Negation words are allowed beside "open <app>", so OPEN_APP is found and then refused. | `dontOpenAnAppIsARefusalNotTheNotificationFix` |
+| R5-6 | Telugu stems that change before -ki: "మా కూతురికి ఫోన్ చేయి" called a contact named "కూతురి"; same for తమ్ముడికి, మనవడికి, kuthuriki. | Stems added to the relation words. | `relationWordsInEveryForm` |
+| R5-7 | Trusted people: Roman Telugu endings ("ammayiki pampu", "kodukuki adugu", "kuthurini"), కూతురికి and English plurals named no relation, so the draft went to the first person on the list (or the sentence was not an ask at all). | `Relation.inText` takes those endings; stems added. | `Round5TrustedReadTest.relationWordsWithEndings`, `theRightPersonIsPickedNotTheFirst` |
+| R5-8 | "Don't ask my son", "beta se mat poocho", "adagaku" opened a WhatsApp draft; "don't read this" read the screen aloud. | New `core/match/Negation.saysDont`, used by `TrustedAsk.isAsk` and `ReadWords.isReadAsk`. | `aNegatedAskPreparesNothing`, `aNegatedReadAskReadsNothing` |
+| R5-9 | Codes passed on to family or read aloud: a code that ends a sentence ("Your OTP is 482913."), codes in Devanagari or Telugu digits, and codes split by a space or dash ("123-456", "12 34 56"; "G-482913" when read aloud) were not hidden; a bare code in Indic digits was read aloud. | One code pattern (`\p{Nd}`, a full stop after the code allowed, split codes) in `TrustedMessage.quote` and `ReadAloud.hideCodes`/`isCodeOrPassword`. | `codesInEveryScriptAndShapeAreHiddenInTheMessageToFamily`, `...NeverReadAloud` |
+| R5-10 | Side-key path: a screen showing an OTP, PIN or card label (but no password box) kept its screenshot for the model, unlike the accessibility path (Guard) and against the screen check's own rule. | `ScreenRead.pictureOk` (false when Guard sees such a label); `Entry.keepScreen` drops the picture. The words are still checked for a scam. | `aScreenShowingAnOtpIsCheckedForAScamButNeverPictured` |
+| R5-11 | Downloads: a slow Gemma download that was still moving was failed as "took too long" after 3 hours from its start. | `SetupItems.progress` restarts the time limit when the download moves forward (SetupRunner passes the time). | `aDownloadStillMovingIsNotTimedOut` |
+
+### Open product decisions (tests kept with `@Ignore` and the reason)
+
+- **Postal PIN codes and parcel numbers** in a WhatsApp/SMS message ("Come to 500032 Hyderabad") have the shape of a one-time code, so read-aloud skips the whole message. Safe default. `aPostalPinCodeMessageIsRead`.
+- **Unsaved numbers**: a message whose sender shows as "+91 98765 43210" is skipped by read-aloud (the digits look like a code, reason CODE_OR_PASSWORD). Safe default, wrong reason. `aMessageFromAnUnsavedNumberIsRead`.
+
+Also noted, not changed: "screen ruk gayi" (stopped) contains the "still" word "ruk", so ROTATE_STUCK reads it as "keep the screen still"; the plan is read back before any change. A Gemma download that does time out keeps running in Android's DownloadManager and "Try again" starts a second one (app code, phone-only). "Set a timer for 5 minutes, stop asking me" gives nothing, because "stop" is the timer's opposite word anywhere in the sentence.
+
+### Checked and found sound
+
+Onboarding with grants out of order (passed over without a word, Back skips granted steps, a grant while on the intro moves on without bringing Bharosa back), setup retry and late finishes, the step log with empty, cut-off, non-JSON and wrong-type lines and Telugu/emoji text, stop words inside real requests, "no" inside a yes, hold to talk, the trusted list's JSON and same-number rule, 12 am / 12 pm / midnight reminders, 0 and 25-hour timers, PIN codes, years and bare numbers in requests, mixed-script messages with links.
+
+### Per-class counts (this run)
+
+| Class | Tests | Failures | Skipped |
+|---|---|---|---|
+| CompoundTest | 12 | 0 | 0 |
+| ConfirmAskBackTest | 4 | 0 | 0 |
+| ConfirmNegationTest | 6 | 0 | 0 |
+| ConfirmPlainYesTest | 2 | 0 | 0 |
+| ConfirmStaysStrictTest | 1 | 0 | 0 |
+| ConfirmTest | 3 | 0 | 0 |
+| ConfirmWhitelistTest | 5 | 0 | 0 |
+| DaySlotsTest | 1 | 0 | 0 |
+| LadderTest | 9 | 0 | 0 |
+| MakeCallTest | 2 | 0 | 0 |
+| MatcherTest | 7 | 0 | 0 |
+| MoreWordsTest | 9 | 0 | 0 |
+| PartOfDayTest | 5 | 0 | 0 |
+| RefusalTest | 7 | 0 | 0 |
+| RequestsCsvTest | 2 | 0 | 0 |
+| Round4RefusalTest | 8 | 0 | 0 |
+| SlotsTest | 6 | 0 | 0 |
+| StepTest | 1 | 0 | 0 |
+| TimeAndDaySlotsTest | 3 | 0 | 0 |
+| access.AppNotifTapTest | 2 | 0 | 0 |
+| access.BubbleTest | 3 | 0 | 0 |
+| access.CursorIdleTest | 3 | 0 | 0 |
+| access.CursorPathTest | 11 | 0 | 0 |
+| access.FinderLooseTest | 4 | 0 | 0 |
+| access.FinderTest | 8 | 0 | 0 |
+| access.GuardTest | 8 | 0 | 0 |
+| access.GuideJobTest | 10 | 0 | 0 |
+| access.InkMarksTest | 3 | 0 | 0 |
+| access.MarkShapesTest | 3 | 0 | 0 |
+| access.TapJobTest | 9 | 0 | 0 |
+| check.AiCheckTest | 4 | 0 | 0 |
+| check.ScamCheckTest | 6 | 0 | 0 |
+| check.ScreenVerdictTest | 7 | 0 | 0 |
+| drive.StepPageTest | 4 | 0 | 0 |
+| drive.StepPlannerTest | 10 | 0 | 0 |
+| embed.EmbeddingTest | 8 | 0 | 0 |
+| embed.WordPieceTest | 3 | 0 | 0 |
+| entry.AssistScreenTest | 6 | 0 | 0 |
+| entry.HeadsetKeysTest | 4 | 0 | 0 |
+| entry.HeadsetRouteTest | 4 | 0 | 0 |
+| entry.RecognizerPickTest | 5 | 0 | 0 |
+| entry.ScreenAiTest | 2 | 0 | 0 |
+| entry.ShortcutTest | 3 | 0 | 0 |
+| entry.ShotPromptTest | 1 | 0 | 0 |
+| entry.VoiceBarsTest | 5 | 0 | 0 |
+| entry.VoiceLevelTest | 3 | 0 | 0 |
+| explain.CameraPromptTest | 1 | 0 | 0 |
+| explain.ExplainTourTest | 9 | 0 | 0 |
+| explain.ExplainWordsTest | 3 | 0 | 0 |
+| fix.AppBatteryTest | 6 | 0 | 0 |
+| fix.AppNotifTest | 9 | 0 | 0 |
+| fix.DisplayTest | 4 | 0 | 0 |
+| fix.DoPlansTest | 24 | 0 | 0 |
+| fix.FollowUpTest | 6 | 0 | 0 |
+| fix.NetworkTest | 11 | 0 | 0 |
+| fix.NewFixesTest | 14 | 0 | 0 |
+| fix.NewTasksTest | 8 | 0 | 0 |
+| fix.SoundTest | 13 | 0 | 0 |
+| fix.StorageTest | 10 | 0 | 0 |
+| flow.ActivityLogTest | 8 | 0 | 0 |
+| flow.ActivityLogWordsTest | 3 | 0 | 0 |
+| flow.AskTimeTest | 23 | 0 | 0 |
+| flow.BigButtonsTest | 2 | 0 | 0 |
+| flow.CompoundFlowTest | 8 | 0 | 0 |
+| flow.FlowStopTest | 3 | 0 | 0 |
+| flow.FlowTest | 24 | 0 | 0 |
+| flow.FollowUpFlowTest | 11 | 0 | 0 |
+| flow.FreeAnswerTest | 7 | 0 | 0 |
+| flow.LadderInFlowTest | 4 | 0 | 0 |
+| flow.ManifestTest | 4 | 0 | 0 |
+| flow.OnboardingTest | 9 | 0 | 0 |
+| flow.RamReadoutTest | 2 | 0 | 0 |
+| flow.ReadoutMeterTest | 6 | 0 | 0 |
+| flow.RefusedWiringTest | 3 | 0 | 0 |
+| flow.SpokenUndoTest | 11 | 0 | 0 |
+| flow.TypedInputTest | 4 | 0 | 0 |
+| flow.UndoFlowTest | 10 | 0 | 0 |
+| flow.VerifyPolicyTest | 2 | 0 | 0 |
+| flow.VerifyTimingTest | 5 | 0 | 0 |
+| flow.VoiceClaimsTest | 7 | 0 | 0 |
+| model.CloudAiTest | 3 | 0 | 0 |
+| model.GemmaTest | 8 | 0 | 0 |
+| model.LiteRtTest | 8 | 0 | 0 |
+| model.TokenRateTest | 4 | 0 | 0 |
+| notify.ReadAloudTest | 11 | 0 | 0 |
+| qa.AlarmTimeEdgeTest | 7 | 0 | 0 |
+| qa.ButtonsAndRiskTest | 7 | 0 | 0 |
+| qa.CalendarDayEdgeTest | 7 | 0 | 0 |
+| qa.CompoundEdgeTest | 8 | 0 | 0 |
+| qa.ConfirmEdgeTest | 8 | 0 | 0 |
+| qa.EmptyAndMixedTextTest | 8 | 0 | 0 |
+| qa.MaestroFlowTextTest | 5 | 0 | 0 |
+| qa.NoActionWithoutYesTest | 5 | 0 | 0 |
+| qa.Round3CompoundTest | 9 | 0 | 0 |
+| qa.Round3ConfirmTest | 8 | 0 | 0 |
+| qa.Round3DayTest | 7 | 0 | 0 |
+| qa.Round3TimeTest | 11 | 0 | 0 |
+| qa.Round3TypedInputTest | 5 | 0 | 0 |
+| qa.Round3UndoTest | 11 | 0 | 0 |
+| qa.Round5ConfirmTest | 2 | 0 | 0 |
+| qa.Round5MatcherEdgeTest | 15 | 0 | 0 |
+| qa.Round5SetupScreenLogTest | 14 | 0 | 0 |
+| qa.Round5TrustedReadTest | 10 | 0 | 2 |
+| qa.StepJsonEdgeTest | 4 | 0 | 0 |
+| read.ChunkerTest | 3 | 0 | 0 |
+| read.ReadWordsTest | 1 | 0 | 0 |
+| read.ReaderStateTest | 7 | 0 | 0 |
+| setup.OnboardingGuideWaitsForThePageTest | 2 | 0 | 0 |
+| setup.OnboardingPlanTest | 16 | 0 | 0 |
+| setup.PermissionGuidesTest | 11 | 0 | 0 |
+| setup.SetupItemsTest | 8 | 0 | 0 |
+| trusted.TrustedTest | 11 | 0 | 0 |
+| ui.AskFactsTest | 1 | 0 | 0 |
+| ui.CheckVerdictTest | 3 | 0 | 0 |
+| ui.ComposeWiringTest | 3 | 0 | 0 |
+| ui.EntryRoutingTest | 4 | 0 | 0 |
+| ui.HomeStatusTest | 4 | 0 | 0 |
+| ui.ScreenVerdictSheetTest | 3 | 0 | 0 |
+| ui.ScreenWordsTest | 3 | 0 | 0 |
+| ui.TaskDetailsTest | 3 | 0 | 0 |
+| ui.TrustedAskTest | 2 | 0 | 0 |
+| voice.EarconTest | 2 | 0 | 0 |
+| voice.HoldToTalkTest | 7 | 0 | 0 |
+| voice.LanguagePackTest | 2 | 0 | 0 |
+| voice.ListeningTest | 8 | 0 | 0 |
+| voice.ModelLayoutTest | 13 | 0 | 0 |
+| voice.StopWordsTest | 3 | 0 | 0 |
+| voice.VoiceHelpTest | 5 | 0 | 0 |
+
+
+
 > **Overseer update, 2026-12-18:** `:core:test` gives **534 tests, 0 skipped, 0 failures** (at commit time; 409 after the accessibility work) on `build/prototype-1` (27 for the accessibility tap rules in `core/access`, 10 for phone full in `StorageTest`, 17 for asking only what is missing in `FollowUpTest` and `FollowUpFlowTest`, 6 for late messages in `AppBatteryTest`, 5 for the floating mic and RAM line, 3 for the calendar read-back, 8 for checking the Gemma model's answer in `GemmaTest`, 10 for guided mode in `GuideJobTest`, 4 for the slow mobile network in `NetworkTest`, 5 for voice problems in `VoiceHelpTest`, 14 for doing a task in another app step by step in `StepPlannerTest` and `StepPageTest`, 11 for the gliding pointer in `CursorPathTest`, 9 for the onboarding in `OnboardingTest`, 2 for language packs in `LanguagePackTest`, 13 for explaining the screen and the camera in `ExplainTest`, 8 for the native Gemma engine's messages and model file in `LiteRtTest`), and `:appcheck:compileKotlin` passes against android-all 16 (API 36) with the accessibility service, the side key, the Quick Settings tile and the phone-full recipe and the Gemma 4 E2B engine (compiled against stand-ins for LiteRT-LM, which is on Google's blocked Maven) and the redesigned home and first-run screens (ui/Kit.kt, docs/UI_REDESIGN.md) in. The cloud APK leaves the Gemma engine out and picks with keywords. A debug APK was built with `tools/apk-nosdk/build.sh` (dx and Ubuntu's aapt2, signed, no INTERNET permission); it has not been installed or run anywhere.
 >
 > **Overseer update, 2026-12-17 (after this report):** the matcher and app builders fixed all 13 round-3 bugs and the reviewer's B6 to B10 (docs/REVIEW_candidate-1c.md, -1d.md: PASS WITH FIXES). Every recipe now waits for a yes, and a yes is a whitelist. On `build/prototype-1` at the commit that carries this note, `:core:test` gives **382 tests, 0 skipped, 0 failures**, and `tests/requests.csv` gives 91/92 (98.9%; the miss is en-20). The bug list below is the record of what this round found, not what is open now.

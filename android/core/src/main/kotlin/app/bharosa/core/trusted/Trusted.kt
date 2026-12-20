@@ -22,13 +22,16 @@ enum class Relation(val say: Words, val words: List<String>) {
     SON(Words("son", "बेटा", "అబ్బాయి"), listOf("son", "beta", "bete", "betaa", "बेटा", "बेटे", "पुत्र", "putra",
         "అబ్బాయి", "కొడుకు", "కుమారుడు", "abbayi", "abbaayi", "abbayini", "koduku", "kodukuni", "kumarudu")),
     DAUGHTER(Words("daughter", "बेटी", "అమ్మాయి"), listOf("daughter", "beti", "betiya", "बेटी", "बिटिया", "पुत्री",
-        "అమ్మాయి", "కూతురు", "కుమార్తె", "ammayi", "ammaayi", "ammayini", "kuthuru", "kooturu", "kumarte")),
+        "అమ్మాయి", "కూతురు", "కుమార్తె", "ammayi", "ammaayi", "ammayini", "kuthuru", "kooturu", "kumarte",
+        // Telugu changes the stem's end before -ki/-ni: కూతురికి, kuthurini.
+        "కూతుర", "kuthur", "kootur")),
     WIFE(Words("wife", "पत्नी", "భార్య"), listOf("wife", "patni", "biwi", "bibi", "पत्नी", "बीवी", "घरवाली", "gharwali", "భార్య", "bharya", "aavida")),
     HUSBAND(Words("husband", "पति", "భర్త"), listOf("husband", "pati", "पति", "घरवाले", "gharwale", "భర్త", "bhartha", "bharta")),
     GRANDCHILD(Words("grandchild", "पोता या पोती", "మనవడు లేదా మనవరాలు"), listOf("grandson", "granddaughter", "grandchild", "pota", "poti",
-        "nati", "natin", "पोता", "पोती", "नाती", "नातिन", "మనవడు", "మనవరాలు", "manavadu", "manavaralu", "manavaraalu")),
+        "nati", "natin", "पोता", "पोती", "नाती", "नातिन", "మనవడు", "మనవరాలు", "manavadu", "manavaralu", "manavaraalu",
+        "మనవడ", "మనవరాల", "manavad", "manavaral")),
     BROTHER(Words("brother", "भाई", "అన్న లేదా తమ్ముడు"), listOf("brother", "bhai", "bhaiya", "भाई", "भैया", "అన్న", "అన్నయ్య", "తమ్ముడు",
-        "anna", "annayya", "thammudu", "tammudu")),
+        "anna", "annayya", "thammudu", "tammudu", "తమ్ముడ", "thammud", "tammud")),
     SISTER(Words("sister", "बहन", "అక్క లేదా చెల్లి"), listOf("sister", "behen", "bahen", "bahan", "didi", "बहन", "दीदी", "అక్క", "చెల్లి",
         "చెల్లెలు", "akka", "chelli", "chellelu")),
     FRIEND(Words("friend", "दोस्त", "స్నేహితుడు"), listOf("friend", "dost", "dosth", "mitra", "दोस्त", "मित्र", "सहेली", "saheli",
@@ -38,6 +41,8 @@ enum class Relation(val say: Words, val words: List<String>) {
     OTHER(Words("someone you trust", "भरोसेमंद व्यक्ति", "నమ్మకమైన వ్యక్తి"), emptyList());
 
     companion object {
+        private val ROMAN_ENDINGS = setOf("ki", "ku", "ni", "nu", "tho")
+
         /** The relation a word in a contact's name or a sentence names, or null. "Ravi Son", "Beta", "అమ్మాయి" all count. */
         fun inText(text: String): Relation? {
             val tokens = Matcher.normalize(text).split(' ').filter { it.isNotEmpty() }
@@ -47,9 +52,14 @@ enum class Relation(val say: Words, val words: List<String>) {
         private fun hit(tokens: List<String>, w: String): Boolean {
             val ws = w.split(' ')
             if (ws.size > 1) return (0..tokens.size - ws.size).any { tokens.subList(it, it + ws.size) == ws }
-            // Telugu adds endings to the word ("అబ్బాయిని", "కొడుకుకి"); Hindi and English do not, so they match whole.
+            // Telugu adds endings to the word ("అబ్బాయిని", "కొడుకుకి"), in Roman letters too ("abbayiki",
+            // "kodukuni"); English adds a plural "s" ("ask my sons"). Short Roman words take only those endings.
             val telugu = w.any { it in '\u0C00'..'\u0C7F' }
-            return tokens.any { it == w || (telugu && w.length >= 3 && it.startsWith(w)) }
+            val roman = w.all { it.code < 128 }
+            return tokens.any {
+                it == w || (telugu && w.length >= 3 && it.startsWith(w)) ||
+                    (roman && (it == w + "s" || (w.length >= 5 && it.startsWith(w)) || (w.length >= 4 && it.removePrefix(w) in ROMAN_ENDINGS && it.startsWith(w))))
+            }
         }
     }
 }
@@ -185,6 +195,8 @@ object TrustedAsk {
 
     /** True when the sentence asks to check with someone. Needs an ask word and someone to ask. */
     fun isAsk(text: String, list: TrustedList): Boolean {
+        // "Don't ask my son", "beta se mat poocho": no wins, nothing is prepared.
+        if (app.bharosa.core.match.Negation.saysDont(text)) return false
         val n = " " + Matcher.normalize(text) + " "
         if (ASK.none { phraseIn(n, it) || teluguStem(n, it) }) return false
         return ELSE.any { phraseIn(n, it) } || ANYONE.any { phraseIn(n, it) } || Relation.inText(text) != null || byName(text, list) != null

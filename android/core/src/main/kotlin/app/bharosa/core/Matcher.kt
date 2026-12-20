@@ -367,6 +367,7 @@ object Matcher {
                     else -> true
                 }
             }
+            .let { app.bharosa.core.match.MoreWords.sameRequest(it, norm) }
         if (anchored.size >= 2) {
             // Two requests in one clause: each refusal or opposite goes to the
             // request whose words are nearest it.
@@ -450,7 +451,8 @@ object Matcher {
     /** English verbs that make "don't"/"never" a refusal: "don't turn on", not "calls don't ring". */
     private val actionVerbs = n(listOf("turn", "switch", "set", "put", "increase", "raise", "change", "open", "start",
         "make", "add", "remind", "wake", "show", "take", "navigate", "go", "keep", "do", "touch", "use", "give",
-        "play", "fix", "enable", "disable", "want", "need", "bother", "mind", "light", "book", "schedule", "create"))
+        "play", "fix", "enable", "disable", "want", "need", "bother", "mind", "light", "book", "schedule", "create",
+        "call", "dial"))
 
     /** Refusals said after the thing refused: "torch mat jalao", "torch vaddu", "torch nahi chahiye". // needs native check */
     private val refuseAfter = n(listOf("mat", "मत", "vaddu", "voddu", "vaddandi", "వద్దు", "వద్దండి", "వద్దండీ",

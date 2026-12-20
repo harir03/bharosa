@@ -164,3 +164,27 @@ hi-r-66,hi,aaj calendar mein kya hai,CALENDAR_TODAY,day=TODAY
 hi-66,hi,आज कैलेंडर में क्या है,CALENDAR_TODAY,day=TODAY
 te-66,te,ఈరోజు క్యాలెండర్ లో ఏమి ఉంది,CALENDAR_TODAY,day=TODAY
 te-r-66,te,repu calendar lo emi undi cheppu,CALENDAR_TODAY,day=TOMORROW
+# Tester round 5 (20 Dec): a Roman Telugu row for each new recipe that had none, Hindi and Telugu rows for the edge
+# cases fixed in this round (a reminder is one request, timer halves, Telugu relation stems), and refusals of the new Do
+# recipes, which must start nothing (NONE). Written by the tester, not native speakers: NEEDS A NATIVE SPEAKER CHECK.
+te-r-52,te,whatsapp lo naa mic pani cheyyatledu,MIC_BLOCKED,app=WhatsApp
+te-r-54,te,camera pani cheyyatledu,CAMERA_BLOCKED,
+te-r-55,te,screen tiragatledu,ROTATE_STUCK,want=rotate
+te-r-56,te,screen malli malli tirugutundi,ROTATE_STUCK,want=still
+te-r-57,te,keyboard telugu lo kavali,KEYBOARD_LANGUAGE,lang=te
+te-r-60,te,repu 5 ki bill kattamani gurthu cheyyi,REMINDER,what=bill kattamani;hour=5;day=TOMORROW
+en-68,en,Remind me at 12 pm to take my bag,REMINDER,what=take my bag;hour=12;minute=0
+en-69,en,Set a timer for 2 and a half minutes,TIMER,minutes=2;seconds=30
+hi-r-68,hi,dedh ghante ka timer lagao,TIMER,minutes=90
+hi-68,hi,आधे घंटे का टाइमर लगाओ,TIMER,minutes=30
+te-68,te,అర గంట టైమర్ పెట్టు,TIMER,minutes=30
+te-r-68,te,okatinnara ganta timer pettu,TIMER,minutes=90
+te-69,te,మా కూతురికి ఫోన్ చేయి,CALL_FAMILY,relation=daughter
+te-r-69,te,kodukuki call cheyyi,CALL_FAMILY,relation=son
+hi-69,hi,बेटे को फोन लगाओ,CALL_FAMILY,relation=son
+en-70,en,Don't call my son,NONE,
+hi-r-70,hi,beta ko phone mat karo,NONE,
+te-r-70,te,abbayiki call cheyyaku,NONE,
+en-71,en,Don't open WhatsApp,NONE,
+hi-r-71,hi,whatsapp mat kholo,NONE,
+hi-72,hi,टाइमर मत लगाओ,NONE,

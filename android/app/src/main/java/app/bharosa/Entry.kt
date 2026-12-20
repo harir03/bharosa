@@ -57,7 +57,7 @@ object Entry {
     /** Keeps what the assistant read of the screen, for the checks; replaces the one before. */
     fun keepScreen(read: ScreenRead?, jpeg: ByteArray?) {
         screen = read
-        shot = if (read?.privateScreen == true) null else jpeg
+        shot = if (read?.privateScreen == true || read?.pictureOk == false) null else jpeg
         screenAt = SystemClock.elapsedRealtime()
     }
 

@@ -31,7 +31,17 @@ data class AssistNode(
 )
 
 /** What the assistant read: the app's package, its words for the checks, and whether it was a private screen. */
-data class ScreenRead(val pkg: String, val text: String?, val privateScreen: Boolean)
+data class ScreenRead(
+    val pkg: String,
+    val text: String?,
+    val privateScreen: Boolean,
+    /**
+     * A picture of the screen may be kept: false on a private screen, and on one
+     * that shows an OTP, PIN, card or password label (core Guard), like the
+     * accessibility path, whose words are still read for the scam check.
+     */
+    val pictureOk: Boolean = !privateScreen,
+)
 
 object AssistScreen {
     /** A view tree this deep is cut off (assist trees are a few hundred views). */
@@ -78,7 +88,8 @@ object AssistScreen {
         val screen = toScreen(pkg, nodes)
         val private = screen.nodes.any { it.visible && it.password }
         val text = if (private) null else ScamCheck.textOf(screen)
-        return ScreenRead(pkg, text, privateScreen = private)
+        val shows = screen.nodes.any { it.visible && Guard.private(it.label) }
+        return ScreenRead(pkg, text, privateScreen = private, pictureOk = !private && !shows)
     }
 }
 

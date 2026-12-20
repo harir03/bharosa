@@ -326,7 +326,7 @@ class SetupRunner(
             items.finished(SetupId.GEMMA, false, FailReason.UNKNOWN, now)
             return
         }
-        items.progress(SetupId.GEMMA, done, total.takeIf { it > 0 })
+        items.progress(SetupId.GEMMA, done, total.takeIf { it > 0 }, now)
         val end = GemmaDownload.end(status.toInt(), reason.toInt()) ?: return
         prefs.edit().remove(KEY_DL).apply()
         if (!end.first) { partial().delete(); items.finished(SetupId.GEMMA, false, end.second, now); return }
