@@ -152,6 +152,8 @@ object ReadWords {
     fun isReadAsk(text: String): Boolean {
         val norm = Matcher.normalize(text)
         if (norm.split(' ').size > MAX_WORDS) return false
+        // "Don't read this", "mat padho": no wins.
+        if (app.bharosa.core.match.Negation.saysDont(text)) return false
         val n = " $norm "
         return WORDS.any { n.contains(" $it ") }
     }

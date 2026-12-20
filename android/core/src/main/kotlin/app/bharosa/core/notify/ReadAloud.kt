@@ -40,8 +40,14 @@ object ReadAloud {
         "do not share", "don'?t share", "never share", "login", "log in", "sign in", "security key",
         "ओटीपी", "कोड", "पिन", "पासवर्ड", "सत्यापन", "शेयर न करें", "किसी को न बताएं",
         "ఓటీపీ", "కోడ్", "పిన్", "పాస్‌వర్డ్", "పాస్వర్డ్", "ధృవీకరణ", "ఎవరితోనూ పంచుకోవద్దు")
-    /** A 4 to 8 digit number on its own, the shape of a code (a year like 2026 is not one). */
-    private val CODE_SHAPE = Regex("(?<![\\d₹.,/:-])(?!(?:19|20)\\d\\d(?!\\d))\\d{4,8}(?![\\d.,/:-])")
+    /** A 4 to 8 digit number on its own, in any script (४५६७, ౪౫౬౭), the shape of a code (a year like 2026 is not one). */
+    private val CODE_SHAPE = Regex("(?<![\\p{Nd}₹.,/:-])(?!(?:19|20)\\d\\d(?!\\p{Nd}))\\p{Nd}{4,8}(?!\\p{Nd}|[.,/:-]\\p{Nd})")
+    /**
+     * What [hideCodes] hides once the text talks of a code: any 4 to 8 digit
+     * number, also after a letter and dash ("G-482913"), and codes split by
+     * spaces or dashes ("482-913", "48 29 13").
+     */
+    private val CODE_MASK = Regex("(?<![\\p{Nd}₹.,])\\p{Nd}{4,8}(?!\\p{Nd}|[.,]\\p{Nd})|(?<![\\p{Nd}₹.,])\\p{Nd}{2,4}(?:[ -]\\p{Nd}{2,4}){1,3}(?!\\p{Nd}|[.,]\\p{Nd})")
     private val MONEY = rx("debited", "credited", "\\ba/?c\\b", "account no", "acct", "\\bupi\\b", "\\bimps\\b", "\\bneft\\b", "\\brtgs\\b", "\\btxn\\b",
         "transaction", "avl bal", "available balance", "\\bbalance\\b", "\\bemi\\b", "\\bloan\\b", "credit card", "debit card", "net ?banking",
         "\\bbank\\b", "payment", "\\bpaid\\b", "₹", "\\brs\\.? ?\\d", "\\binr\\b",
@@ -58,7 +64,7 @@ object ReadAloud {
      * password, every code-shaped number in it is said as [hidden] instead, so a
      * code is never read out. Other text is left as it is.
      */
-    fun hideCodes(text: String, hidden: String): String = if (CODE.containsMatchIn(text)) CODE_SHAPE.replace(text, hidden) else text
+    fun hideCodes(text: String, hidden: String): String = if (CODE.containsMatchIn(text)) CODE_MASK.replace(text, hidden) else text
     fun isMoney(text: String): Boolean = MONEY.containsMatchIn(text)
     fun isBusinessSender(sender: String): Boolean = BUSINESS.matches(sender.trim())
 
