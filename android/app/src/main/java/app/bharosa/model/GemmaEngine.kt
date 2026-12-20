@@ -51,6 +51,15 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
     @Volatile private var vision = false
     override val sees get() = engine != null && vision
 
+    /**
+     * One call into the engine at a time (review, 20 Dec): the screen check asks
+     * from its own threads (access/ScreenCheck) while a screen's model thread may
+     * ask, load or close, and LiteRT-LM's Engine is not documented as safe for
+     * that; a close during an ask would free the native engine under it. Same
+     * rule as NativeGemmaEngine's lock.
+     */
+    private val lock = Any()
+
     /** LiteRT-LM's Kotlin API hands back the reply text only, so the token count is TokenCount's estimate. */
     @Volatile override var lastRate: app.bharosa.core.model.TokenRate? = null; private set
 
@@ -62,7 +71,9 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
         return out
     }
 
-    override fun load(): Boolean {
+    override fun load(): Boolean = synchronized(lock) { loadLocked() }
+
+    private fun loadLocked(): Boolean {
         if (engine != null) return true
         val f = file
         val path = if (f.isFile) f.path else {
@@ -91,7 +102,7 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
         return false
     }
 
-    override fun ask(text: String): String? {
+    override fun ask(text: String): String? = synchronized(lock) {
         val e = engine ?: return null
         return try {
             e.createConversation(ConversationConfig(
@@ -108,7 +119,7 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
         }
     }
 
-    override fun askWith(system: String, user: String, schema: String, maxTokens: Int): String? {
+    override fun askWith(system: String, user: String, schema: String, maxTokens: Int): String? = synchronized(lock) {
         val e = engine ?: return null
         return try {
             e.createConversation(ConversationConfig(
@@ -130,7 +141,7 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
      * Content) at Message.kt:147 define it, sent with Conversation.sendMessage(contents, …,
      * maxOutputToken, …) at Conversation.kt:216-226 (79938c8).
      */
-    override fun askImage(system: String, user: String, jpeg: ByteArray, maxTokens: Int): String? {
+    override fun askImage(system: String, user: String, jpeg: ByteArray, maxTokens: Int): String? = synchronized(lock) {
         val e = engine ?: return null
         if (!vision) return null
         return try {
@@ -145,7 +156,7 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
         }
     }
 
-    override fun close() {
+    override fun close() = synchronized(lock) {
         engine?.close(); engine = null; vision = false; status = "not loaded"
         picked?.close(); picked = null
     }
