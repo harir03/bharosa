@@ -17,7 +17,7 @@ const LABEL = { heard: "Heard", pick: "Picked", read: "Read the phone", ask: "As
 // Spoken lines are copied from the app's Kotlin source (core/fix/Sound.kt,
 // AppNotif.kt, DoPlans.kt on build/prototype-1). Readout lines follow the
 // app's own readout format. Timings are illustrative, not phone measurements.
-const SCENARIOS: { id: string; title: string; steps: Step[] }[] = [
+export const SCENARIOS: { id: string; title: string; steps: Step[] }[] = [
   {
     id: "calls",
     title: "Calls aren't ringing",

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 type Row = [string, Status, string]
 
 // Rows summarised from docs/FEATURE_CHECKLIST.md on build/prototype-1 (0518da3).
-const GROUPS: { title: string; rows: Row[] }[] = [
+export const GROUPS: { title: string; rows: Row[] }[] = [
   {
     title: "Fix the phone",
     rows: [

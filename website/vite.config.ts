@@ -12,11 +12,12 @@ const apkPath = path.resolve(__dirname, "public/bharosa-debug.apk")
 let apk = { url: "", bytes: 0, sha256: "" }
 if (fs.existsSync(apkPath)) {
   const buf = fs.readFileSync(apkPath)
-  apk = { url: "/bharosa-debug.apk", bytes: buf.length, sha256: crypto.createHash("sha256").update(buf).digest("hex") }
+  apk = { url: (process.env.SITE_BASE ?? "/") + "bharosa-debug.apk", bytes: buf.length, sha256: crypto.createHash("sha256").update(buf).digest("hex") }
 }
 if (process.env.VITE_APK_URL) apk.url = process.env.VITE_APK_URL
 
 export default defineConfig({
+  base: process.env.SITE_BASE ?? "/",
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
   define: { __APK__: JSON.stringify(apk) },
