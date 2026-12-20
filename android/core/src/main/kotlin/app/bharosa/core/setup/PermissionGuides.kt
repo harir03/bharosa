@@ -69,6 +69,7 @@ object PermissionGuides {
             CONFIRM,
         ),
         inPackages = PAGES,
+        waitForPage = true,
         done = done(PlanWords.title(PlanStep.DND)),
     )
 
@@ -87,6 +88,7 @@ object PermissionGuides {
                 "'సిస్టమ్ సెట్టింగ్‌లను సవరించడాన్ని అనుమతించు' ఆన్ చేయండి."), wantChecked = true),   // needs native check
         ),
         inPackages = PAGES,
+        waitForPage = true,
         done = done(PlanWords.title(PlanStep.WRITE_SETTINGS)),
     )
 
@@ -105,6 +107,7 @@ object PermissionGuides {
             CONFIRM,
         ),
         inPackages = PAGES,
+        waitForPage = true,
         done = done(PlanWords.title(PlanStep.NOTIFICATION_LISTENER)),
     )
 
@@ -123,6 +126,7 @@ object PermissionGuides {
                 "'ఇతర యాప్‌ల పైన చూపడానికి అనుమతించు' ఆన్ చేయండి."), wantChecked = true),   // needs native check
         ),
         inPackages = PAGES,
+        waitForPage = true,
         done = done(PlanWords.title(PlanStep.OVERLAY)),
     )
 
@@ -134,12 +138,13 @@ object PermissionGuides {
     fun battery() = GuideWant(
         steps = listOf(CONFIRM),
         inPackages = PAGES,
+        waitForPage = true,
         done = done(PlanWords.title(PlanStep.BATTERY)),
     )
 
     /** Fallback: App info > App battery usage > Unrestricted, the same path the messages-late fix guides (fix/AppBattery). */
     fun batteryAppInfo(appName: String) = app.bharosa.core.fix.AppBattery.guideWant(
-        app.bharosa.core.fix.AppBatteryState(OWN_PACKAGE, appName, installed = true, ignoringBatteryOptimizations = false))
+        app.bharosa.core.fix.AppBatteryState(OWN_PACKAGE, appName, installed = true, ignoringBatteryOptimizations = false)).copy(waitForPage = true)
 
     const val OWN_PACKAGE = "app.bharosa"
 
@@ -163,6 +168,7 @@ object PermissionGuides {
         inPackages = app.bharosa.core.access.Guard.PERMISSION_DIALOG_PACKAGES,
         done = done(PlanWords.title(PlanWords.stepOf(p))),
         pointInPermissionDialog = true,
+        waitForPage = true,
     )
 
     /** Android stopped showing the dialog ("don't ask again"): App info > Permissions > the permission > Allow. */
@@ -181,6 +187,7 @@ object PermissionGuides {
                 GuideStep(allowOption, Tri("Choose 'Allow'.", "'अनुमति दें' चुनिए।", "'అనుమతించు' ఎంచుకోండి."), wantChecked = true, whole = true), // needs native check
             ),
             inPackages = PAGES,
+            waitForPage = true,
             done = done(name),
         )
     }

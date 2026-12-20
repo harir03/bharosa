@@ -139,3 +139,23 @@ class PermissionGuidesTest {
         }
     }
 }
+
+class OnboardingGuideWaitsForThePageTest {
+    private val own = Screen(Guard.OWN_PACKAGE, WindowKind.APP, false, true, listOf(Node(text = "Bharosa", box = Box(0, 0, 10, 10))))
+
+    @Test fun bharosaStillInFrontBeforeThePageOpensIsAWaitNotAnEnd() {
+        for (s in PlanStep.entries) {
+            val w = PermissionGuides.forStep(s, "Bharosa") ?: continue
+            assertTrue(w.waitForPage, "$s")
+            val g = GuideJob(w, 0)
+            assertIs<GuideNext.Wait>(g.onScreen(own, 10), "$s")
+        }
+        assertTrue(PermissionGuides.batteryAppInfo("Bharosa").waitForPage)
+    }
+
+    @Test fun afterAStepShowedBackInBharosaEndsTheGuide() {
+        val g = GuideJob(PermissionGuides.dialog(Perm.MIC), 0)
+        g.onScreen(page(DIALOG, "Allow?", "While using the app" to null), 5)
+        assertEquals(GuideEnd.LEFT, assertIs<GuideNext.End>(g.onScreen(own, 10)).end)
+    }
+}

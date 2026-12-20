@@ -42,6 +42,12 @@ data class GuideWant(
      * Still never a press (the guide has none) and never in installers or system UI.
      */
     val pointInPermissionDialog: Boolean = false,
+    /**
+     * The guide is armed just before the page opens: until a step has shown,
+     * Bharosa's own screen means "not open yet" (wait), not "the person went
+     * back" (stop). Used by onboarding, where the page or dialog opens a moment later.
+     */
+    val waitForPage: Boolean = false,
 ) {
     init { require(steps.isNotEmpty()) { "a guide needs a step" } }
 }
@@ -89,6 +95,7 @@ class GuideJob(val want: GuideWant, startMs: Long, private val limitMs: Long = L
         if (over) return GuideNext.Wait
         if (nowMs > deadline) return finish(GuideEnd.TIMED_OUT, "no change in ${limitMs / 1000} s")
         Guard.refuse(s, want.pointInPermissionDialog)?.let { r ->
+            if (r == Refusal.OWN_APP && shown < 0 && want.waitForPage) return GuideNext.Wait
             return if (r == Refusal.OWN_APP) finish(GuideEnd.LEFT, "the person went back to Bharosa")
             else finish(GuideEnd.REFUSED, r.readout)
         }
