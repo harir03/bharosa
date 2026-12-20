@@ -219,7 +219,37 @@ class BharosaAccess : AccessibilityService() {
         }
     }
 
+    /**
+     * Screen off: everything over other apps comes down at once (the check sheet, a trusted
+     * person's reply, the task bar, the guide's marks, the floating mic) and any job, tour or
+     * guide stops, because Android draws accessibility windows over the lock screen. Unlocked:
+     * the floating mic comes back. Review 20 Dec ("nothing shows over a locked phone").
+     */
+    private val lockWatch = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: Intent?) {
+            when (i?.action) {
+                Intent.ACTION_SCREEN_OFF -> screenOff()
+                // Unlocked, or the screen on with no lock set: the floating mic again (MicBubble.show checks the lock).
+                Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON -> if (job == null && guide == null && runner == null) bubble?.show()
+            }
+        }
+    }
+
+    internal fun screenOff() {
+        runner?.stop(null)
+        explainer?.stop(null)
+        checker?.stop(); checker = null
+        cancel(); hush()
+        overApp.sheet.hide()
+        overlay?.hide()
+        bubble?.hide()
+    }
+
     override fun onServiceConnected() {
+        try {
+            val f = android.content.IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_SCREEN_ON) }
+            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(lockWatch, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(lockWatch, f)
+        } catch (_: RuntimeException) { }
         running = this; overlay = Overlay(this); bubble = MicBubble(this).also { it.show() }
         tts = TextToSpeech(this) { st ->
             ttsReady = st == TextToSpeech.SUCCESS
@@ -235,6 +265,7 @@ class BharosaAccess : AccessibilityService() {
     override fun onInterrupt() { job?.let { handle(it.touched()) }; tts?.stop() }
 
     private fun stopAll() {
+        try { unregisterReceiver(lockWatch) } catch (_: RuntimeException) { }
         main.removeCallbacksAndMessages(null)
         runner?.stop(null); runner = null
         explainer?.stop(null); explainer = null; frontSnap = null

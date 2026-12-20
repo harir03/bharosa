@@ -103,6 +103,11 @@ class PaperCardView(ctx: Context, private val paper: PaperPaint, private var bui
     var card: Card? = null; private set
     private var down: String? = null
     private val pressed = Paint().apply { color = 0x26121211 }
+    /** When each button came to its place on the screen: a touch on one that just appeared or moved is not a press (core HitAges). */
+    private val ages = app.bharosa.core.overlay.HitAges()
+    /** The window's place on the screen, px ([placed]). */
+    private var originX = 0
+    private var originY = 0
 
     init { isClickable = true; isFocusable = false }
 
@@ -115,6 +120,22 @@ class PaperCardView(ctx: Context, private val paper: PaperPaint, private var bui
         card = c
         contentDescription = c.say
         setMeasuredDimension((c.w * d).toInt().coerceAtMost(wPx).coerceAtLeast(1), (c.h * d).toInt() + 1)
+    }
+
+    /** The window holding this view was put at ([x], [y]) px on the screen (OverWindow.show). */
+    fun placed(x: Int, y: Int) { originX = x; originY = y; reAge() }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        reAge()
+    }
+
+    private fun reAge() {
+        val k = card ?: return
+        val loc = IntArray(2)
+        try { getLocationInWindow(loc) } catch (_: RuntimeException) { }
+        val ox = (originX + loc[0]) / d; val oy = (originY + loc[1]) / d
+        ages.update(k.hits.map { it.copy(l = it.l + ox, t = it.t + oy, r = it.r + ox, b = it.b + oy) }, android.os.SystemClock.uptimeMillis())
     }
 
     override fun onDraw(c: Canvas) {
@@ -130,7 +151,8 @@ class PaperCardView(ctx: Context, private val paper: PaperPaint, private var bui
         val k = card ?: return false
         val id = k.hitAt(e.x / d, e.y / d)
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { down = id; invalidate(); return id != null || isClickable }
+            // A button that only just appeared or moved under the finger is not pressed by this touch (review 20 Dec).
+            MotionEvent.ACTION_DOWN -> { down = id?.takeIf { ages.pressable(it, e.eventTime) }; invalidate(); return id != null || isClickable }
             MotionEvent.ACTION_MOVE -> if (id != down) { down = null; invalidate() }
             MotionEvent.ACTION_UP -> { val hit = down; down = null; invalidate(); if (hit != null && hit == id) press(hit) }
             MotionEvent.ACTION_CANCEL -> { down = null; invalidate() }
@@ -188,8 +210,13 @@ class OverWindow(private val ctx: Context) {
 
     val shown get() = view != null
 
-    /** Shows [v] (or moves it) at [x], [y] px from the screen's top left; [w] and [h] are px or MATCH/WRAP. */
+    /**
+     * Shows [v] (or moves it) at [x], [y] px from the screen's top left; [w] and [h] are px or MATCH/WRAP.
+     * Never over a locked phone or a dark screen (accessibility windows draw over the lock screen):
+     * then nothing shows and it is false (review 20 Dec).
+     */
     fun show(v: View, x: Int, y: Int, touchable: Boolean, w: Int = WindowManager.LayoutParams.WRAP_CONTENT, h: Int = WindowManager.LayoutParams.WRAP_CONTENT): Boolean {
+        if (ScreenLock.lockedOrDark(ctx)) { hide(); return false }
         val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             (if (touchable) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         val p = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT).apply {
@@ -197,6 +224,7 @@ class OverWindow(private val ctx: Context) {
         }
         return try {
             if (view === v) wm.updateViewLayout(v, p) else { hide(); wm.addView(v, p); view = v }
+            (v as? PaperCardView)?.placed(x, y)
             lp = p; true
         } catch (_: RuntimeException) { view = null; false }
     }
@@ -220,4 +248,18 @@ class OverWindow(private val ctx: Context) {
     fun topInset(): Int = try {
         wm.currentWindowMetrics.windowInsets.getInsets(android.view.WindowInsets.Type.statusBars()).top
     } catch (_: Throwable) { (24 * ctx.resources.displayMetrics.density).toInt() }
+}
+
+/**
+ * The phone is locked or its screen is off. Bharosa's windows over other apps
+ * are accessibility windows, which Android draws over the lock screen too, so
+ * none is shown then, and the service takes them all down when the screen goes
+ * off (BharosaAccess.screenOff). Review 20 Dec.
+ */
+object ScreenLock {
+    fun lockedOrDark(ctx: Context): Boolean = try {
+        val kg = ctx.getSystemService(android.app.KeyguardManager::class.java)
+        val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+        kg?.isKeyguardLocked == true || pm?.isInteractive == false
+    } catch (_: RuntimeException) { false }
 }

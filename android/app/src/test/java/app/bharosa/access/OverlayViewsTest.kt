@@ -14,11 +14,13 @@ import app.bharosa.core.check.ScreenJudge
 import app.bharosa.core.overlay.Btn
 import app.bharosa.core.overlay.CheckViews
 import app.bharosa.core.overlay.Face
+import app.bharosa.core.overlay.HitAges
 import app.bharosa.core.overlay.OverlayCards
 import app.bharosa.core.overlay.Who
 import app.bharosa.core.trusted.AskRecord
 import app.bharosa.trusted.TrustedStore
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -26,7 +28,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 
 /** The draft 4 overlay views on Android: fonts found, cards measured and drawn, buttons pressed by touch and by a screen reader. */
 @RunWith(RobolectricTestRunner::class)
@@ -45,7 +49,15 @@ class OverlayViewsTest {
         v.layout(0, 0, v.measuredWidth, v.measuredHeight)
     }
 
+    /** A deliberate tap: the card has been on the screen a moment (core HitAges). */
     private fun tap(v: View, x: Float, y: Float) {
+        settle()
+        tapNow(v, x, y)
+    }
+
+    private fun settle() = shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(HitAges.SETTLE_MS + 100))
+
+    private fun tapNow(v: View, x: Float, y: Float) {
         val t = SystemClock.uptimeMillis()
         v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0))
         v.dispatchTouchEvent(MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_UP, x, y, 0))
@@ -94,9 +106,51 @@ class OverlayViewsTest {
         }
     }
 
+    /** Review 20 Dec: "Do it" appearing where "Speak" was is not pressed by a tap already on its way. */
+    @Test fun a_button_that_just_appeared_under_the_finger_is_not_pressed() {
+        val paper = PaperPaint(app)
+        val d = app.resources.displayMetrics.density
+        val pressed = mutableListOf<String>()
+        val speak = listOf(Btn("speak", "Speak", Btn.Style.BLUE), Btn("skip", "Skip"), Btn("stop", "Stop", Btn.Style.INK))
+        val doIt = listOf(Btn("do", "Do it", Btn.Style.BLUE), Btn("skip", "Skip"), Btn("stop", "Stop", Btn.Style.INK))
+        val v = PaperCardView(app, paper, { w -> OverlayCards.caption(paper, w, "TASK", "Thinking", speak) }) { pressed += it }
+        laidOut(v, (336 * d).toInt())
+        settle()
+        v.update { w -> OverlayCards.caption(paper, w, "TASK", "Tap Search. Press Do it.", doIt) }
+        laidOut(v, (336 * d).toInt())
+        val doHit = v.card!!.hits.first { it.id == "do" }
+        val stopHit = v.card!!.hits.first { it.id == "stop" }
+        tapNow(v, (doHit.l + 5) * d, (doHit.t + 5) * d)
+        assertEquals(emptyList<String>(), pressed)               // Do it had only just taken Speak's place
+        tapNow(v, (stopHit.l + 5) * d, (stopHit.t + 5) * d)
+        assertEquals(listOf("stop"), pressed)                    // Stop did not move: pressed at once
+        tap(v, (doHit.l + 5) * d, (doHit.t + 5) * d)
+        assertEquals(listOf("stop", "do"), pressed)              // a moment later, Do it is a press
+    }
+
+    /** Review 20 Dec: nothing of Bharosa's shows over a locked phone or a dark screen. */
+    @Test fun no_window_over_a_locked_phone_or_a_dark_screen() {
+        val paper = PaperPaint(app)
+        val v = PaperCardView(app, paper, { w -> OverlayCards.caption(paper, w, "BHAROSA", "Hello", emptyList()) })
+        val win = OverWindow(app)
+        assertTrue(win.show(v, 0, 0, touchable = true))
+        win.hide()
+        val kg = shadowOf(app.getSystemService(android.app.KeyguardManager::class.java))
+        kg.setKeyguardLocked(true)
+        assertFalse(win.show(v, 0, 0, touchable = true))
+        assertFalse(win.shown)
+        kg.setKeyguardLocked(false)
+        val pm = shadowOf(app.getSystemService(android.os.PowerManager::class.java))
+        pm.turnScreenOn(false)
+        assertFalse(win.show(v, 0, 0, touchable = true))
+        assertTrue(ScreenLock.lockedOrDark(app))
+        pm.turnScreenOn(true)
+        assertFalse(ScreenLock.lockedOrDark(app))
+    }
+
     @Test fun the_last_ask_is_kept_for_the_reply() {
         val store = TrustedStore(app)
-        val r = AskRecord("Ravi", "SON", "+919876543210", "com.whatsapp", 123L)
+        val r = AskRecord("Ravi", "SON", "+919876543210", "com.whatsapp", 123L, via = "com.whatsapp")
         store.saveAsk(r)
         assertEquals(r, store.lastAsk())
         assertNotNull(store.lastAsk())

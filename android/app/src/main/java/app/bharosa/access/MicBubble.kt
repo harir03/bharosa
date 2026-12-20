@@ -62,6 +62,8 @@ class MicBubble(private val ctx: Context) {
     @SuppressLint("ClickableViewAccessibility")
     fun show() {
         if (dismissed || view != null) return
+        // Never over a locked phone or a dark screen; the service shows it again on unlock (review 20 Dec).
+        if (ScreenLock.lockedOrDark(ctx)) return
         val f = Face(ctx, paper)
         val p = WindowManager.LayoutParams(size, size,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,

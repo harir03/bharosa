@@ -286,6 +286,8 @@ class Overlay(private val ctx: Context) {
      */
     fun show(pill: String, ring: Box? = null, arrow: Boolean = false, cursor: Boolean = true, label: String = "BHAROSA",
              buttons: List<Btn> = emptyList(), onButton: (String) -> Unit = {}, bar: Boolean = false, tags: List<Pair<Int, Box>> = emptyList()) {
+        // Never over a locked phone or a dark screen (review 20 Dec).
+        if (ScreenLock.lockedOrDark(ctx)) { hide(); return }
         val v = face() ?: return
         v.ring = ring; v.arrow = arrow; v.tags = tags
         v.cursorOn = cursor; v.reduced = reducedMotion()
@@ -316,6 +318,7 @@ class Overlay(private val ctx: Context) {
      * goes a moment after a newer one comes (core InkMarks).
      */
     fun mark(m: Mark) {
+        if (ScreenLock.lockedOrDark(ctx)) return
         val v = face() ?: return
         val now = SystemClock.uptimeMillis()
         when (m) {
