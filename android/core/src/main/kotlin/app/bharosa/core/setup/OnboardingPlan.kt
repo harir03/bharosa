@@ -74,7 +74,8 @@ sealed class PlanCmd {
     /**
      * Open [step]'s page or dialog. [guide] (the cursor) is armed first when
      * not null; with no cursor yet the step is only spoken and captioned.
-     * Accessibility: [detailsPage] opens Bharosa's own page (Android 13+),
+     * Accessibility: [detailsPage] asks Settings to highlight Bharosa's row in the list
+     * (the one-service page is a system API Bharosa may not open),
      * [hint] shows the hint over Settings ("display over other apps" is
      * allowed), [appInfo] opens App info for "Allow restricted settings".
      */

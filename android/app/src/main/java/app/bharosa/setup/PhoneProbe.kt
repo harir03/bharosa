@@ -77,11 +77,21 @@ object PermissionPages {
 
     fun appInfo(ctx: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg(ctx))
 
-    /** Android 13+: Bharosa's own accessibility page; older: the accessibility list. */
-    fun accessibility(ctx: Context, details: Boolean): Intent =
-        if (details && Build.VERSION.SDK_INT >= 33) Intent(Settings.ACTION_ACCESSIBILITY_DETAILS_SETTINGS)
-            .putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(ctx, BharosaAccess::class.java).flattenToString())
-        else Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+    /**
+     * The accessibility list. Android's page for one service (ACCESSIBILITY_DETAILS_SETTINGS) is a system API that
+     * needs a permission only system apps get, so it is not in the public SDK and would throw for Bharosa. With
+     * [details], Settings is asked to scroll to and highlight Bharosa's row (the fragment-args extras); phones
+     * that ignore them still open the list.
+     */
+    fun accessibility(ctx: Context, details: Boolean): Intent {
+        val i = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        if (details) {
+            val key = ComponentName(ctx, BharosaAccess::class.java).flattenToString()
+            i.putExtra(":settings:fragment_args_key", key)
+            i.putExtra(":settings:show_fragment_args", android.os.Bundle().apply { putString(":settings:fragment_args_key", key) })
+        }
+        return i
+    }
 
     fun page(ctx: Context, p: Perm): Intent? = when (p) {
         Perm.ACCESSIBILITY -> accessibility(ctx, true)

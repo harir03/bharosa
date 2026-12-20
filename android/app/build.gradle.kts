@@ -79,16 +79,16 @@ dependencies {
     // APK yet, so EmbedEngine reports "not available". Switch to implementation to ship it (about 36 MB for arm64-v8a).
     compileOnly("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 
-    // The new UI (src/compose). Versions read on 20 Dec 2026 from the AndroidX artifacts that
-    // JetBrains Compose 1.13.0 and its lifecycle 2.11 / navigation 2.10 depend on (Maven Central
-    // poms); Google's Maven itself was not reachable from the cloud computer, so the laptop
-    // build is the first to resolve them. All Apache-2.0.
+    // The new UI (src/compose). All Apache-2.0, Google's Maven. Newest stable lines whose AAR metadata
+    // allows compileSdk 36 and AGP 8.10 (checked 20 Dec 2026 with the SDK installed): Compose UI 1.12+,
+    // material3 1.5, lifecycle 2.11, navigation 2.10 and core 1.19 all need compileSdk 37 and AGP 9.1,
+    // and :app:checkDebugAarMetadata fails on them. Move up together with AGP 9.1 and compileSdk 37.
     implementation("androidx.activity:activity-compose:1.10.1")
-    implementation("androidx.compose.ui:ui:1.13.0")
-    implementation("androidx.compose.foundation:foundation:1.13.0")
-    implementation("androidx.compose.material3:material3:1.5.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
-    implementation("androidx.navigation:navigation-compose:2.10.0")
+    implementation("androidx.compose.ui:ui:1.11.4")
+    implementation("androidx.compose.foundation:foundation:1.11.4")
+    implementation("androidx.compose.material3:material3:1.4.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
+    implementation("androidx.navigation:navigation-compose:2.9.8")
     // Lucide icons as Android vector drawables (Maven Central). Wrapper MIT, icons ISC.
     implementation("com.composables:icons-lucide-android:2.2.1")
     // Robolectric tests in app/src/test, run on a machine with the SDK: ./gradlew :app:testDebugUnitTest
