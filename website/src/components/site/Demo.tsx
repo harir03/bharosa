@@ -17,7 +17,7 @@ const LABEL = { heard: "Heard", pick: "Picked", read: "Read the phone", ask: "As
 // Spoken lines are copied from the app's Kotlin source (core/fix/Sound.kt,
 // AppNotif.kt, DoPlans.kt on build/prototype-1). Readout lines follow the
 // app's own readout format. Timings are illustrative, not phone measurements.
-const SCENARIOS: { id: string; title: string; steps: Step[] }[] = [
+export const SCENARIOS: { id: string; title: string; steps: Step[] }[] = [
   {
     id: "calls",
     title: "Calls aren't ringing",
@@ -90,12 +90,6 @@ const SCENARIOS: { id: string; title: string; steps: Step[] }[] = [
   },
 ]
 
-const LANGS: { id: Lang; label: string }[] = [
-  { id: "te", label: "తెలుగు" },
-  { id: "hi", label: "हिंदी" },
-  { id: "en", label: "English" },
-]
-
 function line(t: Tri | string, lang: Lang) {
   return typeof t === "string" ? t : t[lang]
 }
@@ -128,7 +122,7 @@ function PhoneLog({ steps, lang, run }: { steps: Step[]; lang: Lang; run: number
                   {LABEL[st.kind]}
                   <span className="ml-auto font-mono font-normal normal-case">step {i + 1}</span>
                 </div>
-                <p className={cn("mt-1 leading-snug", big ? "font-indic text-base font-medium" : "font-mono text-xs text-ink-2")}>
+                <p className={cn("mt-1 leading-snug", big ? "text-base font-medium" : "font-mono text-xs text-ink-2")}>
                   {line(st.text, lang)}
                 </p>
               </div>
@@ -142,15 +136,15 @@ function PhoneLog({ steps, lang, run }: { steps: Step[]; lang: Lang; run: number
 }
 
 export function Demo() {
-  const [lang, setLang] = useState<Lang>("te")
+  const lang: Lang = "en"
   const [run, setRun] = useState(0)
   return (
     <Section
       id="demo"
       no="04"
       eyebrow="Try it"
-      title="Watch one request go through, in the elder's language"
-      lead="Pick a problem and a language. The phone replays the steps the app takes, using the app's own spoken lines and readout. It is an animation of the logic, not a screen recording."
+      title="Watch one request go through"
+      lead="Pick a problem. The phone replays the app's steps with its real spoken lines. It's an animation of the logic, not a screen recording."
     >
       <Tabs defaultValue="calls" onValueChange={() => setRun((r) => r + 1)} className="gap-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -161,19 +155,7 @@ export function Demo() {
               </TabsTrigger>
             ))}
           </TabsList>
-          <div className="flex items-center gap-2" role="group" aria-label="Language">
-            {LANGS.map((l) => (
-              <Button
-                key={l.id}
-                size="sm"
-                variant={lang === l.id ? "default" : "outline"}
-                className={cn("font-indic", lang !== l.id && "bg-transparent")}
-                onClick={() => setLang(l.id)}
-                aria-pressed={lang === l.id}
-              >
-                {l.label}
-              </Button>
-            ))}
+          <div className="flex items-center gap-2" role="group" aria-label="Replay">
             <Button size="sm" variant="ghost" onClick={() => setRun((r) => r + 1)}>
               <RotateCcw className="size-4" /> Replay
             </Button>
@@ -194,7 +176,7 @@ export function Demo() {
                     <li><b className="text-foreground">Checked:</b> it reads the phone again and says so if the fix didn't hold.</li>
                   </ol>
                   <p className="mt-4 text-xs text-muted-foreground">
-                    The Hindi and Telugu lines are the app's own, and still need a check by native speakers. The requests are examples.
+                    The app is multilingual; this replay shows its English lines. The requests are examples.
                   </p>
                 </div>
                 <TestVideo />
@@ -225,16 +207,8 @@ function TestVideo() {
         ) : (
           <video className="aspect-video w-full bg-black" src={url} controls preload="metadata" />
         )
-      ) : (
-        <div className="grid aspect-video place-items-center bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--ink)_6%,transparent)_0_12px,transparent_12px_24px)] p-6 text-center">
-          <div>
-            <Video className="mx-auto size-10 text-cyan" aria-hidden />
-            <p className="mt-3 font-semibold">Test run on an Android emulator</p>
-            <p className="mt-1 text-sm text-muted-foreground">The recording goes here once it's made.</p>
-          </div>
-        </div>
-      )}
-      <div className="flex items-center justify-between gap-3 border-t px-5 py-3 text-sm">
+      ) : null}
+      <div className={cn("flex items-center justify-between gap-3 px-5 py-3 text-sm", url && "border-t")}>
         <span className="text-muted-foreground">Earlier concept demo, made before the app was built</span>
         <a className="inline-flex items-center gap-1 font-medium underline decoration-cyan/60 underline-offset-4 hover:text-cyan" href={LINKS.conceptDemo} target="_blank" rel="noreferrer">
           Open <ExternalLink className="size-3.5" />

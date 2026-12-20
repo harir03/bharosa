@@ -8,7 +8,7 @@ import { Box, Dim, Label, Line, Svg } from "./common"
 export function ProblemDiagram() {
   const screens = ["Settings", "Apps", "WhatsApp", "Notifications"]
   return (
-    <Svg w={440} h={392} label="Today the fix is four English menus deep: Settings, Apps, WhatsApp, Notifications, then a switch. With Bharosa the elder says the problem in Telugu, Bharosa finds the cause, asks a yes, turns the switch on and reads it again.">
+    <Svg w={440} h={392} label="Today the fix is four English menus deep: Settings, Apps, WhatsApp, Notifications, then a switch. With Bharosa the elder says the problem in their own words, Bharosa finds the cause, asks a yes, turns the switch on and reads it again.">
       {(m) => (
         <>
           <Label x={10} y={20} className="xs">TODAY</Label>
@@ -29,7 +29,7 @@ export function ProblemDiagram() {
           </Label>
 
           <Dim m={m} x1={215} y1={36} x2={215} y2={334} label="4 menus, then a switch" i={6} />
-          <Box x={240} y={36} w={190} h={64} title="నా వాట్సాప్ మెసేజులు" sub="రావట్లేదు" i={1} />
+          <Box x={240} y={36} w={190} h={64} title="My WhatsApp messages" sub="stopped coming" i={1} />
           <Line m={m} i={2} d="M335 100V128" />
           <Box x={240} y={130} w={190} h={56} title="Bharosa" sub="reads 5 likely causes" kind="key" i={3} />
           <Line m={m} i={4} d="M335 186V214" />
@@ -89,7 +89,7 @@ export function LadderDiagram() {
   const rungs: { t: string; s: string; k: "tested" | "phone" | "notbuilt" }[] = [
     { t: "1  Gemma 4 E2B", s: "small model; its answer is checked", k: "phone" },
     { t: "2  Meaning match", s: "small embedding model", k: "notbuilt" },
-    { t: "3  Keywords, 3 scripts", s: "103 of 104 test requests right", k: "tested" },
+    { t: "3  Keywords, multilingual", s: "103 of 104 test requests right", k: "tested" },
     { t: "4  Big buttons", s: "the elder taps the problem", k: "tested" },
   ]
   const ys = [96, 208, 320, 432]

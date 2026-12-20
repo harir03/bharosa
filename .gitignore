@@ -12,3 +12,5 @@ android/*/build/
 android/local.properties
 android/.idea/
 *.apk
+# The website serves the intro film itself, so keep this one
+!website/public/video/bharosa-intro.mp4

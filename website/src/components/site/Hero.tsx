@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { ArrowDown, Check, Code2, Download, Mic, Plane, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { LINKS } from "@/content"
+import { CHECKLIST, LINKS } from "@/content"
 import { cn } from "@/lib/utils"
 import { Mark } from "./common"
 
@@ -63,8 +63,7 @@ export function Hero() {
             The phone that fixes itself when an elder asks.
           </h1>
           <p className="mt-7 max-w-xl text-lg text-pretty text-muted-foreground sm:text-xl">
-            Say what's wrong in <span className="font-indic text-foreground">తెలుగు</span>, <span className="font-indic text-foreground">हिंदी</span> or
-            English. Bharosa finds the cause on the phone, asks a spoken yes, fixes it and checks that it held. No internet needed.
+            Bharosa is multilingual. Say what's wrong and it finds the cause, asks for a spoken yes, fixes it, then checks the fix held. It all runs on the phone, with no internet.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <Button asChild size="lg" className="h-12 px-6 text-base">
@@ -73,14 +72,15 @@ export function Hero() {
               </a>
             </Button>
             <Button asChild variant="outline" size="lg" className="h-12 border-foreground/60 bg-transparent px-5 text-base">
-              <a href="#how">See how it works</a>
+              <a href="#film">Watch the 42-second intro</a>
             </Button>
           </div>
-          <dl className="mt-14 grid max-w-lg grid-cols-3 gap-6 border-t border-(--border) pt-6 text-sm">
+          <dl className="mt-14 grid max-w-xl grid-cols-2 gap-x-6 gap-y-5 border-t border-(--border) pt-6 text-sm sm:grid-cols-4">
             {[
-              ["0", "network permissions"],
-              ["1", "spoken yes before each change"],
-              ["3", "languages, in script or Roman"],
+              ["0", "internet permissions"],
+              ["1", "spoken yes before every change"],
+              [String(CHECKLIST.tests), "tests passing, none skipped"],
+              [`${CHECKLIST.requests.passed}/${CHECKLIST.requests.total}`, "multilingual test requests understood"],
             ].map(([n, t]) => (
               <div key={t}>
                 <dt className="font-mono text-2xl font-semibold tabular-nums">{n}</dt>
@@ -94,8 +94,35 @@ export function Hero() {
           <ArrowDown className="size-5" />
         </a>
       </div>
+      <IntroFilm />
       </div>
     </section>
+  )
+}
+
+/** The 42-second intro film, right under the opening screen. Plays only when pressed. */
+function IntroFilm() {
+  return (
+    <figure id="film" className="hero-in scroll-mt-20 pb-20 [animation-delay:200ms]">
+      <div className="bp-frame p-2 sm:p-3">
+        <div className="mb-2 flex items-center justify-between px-1 sm:mb-3">
+          <span className="spec text-cyan">Intro film · 0:42</span>
+          <span className="text-xs text-muted-foreground">Sound on</span>
+        </div>
+        <video
+          className="aspect-video w-full bg-black"
+          src="/video/bharosa-intro.mp4?v=2"
+          poster="/video/bharosa-intro-poster.jpg?v=2"
+          controls
+          playsInline
+          preload="none"
+          aria-label="Bharosa intro film, 42 seconds"
+        />
+      </div>
+      <figcaption className="mt-3 text-center text-xs text-muted-foreground">
+        A 42-second intro to Bharosa. The phone screens in it are a prototype preview, not recordings of the app.
+      </figcaption>
+    </figure>
   )
 }
 
@@ -154,9 +181,8 @@ function PhoneMock() {
               </div>
             </div>
             <div className={cn("relative mt-5 ml-8 rounded-2xl rounded-tr-md bg-primary px-4 py-3 text-white transition-all duration-500", step >= 1 ? "opacity-100" : "translate-y-2 opacity-0")}>
-              <p className="text-[11px] font-medium tracking-wide text-white/75 uppercase">You said · Telugu</p>
-              <p className="mt-1 font-indic text-[17px] leading-snug font-semibold">నా వాట్సాప్ మెసేజులు రావట్లేదు</p>
-              <p className="mt-1 text-xs text-white/80">My WhatsApp messages stopped coming</p>
+              <p className="text-[11px] font-medium tracking-wide text-white/75 uppercase">You said</p>
+              <p className="mt-1 text-[17px] leading-snug font-semibold">My WhatsApp messages stopped coming</p>
             </div>
             <p className={cn("mt-5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase transition-opacity duration-500", step >= 2 ? "opacity-100" : "opacity-0")}>
               Reading the phone

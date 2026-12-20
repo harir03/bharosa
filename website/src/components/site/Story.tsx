@@ -22,7 +22,7 @@ export function Problem() {
             <li><span className="text-muted-foreground">Friday:</span> “When is my eye doctor?”</li>
           </ul>
         </Reveal>
-        <Figure tag="Fig. 2.1 · One fix, two ways" caption="One fix, two ways. On the right, the elder says “my WhatsApp messages aren't coming” in Telugu.">
+        <Figure tag="Fig. 2.1 · One fix, two ways" caption="One fix, two ways. On the right, the elder says “my WhatsApp messages aren't coming.”">
           <ProblemDiagram />
         </Figure>
       </div>
@@ -46,7 +46,7 @@ export function HowItWorks() {
       no="03"
       eyebrow="How it works"
       title="Listen, pick, ask, act, check, speak. All on the phone."
-      lead="Bharosa never invents steps. It picks one recipe from a fixed list of tested fixes, asks a spoken yes, carries it out, then reads the phone again to make sure it worked."
+      lead="Bharosa never makes up steps. It picks one tested fix from a fixed list, asks for a spoken yes, does it, then reads the phone again to confirm it worked."
     >
       <Legend className="mb-10" />
       <div className="grid gap-x-16 gap-y-20 lg:grid-cols-2">
@@ -54,7 +54,7 @@ export function HowItWorks() {
           n="1"
           tag="Fig. 3.1 · Request pipeline"
           t="One request, seven steps"
-          d="The app asks for no INTERNET permission, so nothing the elder says leaves the phone through Bharosa. Speech falls back to Android's own recognizer only when Bharosa's speech model isn't on the phone, and the screen says so."
+          d="Every step runs on the phone, and the app has no INTERNET permission, so nothing the elder says leaves it through Bharosa. If Bharosa's own speech model is missing, it falls back to Android's recognizer and says so on screen."
         >
           <PipelineDiagram />
         </Block>
@@ -63,7 +63,7 @@ export function HowItWorks() {
             n="2"
             tag="Fig. 3.2 · Understanding ladder"
             t="Recipes first, model second"
-            d="Four ways to understand the request, tried in order. The small Gemma model only picks a known recipe and fills its details; its answer is checked before use and the keywords win on a clash. The Gemma engine is built but has not run on a phone yet: the 2.58 GB model goes on by cable, and the APK on this site leaves it out."
+            d="Four ways to understand a request, tried in order. The small Gemma model may only pick a known recipe, its answer is checked, and the keywords win on a clash. The Gemma engine is built but not yet run on a phone; the 2.58 GB model is loaded by cable and is not in this APK."
           >
             <LadderDiagram />
           </Block>
@@ -72,7 +72,7 @@ export function HowItWorks() {
           n="3"
           tag="Fig. 3.3 · How it acts"
           t="The gentlest way that works"
-          d="Bharosa opens a page or changes a setting where Android allows it, and presses a screen switch only where Android has no other way. Where it can't or mustn't press, guided mode puts a pulsing ring and an arrow on the right button and says the step aloud. Guided mode never points at pay, send or delete, and stops on lock, OTP and password screens (those rules are tested)."
+          d="Where Android allows it, Bharosa opens the right page or changes the setting. It presses a switch on screen only when there is no other way. Where it can't press, guided mode rings the right button, points an arrow at it and says the step aloud. It never points at pay, send or delete, and stops on lock, OTP and password screens (tested)."
         >
           <ActDiagram />
         </Block>
