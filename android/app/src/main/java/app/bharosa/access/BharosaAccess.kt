@@ -194,7 +194,10 @@ class BharosaAccess : AccessibilityService() {
     private var pendingSay: String? = null
     internal var overlay: Overlay? = null
     /** The check sheet over other apps (UI draft 4, frames 05 to 09). */
-    internal val overApp by lazy { OverAppCheck(this) }
+    internal val overApp by lazy {
+        // The floating mic stays off while the check sheet is up (it was drawn over the verdict's buttons), and comes back after.
+        OverAppCheck(this).also { it.sheet.onHidden = { if (idleAfter(null)) bubble?.show() } }
+    }
     private var bubble: MicBubble? = null
     private var pill = ""
     private var snapQueued = false
@@ -459,7 +462,8 @@ class BharosaAccess : AccessibilityService() {
         val over = heardOverApp != null
         val done = { v: app.bharosa.core.check.ScreenVerdict ->
             checker = null
-            overlay?.hide(); bubble?.show()
+            overlay?.hide()
+            if (!over || !overApp.sheet.shown) bubble?.show()
             // Over the app (the side-key sheet): the verdict stays there, in the check sheet.
             if (over) overApp.show(v) else if (returnToBharosa) backToBharosa()
             onVerdict(v)
@@ -567,6 +571,10 @@ class BharosaAccess : AccessibilityService() {
     }
 
     internal fun unring() { overlay?.hide() }
+
+    /** Nothing but the ended step task [r] uses the overlay now: no other running task, guide, tap job, tour or check. */
+    internal fun idleAfter(r: StepRunner?): Boolean =
+        (runner === r || runner?.active != true) && job == null && guide == null && explainer == null && checker == null
 
     private fun say(text: String) {
         val t = tts

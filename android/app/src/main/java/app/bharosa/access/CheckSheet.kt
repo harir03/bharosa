@@ -44,7 +44,7 @@ internal class CheckSheet(private val svc: BharosaAccess) {
         last = v to onButton
         away = false
         val close = OverlayWords.CLOSE.pick(BharosaAccess.lang)
-        val bottom = win.bottomInset() / d
+        val bottom = win.bottomInset() / (d * paperScale(svc))
         val build = { w: Float -> OverlayCards.sheet(paper, w, v, close, bottom) }
         val cv = cardView ?: PaperCardView(svc, paper, build).also {
             cardView = it
@@ -68,7 +68,14 @@ internal class CheckSheet(private val svc: BharosaAccess) {
 
     private fun closed() { hide(); onClosed() }
 
-    fun hide() { win.hide(); root = null; cardView = null; last = null; away = false }
+    /** Called once the sheet has gone (closed, answered or replaced by Bharosa's own screen). */
+    var onHidden: () -> Unit = {}
+
+    fun hide() {
+        val was = shown
+        win.hide(); root = null; cardView = null; last = null; away = false
+        if (was) onHidden()
+    }
 }
 
 /**

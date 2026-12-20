@@ -80,7 +80,7 @@ class Sheet(
         setOnApplyWindowInsetsListener { _, insets ->
             val bottom = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars()).bottom
             else @Suppress("DEPRECATION") insets.systemWindowInsetBottom
-            bottomPad = bottom / d
+            bottomPad = bottom / card.unit
             refresh()
             insets
         }
@@ -92,7 +92,9 @@ class Sheet(
             // The live mic sits exactly on the card's mic.
             val h = card.card?.hits?.firstOrNull { it.id == app.bharosa.core.overlay.OverlayCards.ID_MIC } ?: return@post
             val lp = mic.layoutParams as FrameLayout.LayoutParams
-            lp.leftMargin = ((h.l + 10f) * d).toInt(); lp.topMargin = ((h.t + 10f) * d).toInt()
+            val u = card.unit
+            lp.leftMargin = ((h.l + 10f) * u).toInt(); lp.topMargin = ((h.t + 10f) * u).toInt()
+            lp.width = ((h.r - h.l - 20f) * u).toInt(); lp.height = ((h.b - h.t - 20f) * u).toInt()
             mic.layoutParams = lp
             mic.visibility = if (listening) View.VISIBLE else View.GONE
             mic.invalidate()

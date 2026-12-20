@@ -73,10 +73,17 @@ object TrustedReply {
         return name.isNotEmpty() && said == name
     }
 
+    private fun words(s: String) = Matcher.normalize(s).split(' ').filter { it.isNotEmpty() }
+
     private val SAFE_NEGATED = listOf("not a scam", "not scam", "no scam", "isn't a scam", "isnt a scam", "is not a scam", "not fake", "not a fraud",
         "dhokha nahi", "dhoka nahi", "धोखा नहीं", "फ्रॉड नहीं", "नकली नहीं", "మోసం కాదు", "ఫేక్ కాదు", "mosam kadu")
     private val SCAM_NEGATED = listOf("not safe", "isn't safe", "isnt safe", "don't trust", "dont trust", "do not trust", "सुरक्षित नहीं", "सही नहीं",
-        "भरोसा मत", "సురక్షితం కాదు", "నమ్మకండి", "nammakandi")
+        "भरोसा मत", "సురక్షితం కాదు", "నమ్మకండి", "nammakandi",
+        "not genuine", "isn't genuine", "isnt genuine", "not fine", "isn't fine", "isnt fine", "not ok", "not okay", "not real",
+        "असली नहीं", "ठीक नहीं", "నిజం కాదు")
+    /** Words of doubt: with them (or a question mark) a "safe" is not an answer, so no green strip shows. */
+    private val DOUBT = listOf("not sure", "unsure", "don't know", "dont know", "do not know", "maybe", "may be", "let me check", "i'll check",
+        "pata nahi", "shayad", "पता नहीं", "शायद", "తెలియదు", "ఏమో", "teliyadu")
     private val SCAM = listOf("scam", "fraud", "fake", "spam", "cheat", "dhokha", "dhoka", "farzi", "nakli", "धोखा", "फ्रॉड", "फर्जी", "नकली",
         "మోసం", "ఫేక్", "mosam", "fraud ga")
     private val SAFE = listOf("safe", "genuine", "it's fine", "its fine", "it is fine", "sahi hai", "asli hai", "theek hai", "सही है", "असली है",
@@ -90,13 +97,17 @@ object TrustedReply {
         if (w.all { it.code < 128 }) t.contains(" $w ") || (w.length >= 4 && !w.contains(' ') && t.contains(" $w")) else t.contains(w)
     }
 
-    /** What the reply plainly says, or null when it says neither. "Not safe" is scam; "not a scam" is safe; scam wins when both appear. */
+    /**
+     * What the reply plainly says, or null when it says neither. "Not safe" and "not genuine" are scam;
+     * "not a scam" is safe; scam wins when both appear; a safe with a question or a doubt is neither.
+     */
     fun says(text: String?): Says? {
         val t = norm(text ?: return null)
         if (has(t, SCAM_NEGATED)) return Says.SCAM
         val negated = has(t, SAFE_NEGATED)
         if (!negated && has(t, SCAM)) return Says.SCAM
-        if (negated || has(t, SAFE)) return Says.SAFE
+        // A green "says: safe" only for a plain answer: "Is it safe?" or "not sure it's safe" shows no strip.
+        if (negated || has(t, SAFE)) return if ('?' in text || has(t, DOUBT)) null else Says.SAFE
         return null
     }
 }

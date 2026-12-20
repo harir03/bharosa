@@ -100,14 +100,17 @@ class MessageReader : NotificationListenerService() {
         try {
             if (locked()) return
             val rec = app.bharosa.trusted.TrustedStore(this).lastAsk() ?: return
-            val note = n.notification ?: return
-            if ((note.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
-            val (sender, text) = senderAndText(note)
-            if (text.isNullOrBlank() || !app.bharosa.core.trusted.TrustedReply.fromAsked(sender, n.packageName, rec, System.currentTimeMillis())) return
-            // Any code in it is hidden, as in every message passed on (core TrustedMessage.quote).
-            app.bharosa.access.BharosaAccess.showReply(rec, app.bharosa.core.trusted.TrustedMessage.quote(text).take(400))
+            val words = replyWords(n.notification ?: return, n.packageName, rec, System.currentTimeMillis()) ?: return
+            // A chat app posts the same message again and again (another chat, a read receipt):
+            // a reply the person has already seen does not come back over the app.
+            val key = "${rec.atMillis}|$words"
+            if (key == lastReply) return
+            if (showReply(rec, words)) lastReply = key
         } catch (_: RuntimeException) { }
     }
+
+    /** The last reply shown over the app, so a repost of it does not show it again. */
+    private var lastReply: String? = null
 
     private fun quietNow(): Boolean {
         val am = getSystemService(AudioManager::class.java)
@@ -194,6 +197,32 @@ class MessageReader : NotificationListenerService() {
 
         /** The chosen language tag, as the home screen saved it ("en-IN" when unset: a fresh install is in English). */
         fun lang(ctx: Context): String = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE).getString("lang", null) ?: "en-IN"
+
+        /** Shows the reply over the app (BharosaAccess); a test puts its own in. False when nothing showed. */
+        internal var showReply: (app.bharosa.core.trusted.AskRecord, String) -> Boolean = app.bharosa.access.BharosaAccess::showReply
+
+        /**
+         * UI draft 4, frame 09: the words of [n] to show as the answer of the person asked in [rec], or null.
+         * Never a group summary, never the phone owner's own message (a chat's message with no sender), never
+         * a message sent before the ask (an old unread one in the same chat, posted again). Any code in it is
+         * hidden, as in every message passed on (core TrustedMessage.quote).
+         */
+        @Suppress("DEPRECATION")
+        fun replyWords(n: Notification, fromPkg: String?, rec: app.bharosa.core.trusted.AskRecord, nowMs: Long): String? {
+            if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return null
+            val extras = n.extras ?: return null
+            val last = extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.lastOrNull() as? Bundle
+            if (last != null && !last.getCharSequence("text")?.toString().isNullOrBlank()) {
+                val from = last.getCharSequence("sender")?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: (if (Build.VERSION.SDK_INT >= 28) (last.getParcelable("sender_person") as? android.app.Person)?.name?.toString()?.trim() else null)
+                if (from.isNullOrEmpty()) return null
+                val time = last.getLong("time", 0L)
+                if (time in 1 until rec.atMillis) return null
+            } else if (n.`when` in 1 until rec.atMillis) return null
+            val (sender, text) = senderAndText(n)
+            if (text.isNullOrBlank() || !app.bharosa.core.trusted.TrustedReply.fromAsked(sender, fromPkg, rec, nowMs)) return null
+            return app.bharosa.core.trusted.TrustedMessage.quote(text).take(400)
+        }
 
         /**
          * Who sent it and what it says. A chat's newest message (and its

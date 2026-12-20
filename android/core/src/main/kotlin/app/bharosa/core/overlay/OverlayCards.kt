@@ -263,9 +263,13 @@ object OverlayCards {
             is SheetView.SendAsk -> {
                 y += 22f
                 val eb = caps(v.eyebrow) + " "
+                val ebw = k.width(eb, Face.MONO, 12f, 0.09f)
                 k += Op.Text(x0, y + 12f, eb, Face.MONO, 12f, Paper.LABEL, 0.09f)
-                k += Op.Text(x0 + k.width(eb, Face.MONO, 12f, 0.09f), y + 12f, caps(v.who), Face.MONO, 12f, Paper.BLUE, 0.09f)
-                y += 16f + 8f
+                // A long name ("VENKATA SUBRAMANYAM (SON-IN-LAW)") goes on its own lines under "ASK", never off the sheet.
+                if (ebw + k.width(caps(v.who), Face.MONO, 12f, 0.09f) <= x1 - x0) {
+                    k += Op.Text(x0 + ebw, y + 12f, caps(v.who), Face.MONO, 12f, Paper.BLUE, 0.09f)
+                    y += 16f + 8f
+                } else y = k.para(caps(v.who), x0, y + 16f, x1 - x0, Face.MONO, 12f, Paper.BLUE, 16f, 0.09f, maxLines = 2) + 8f
                 y = k.para(caps(v.headline), x0, y, x1 - x0, Face.DISPLAY, 34f, Paper.INK, 33f, -0.04f, maxLines = 3)
                 y += 16f
                 k += Op.Box(x0, y, x1, y + 52f, stroke = Paper.INK, width = 1.5f)
@@ -282,11 +286,10 @@ object OverlayCards {
             is SheetView.Reply -> {
                 y += 18f
                 k += Op.Box(x0, y + 4f, x0 + 9f, y + 13f, fill = Paper.BLUE)
-                k += Op.Text(x0 + 17f, y + 13f, caps(v.status), Face.MONO, 12f, Paper.LABEL, 0.09f)
-                y += 18f + 14f
+                // The status and the name wrap (a long name, Hindi or Telugu), never run off the sheet.
+                y = k.para(caps(v.status), x0 + 17f, y + 1f, x1 - x0 - 17f, Face.MONO, 12f, Paper.LABEL, 16f, 0.09f, maxLines = 2) + 15f
                 val top = y
-                k += Op.Text(x0 + 16f, y + k.baseline(11f, 14f), caps(v.who), Face.MONO, 11f, Paper.BLUE, 0.09f)
-                y += 14f + 6f
+                y = k.para(caps(v.who), x0 + 16f, y, x1 - x0 - 16f, Face.MONO, 11f, Paper.BLUE, 14f, 0.09f, maxLines = 2) + 6f
                 y = k.para("\u201C${v.words}\u201D", x0 + 16f, y, x1 - x0 - 16f, Face.BODY_SEMI, 18f, Paper.INK, 24f, maxLines = 5)
                 k += Op.Line(x0 + 1.5f, top - 2f, x0 + 1.5f, y + 4f, Paper.BLUE, 3f)
                 say.append(v.status).append(". ").append(v.who).append(": ").append(v.words)
@@ -315,22 +318,35 @@ object OverlayCards {
         return k.card(w, h, say.toString())
     }
 
-    /** A sheet button: the label from the left in mono capitals, the icon in its own cell on the right. */
+    /**
+     * A sheet button: the label from the left in mono capitals, the icon in its own cell on the right.
+     * The label is never cut: on a narrow button (a small phone, a long name) the icon cell goes first,
+     * then the words get smaller (not below 10 dp), in at most two lines.
+     */
     private fun sheetButton(k: Ink, b: Btn, l: Float, t: Float, w: Float, h: Float, size: Float = 14f) {
         val (fill, stroke, fg) = colours(b.style)
         val r = l + w
         k += Op.Box(l, t, r, t + h, fill = fill, stroke = stroke, width = 1.5f)
-        val cell = if (b.icon != null) 56f else 0f
-        if (b.icon != null) {
+        val text = caps(b.label)
+        fun lines(s: Float, room: Float) = k.wrap(text, Face.MONO, s, room, 0.08f)
+        val words = text.split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+        // Fits: two lines at most, each inside the room, and no word broken in two.
+        fun fits(s: Float, room: Float) = lines(s, room).let { ls -> ls.size <= 2 && ls.joinToString(" ") == words && ls.all { k.width(it, Face.MONO, s, 0.08f) <= room } }
+        val icon = b.icon != null && fits(size, w - 18f - 56f - 8f)
+        val cell = if (icon) 56f else 0f
+        val max = w - 18f - cell - (if (icon) 8f else 18f)
+        var s = size
+        while (s > 10f && !fits(s, max)) s -= 0.5f
+        if (icon) {
             val div = if (b.style == Btn.Style.PLAIN || b.style == Btn.Style.RED) fg else Paper.alpha(Paper.WHITE, 115)
             k += Op.Line(r - cell, t, r - cell, t + h, div, 1.2f)
-            k.icon(b.icon, r - cell / 2f, t + h / 2f, 16f, fg)
+            k.icon(b.icon!!, r - cell / 2f, t + h / 2f, 16f, fg)
         }
-        val max = w - 18f - cell - 8f
-        val lines = k.wrap(caps(b.label), Face.MONO, size, max, 0.08f).take(2)
-        val lh = size + 4f
-        val top = t + (h - lh * lines.size) / 2f
-        lines.forEachIndexed { i, s -> k += Op.Text(l + 18f, top + lh * i + k.baseline(size, lh), s, Face.MONO, size, fg, 0.08f) }
+        val all = lines(s, max)
+        val shown = if (all.size <= 2) all else listOf(all[0], all[1].trimEnd() + "…")
+        val lh = s + 4f
+        val top = t + (h - lh * shown.size) / 2f
+        shown.forEachIndexed { i, line -> k += Op.Text(l + 18f, top + lh * i + k.baseline(s, lh), line, Face.MONO, s, fg, 0.08f) }
         k.hits += Hit(b.id, l, t, r, t + h, b.label)
     }
 

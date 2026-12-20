@@ -101,7 +101,9 @@ object CheckViews {
     fun taskLabel(goal: String, step: Int, lang: String, total: Int? = null): String {
         val g = goal.trim().replace(Regex("\\s+"), " ")
         val part = g.split(Regex("(?i)\\s+(and|then)\\s+")).last().ifBlank { g }
-        val short = if (part.length > 24) part.take(23).trimEnd() + "…" else part
+        // Cut by the letters a reader sees, so an emoji or a Telugu letter with its vowel sign is never split.
+        val ls = letters(part)
+        val short = if (ls.size > 24) ls.take(23).joinToString("").trimEnd() + "…" else part
         val n = if (total != null && total >= step) OverlayWords.STEP_OF.pick(lang).format(step, total) else OverlayWords.STEP.pick(lang).format(step)
         return if (short.isEmpty()) n else "$short · $n"
     }

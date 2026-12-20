@@ -108,7 +108,7 @@ class MicBubble(private val ctx: Context) {
         val lang = BharosaAccess.lang
         val card = OverlayCards.micCaption(paper, app.bharosa.core.overlay.OverlayWords.ASK_ME.pick(lang))
         val v = PaperCardView(ctx, paper, { card }).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        val w = (card.w * d).toInt(); val h = (card.h * d).toInt()
+        val w = (card.w * v.unit).toInt(); val h = (card.h * v.unit).toInt()
         val left = p.x > ctx.resources.displayMetrics.widthPixels / 2
         val x = if (left) p.x - w - (8 * d).toInt() else p.x + size + (8 * d).toInt()
         tip.show(v, x.coerceAtLeast(0), p.y + (size - h) / 2, touchable = false, w = w, h = h)
