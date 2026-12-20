@@ -135,5 +135,21 @@ class OverlayEdgeTest {
             labelsInside(OverlayCards.caption(awt, w - 24f, "x", "y", buttons), "caption $lang $w")
         }
     }
+
+    @Test fun cards_grow_with_the_font_size_but_are_never_laid_out_too_narrow() {
+        assertEquals(1f, OverlayPlace.scale(1f, 360f))
+        assertEquals(1f, OverlayPlace.scale(0.85f, 360f))                 // a smaller font size never shrinks them
+        assertEquals(1.3f, OverlayPlace.scale(1.3f, 412f), 0.001f)
+        assertEquals(1.2f, OverlayPlace.scale(1.3f, 360f), 0.001f)       // 360 / 300: as big as still fits
+        assertEquals(1f, OverlayPlace.scale(2f, 280f))                    // a tiny screen: never below 1
+        assertEquals(1f, OverlayPlace.scale(Float.NaN, 360f))
+        // At 1.3 on a 412 dp phone the sheet is laid out 317 dp wide: every word and label still fits.
+        val w = 412f / OverlayPlace.scale(1.3f, 412f)
+        for (lang in langs) {
+            val v = ScreenJudge.judge("com.whatsapp", ScreenAsk.SCAM, "Share the OTP. Your account is blocked.", null, null, null)
+            val c = OverlayCards.sheet(awt, w, CheckViews.verdict(v, Who("Ravi", "son"), lang), OverlayWords.CLOSE.pick(lang))
+            wordsInside(c, "verdict at 1.3 ($lang)"); labelsInside(c, "verdict at 1.3 ($lang)")
+        }
+    }
 }
 

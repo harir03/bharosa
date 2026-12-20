@@ -9,6 +9,17 @@ import app.bharosa.core.access.CursorPath
  * the control is in the lower half, then at the top. Any one unit (px or dp).
  */
 object OverlayPlace {
+    /** Cards are never laid out narrower than this, however big the phone's font size. */
+    const val MIN_CARD_DP = 300f
+
+    /**
+     * How much bigger the cards draw for the phone's font size ([fontScale], Settings > Display):
+     * the font scale, never below 1, and never so big that a card on a screen [screenWDp] wide
+     * would be laid out narrower than [MIN_CARD_DP] (then as big as still fits).
+     */
+    fun scale(fontScale: Float, screenWDp: Float): Float =
+        minOf(fontScale.takeIf { it.isFinite() } ?: 1f, screenWDp / MIN_CARD_DP).coerceAtLeast(1f)
+
     /** The caption box is the screen's width less [margin] each side, at most [max] wide. */
     fun captionWidth(screenW: Float, margin: Float, max: Float): Float = minOf(screenW - 2 * margin, max)
 

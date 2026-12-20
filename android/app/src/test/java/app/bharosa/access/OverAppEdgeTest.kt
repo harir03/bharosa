@@ -2,7 +2,10 @@ package app.bharosa.access
 
 import android.content.Context
 import android.os.Looper
+import app.bharosa.Lang
+import app.bharosa.assist.Sheet
 import app.bharosa.core.check.ScreenAsk
+import app.bharosa.core.overlay.OverlayCards
 import app.bharosa.core.overlay.Btn
 import app.bharosa.core.trusted.AskRecord
 import org.junit.Assert.assertEquals
@@ -99,5 +102,42 @@ class OverAppEdgeTest {
         s.overApp.sheet.hide()
         assertFalse(s.overApp.sheet.shown)
         assertEquals(false, s.overApp.sheet.shown)
+    }
+
+    /** Font size 1.3 (Settings > Display): the cards over other apps grow with it, and a press still lands on its button. */
+    @Test @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi") fun cards_grow_with_the_font_size() {
+        fun stopCard(): Pair<PaperCardView, MutableList<String>> {
+            val paper = PaperPaint(app)
+            val pressed = mutableListOf<String>()
+            val v = PaperCardView(app, paper, { w ->
+                OverlayCards.caption(paper, w, "STEP 1", "Tap the switch next to Bharosa.",
+                    listOf(Btn("again", "Again"), Btn("stop", "Stop", Btn.Style.INK)))
+            }) { pressed += it }
+            v.measure(android.view.View.MeasureSpec.makeMeasureSpec(1000, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED))
+            v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+            return v to pressed
+        }
+        val (normal, _) = stopCard()
+        RuntimeEnvironment.setFontScale(1.3f)
+        try {
+            val (big, pressed) = stopCard()
+            assertTrue("taller at 1.3: ${big.measuredHeight} vs ${normal.measuredHeight}", big.measuredHeight > normal.measuredHeight * 1.15f)
+            assertEquals(1000, big.measuredWidth)
+            val stop = big.card!!.hits.first { it.id == "stop" }
+            val t = android.os.SystemClock.uptimeMillis()
+            val x = (stop.l + 4f) * big.unit; val y = (stop.t + 4f) * big.unit
+            big.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0))
+            big.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, x, y, 0))
+            assertEquals(listOf("stop"), pressed)
+            // The assistant sheet and the check sheet build at 1.3 too.
+            for (l in listOf(Lang.EN, Lang.HI, Lang.TE)) {
+                val sh = Sheet(app, l, {}, {}, {})
+                sh.listening(); sh.heard("Is this a scam?"); sh.idle()
+                sh.root.measure(android.view.View.MeasureSpec.makeMeasureSpec(1233, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(2600, android.view.View.MeasureSpec.AT_MOST))
+                assertTrue(sh.root.measuredHeight > 0)
+            }
+        } finally { RuntimeEnvironment.setFontScale(1f) }
     }
 }

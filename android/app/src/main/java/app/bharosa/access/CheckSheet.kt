@@ -44,7 +44,7 @@ internal class CheckSheet(private val svc: BharosaAccess) {
         last = v to onButton
         away = false
         val close = OverlayWords.CLOSE.pick(BharosaAccess.lang)
-        val bottom = win.bottomInset() / d
+        val bottom = win.bottomInset() / (d * paperScale(svc))
         val build = { w: Float -> OverlayCards.sheet(paper, w, v, close, bottom) }
         val cv = cardView ?: PaperCardView(svc, paper, build).also {
             cardView = it

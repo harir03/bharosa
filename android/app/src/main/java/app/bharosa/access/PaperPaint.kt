@@ -93,13 +93,24 @@ class PaperPaint(ctx: Context) : Measure {
 }
 
 /**
+ * How much bigger the paper cards draw on this phone for its font size (core OverlayPlace.scale):
+ * an elder with a larger font size gets larger cards over other apps too. 1 at the default size.
+ */
+fun paperScale(ctx: Context): Float {
+    val m = ctx.resources.displayMetrics
+    return app.bharosa.core.overlay.OverlayPlace.scale(ctx.resources.configuration.fontScale, m.widthPixels / m.density)
+}
+
+/**
  * One card as a view: built for its width by [build], painted by
  * [PaperPaint], a press on a button gives its id to [onHit]. A screen reader
  * reads the card's words and finds each button as its own item.
  */
 @SuppressLint("ViewConstructor")
 class PaperCardView(ctx: Context, private val paper: PaperPaint, private var build: (Float) -> Card, var onHit: (String) -> Unit = {}) : View(ctx) {
-    private val d = ctx.resources.displayMetrics.density
+    /** Pixels per card unit: dp grown with the phone's font size ([paperScale]); [build] gets the width in these units. */
+    val unit = ctx.resources.displayMetrics.density * paperScale(ctx)
+    private val d = unit
     var card: Card? = null; private set
     private var down: String? = null
     private val pressed = Paint().apply { color = 0x26121211 }

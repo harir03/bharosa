@@ -299,11 +299,14 @@ class Overlay(private val ctx: Context) {
         val scr = panel.screen()
         val wDp = scr.width() / d; val hDp = scr.height() / d
         val cardW = OverlayPlace.captionWidth(wDp, 12f, 440f)
-        val card = OverlayCards.caption(paper, cardW, label.takeIf { it.isNotBlank() }, pill, buttons)
+        // With a larger font size the card grows: laid out narrower, drawn bigger, the same width on screen.
+        val s = paperScale(ctx)
+        val card = OverlayCards.caption(paper, cardW / s, label.takeIf { it.isNotBlank() }, pill, buttons)
+        val cardH = card.h * s
         val top = panel.topInset() / d
         val target = ring?.let { CursorPath.Area((it.left - 8 * d) / d, (it.top - 8 * d) / d, (it.right + 8 * d) / d, (it.bottom + 8 * d) / d) }
-        val (x, y) = if (bar) (wDp - cardW) / 2f to OverlayPlace.bar(target, card.h, hDp.toInt(), top + 8f, panel.bottomInset() / d, 12f)
-        else OverlayPlace.caption(target, if (cursor && target != null) 46f else 0f, cardW, card.h, wDp.toInt(), hDp.toInt(), 14f, top + 16f).let { it.x to it.y }
+        val (x, y) = if (bar) (wDp - cardW) / 2f to OverlayPlace.bar(target, cardH, hDp.toInt(), top + 8f, panel.bottomInset() / d, 12f)
+        else OverlayPlace.caption(target, if (cursor && target != null) 46f else 0f, cardW, cardH, wDp.toInt(), hDp.toInt(), 14f, top + 16f).let { it.x to it.y }
         val pv = panelView ?: PaperCardView(ctx, paper, { card }).also { panelView = it }
         pv.update { card }
         pv.onHit = onButton

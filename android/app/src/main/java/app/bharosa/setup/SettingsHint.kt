@@ -75,7 +75,7 @@ class SettingsHint(private val ctx: Context) {
             // The caption box of UI draft 4: paper, an ink edge, a blue mono label, bold ink words.
             val paper = app.bharosa.access.PaperPaint(ctx)
             val w = app.bharosa.core.overlay.OverlayPlace.captionWidth(ctx.resources.displayMetrics.widthPixels / d, 12f, 440f)
-            addView(app.bharosa.access.PaperCardView(ctx, paper, { app.bharosa.core.overlay.OverlayCards.caption(paper, w, label, words) }),
+            addView(app.bharosa.access.PaperCardView(ctx, paper, { ww -> app.bharosa.core.overlay.OverlayCards.caption(paper, ww, label, words) }),
                 LinearLayout.LayoutParams((w * d).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         val lp = WindowManager.LayoutParams(
