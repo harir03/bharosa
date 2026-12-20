@@ -51,4 +51,27 @@ object CheckVerdict {
         val reasons = if (signs.isNotEmpty()) signs + v.lines.drop(1) else v.lines
         return Verdict(v.title, tone, reasons)
     }
+
+    /**
+     * A shared recording (core/check/RecordingCheck): never "real" or "safe". The title
+     * says Bharosa can't tell (or that the file says AI made it); the reasons are the
+     * caption's scam signs, if any came, then "can't tell" and the voice-clone tip.
+     */
+    fun of(r: app.bharosa.core.check.RecordingCheck.Result): Verdict {
+        val ai = r.labels.label == app.bharosa.core.check.RecordingCheck.Label.MADE_BY_AI
+        val scamTone = when (r.scam?.verdict) {
+            app.bharosa.core.check.ScamCheck.Verdict.LIKELY_SCAM -> Tone.BAD
+            app.bharosa.core.check.ScamCheck.Verdict.CAREFUL -> Tone.WARN
+            else -> null
+        }
+        val tone = scamTone ?: if (ai) Tone.WARN else Tone.PLAIN
+        val title = when {
+            scamTone == Tone.BAD -> ScreenWords.LOOKS_LIKE_SCAM
+            ai -> app.bharosa.core.check.RecordingCheck.AI_TITLE
+            else -> app.bharosa.core.check.RecordingCheck.CANT_TELL_TITLE
+        }
+        val first = if (ai) app.bharosa.core.check.RecordingCheck.madeByAi(r.kind, r.labels.tool) else app.bharosa.core.check.RecordingCheck.cantTell(r.kind)
+        val signs = r.scam?.signs?.map { it.say }.orEmpty()
+        return Verdict(title, tone, signs + first + app.bharosa.core.check.RecordingCheck.VOICE_TIP)
+    }
 }

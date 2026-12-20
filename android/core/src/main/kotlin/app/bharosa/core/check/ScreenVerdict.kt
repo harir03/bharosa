@@ -49,6 +49,11 @@ data class ScreenVerdict(
      * trusted person. Null when not read. Kept in memory only, never logged.
      */
     val text: String? = null,
+    /**
+     * The screenshot (JPEG), only where core trusted/ScreenPicture.mayAttach allowed
+     * it, kept in memory to attach for a trusted person (20 Dec); never logged.
+     */
+    val picture: ByteArray? = null,
 ) {
     enum class Level { DANGER, CAREFUL, NO_SIGNS, CANNOT_READ }
 }

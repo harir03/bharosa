@@ -886,7 +886,26 @@ class MainActivity : Activity() {
                     rememberCheck(app.bharosa.trusted.AskTrusted.What.Photo(bytes.takeIf { it.size <= MAX_ASK_PHOTO_BYTES }, r, System.currentTimeMillis()))
                 }
             }.start()
+            return
         }
+        // A voice note, call recording or video (20 Dec): said plainly that the sound can't be judged; the
+        // words with it are checked, and the Ask buttons send the recording itself (trusted/SharedMedia, AskTrusted).
+        val kind = app.bharosa.core.check.RecordingCheck.kindOf(type) ?: return
+        @Suppress("DEPRECATION") val media = i.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
+        i.action = null
+        if (!app.bharosa.core.entry.SharedUri.acceptable(media.scheme, media.authority, packageName)) { flow.note("Recording check: refused a shared address that is not another app's file"); return }
+        val words = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        caption.text = THINKING.get(lang.tag)
+        Thread {
+            val read = try { app.bharosa.trusted.SharedMedia.read(this, media, type, kind, words) } catch (_: Exception) { null }
+            main.post {
+                if (destroyed) return@post
+                if (read == null) { flow.note("Recording check: could not open the shared recording"); tell(app.bharosa.core.check.RecordingCheck.COULD_NOT_OPEN); return@post }
+                flow.note(read.result.readout + " · read on this phone")
+                tell(app.bharosa.core.check.RecordingCheck.words(read.result))
+                rememberCheck(app.bharosa.trusted.AskTrusted.What.Recording(kind, read.result, read.file, read.atMillis))
+            }
+        }.start()
     }
 
     // ---- stop anywhere, trusted people, read aloud (20 Dec) -------------------

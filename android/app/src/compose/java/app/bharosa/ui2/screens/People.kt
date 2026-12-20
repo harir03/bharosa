@@ -125,7 +125,13 @@ private fun PersonRow(p: TrustedPerson, first: Boolean, last: Boolean, a: UiActi
 @Composable
 fun ResultSheet(s: UiStore, r: ResultCard, a: UiActions) {
     val scam = r.about == TrustedAsk.About.SCAM
-    val title = (if (scam) ScreenWords.SCAM_CHECK else ScreenWords.PHOTO_CHECK).t()
+    val rec = r.recording
+    val title = when {
+        rec == app.bharosa.core.check.MediaKind.VIDEO -> app.bharosa.core.check.RecordingCheck.TITLE_VIDEO
+        rec != null -> app.bharosa.core.check.RecordingCheck.TITLE
+        scam -> ScreenWords.SCAM_CHECK
+        else -> ScreenWords.PHOTO_CHECK
+    }.t()
     // The dimmed screen behind takes the taps (they went through to Home before), and closes nothing by accident.
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.BottomCenter) {
         Column(
@@ -143,13 +149,23 @@ fun ResultSheet(s: UiStore, r: ResultCard, a: UiActions) {
                 Tag(if (r.fromScreen) "FROM SCREEN" else "SHARED")
             }
             Spacer(Modifier.height(14.dp))
+            if (rec != null) {
+                // A recording can't be shown here: a plain block says what it is (20 Dec).
+                Row(Modifier.fillMaxWidth().clip(Radius).background(Ink.Raised.copy(alpha = 0.92f)).border(1.dp, Ink.Line2, Radius).padding(16.dp)
+                    .semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                    Glyph(if (rec == app.bharosa.core.check.MediaKind.VIDEO) Ico.IMAGE else Ico.MIC, Ink.Text, 28.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text)
+                }
+                Spacer(Modifier.height(14.dp))
+            }
             if (r.quoted != null) {
-                Eyebrow(ScreenWords.MESSAGE_ON_SCREEN.t())
+                Eyebrow((if (rec != null) app.bharosa.core.check.RecordingCheck.CAPTION_HEAD else ScreenWords.MESSAGE_ON_SCREEN).t())
                 Spacer(Modifier.height(6.dp))
                 Quote(r.quoted.take(400))
                 Spacer(Modifier.height(14.dp))
             }
-            if (!scam) {
+            if (!scam && rec == null) {
                 val photo = r.photo
                 val photoLabel = ScreenWords.PHOTO_CHECK.t()
                 val m = Modifier.fillMaxWidth().height(220.dp).clip(Radius).border(1.dp, Ink.Line2, Radius)

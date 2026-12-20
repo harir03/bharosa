@@ -18,7 +18,9 @@ object ScreenWords {
     val OFTEN_ASKED = Words("Often asked", "अक्सर पूछा गया", "తరచుగా అడిగేవి")                 // needs native check
     val OFTEN_CALLS = Words("Calls are not ringing", "कॉल की घंटी नहीं बज रही", "కాల్ మోగట్లేదు")
     val OFTEN_SCAM = Words("Is this message a scam?", "क्या यह मैसेज धोखा है?", "ఈ మెసేజ్ మోసమా?")                  // needs native check
-    val OFTEN_AI = Words("Is this photo real or AI?", "यह फ़ोटो असली है या AI?", "ఈ ఫోటో నిజమా, AI నా?")                // needs native check
+    // 20 Dec: recordings too (a voice note or video is picked or shared, then sent to a trusted person).
+    val OFTEN_AI = Words("Is this real? A message, photo or recording", "क्या यह असली है? मैसेज, फ़ोटो या रिकॉर्डिंग",
+        "ఇది నిజమేనా? మెసేజ్, ఫోటో లేదా రికార్డింగ్")                                                                  // needs native check
     val FIX_MY_PHONE = Words("Fix my phone", "मेरा फ़ोन ठीक करो", "నా ఫోన్ సరిచేయి")                            // needs native check
     val EVERYDAY = Words("Everyday", "रोज़ के काम", "రోజువారీ పనులు")                                    // needs native check
     val CHECK_MY_SCREEN = Words("Check my screen", "मेरी स्क्रीन जाँचो", "నా స్క్రీన్ చూడు")                    // needs native check
@@ -172,6 +174,10 @@ object ScreenWords {
         "Pick the photo you want me to check.",
         "जिस फ़ोटो को जाँचना है उसे चुनिए।",                                                   // needs native check
         "చూడాల్సిన ఫోటోను ఎంచుకోండి.")                                                         // needs native check
+    val PICK_PHOTO_OR_RECORDING = Words(
+        "Pick the photo, voice note or video you want me to check.",
+        "जिस फ़ोटो, वॉइस नोट या वीडियो को जाँचना है उसे चुनिए।",                                 // needs native check
+        "చూడాల్సిన ఫోటో, వాయిస్ నోట్ లేదా వీడియోను ఎంచుకోండి.")                                   // needs native check
     val TILE_HELP = Words(
         "Swipe down from the top twice, press the pencil, and drag Ask Bharosa into your tiles.",
         "ऊपर से दो बार नीचे खींचिए, पेंसिल दबाइए, और 'भरोसा से पूछो' को अपनी टाइलों में खींचिए।",          // needs native check

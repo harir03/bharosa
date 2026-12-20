@@ -150,12 +150,17 @@ sealed interface Checked {
     data class Message(val text: String, val fromScreen: Boolean) : Checked
     /** A photo; [bytes] are shown on the sheet and dropped with it. */
     class Photo(val bytes: ByteArray?, val fromScreen: Boolean) : Checked
+    /**
+     * A shared voice note, call recording or video (20 Dec). [caption]: the words that came
+     * with it, if any. [file]: its copy in Bharosa's cache to attach, null when it can't go.
+     */
+    class Recording(val kind: app.bharosa.core.check.MediaKind, val caption: String?, val file: java.io.File?, val mime: String) : Checked
     /** Nothing could be read; the verdict box says why. */
     data object Nothing : Checked
 }
 
 /**
- * A finished check. [scam] and [photo] are the raw results behind [verdict] (for a
+ * A finished check. [scam], [photo] and [recording] are the raw results behind [verdict] (for a
  * message to a trusted person); [photoBytes] stay in memory only while it can be sent.
  */
 class CheckOutcome(
@@ -166,6 +171,10 @@ class CheckOutcome(
     val scam: app.bharosa.core.check.ScamCheck.Result? = null,
     val photo: app.bharosa.core.check.AiCheck.Result? = null,
     val atMillis: Long = System.currentTimeMillis(),
+    /** A shared recording's check (with [Checked.Recording]). */
+    val recording: app.bharosa.core.check.RecordingCheck.Result? = null,
+    /** The checked screen's picture for a trusted person, where allowed (core ScreenPicture); gone after 15 minutes. */
+    val screenshot: app.bharosa.core.trusted.ScreenPicture.Kept? = null,
 )
 
 interface ScreenCheck {
