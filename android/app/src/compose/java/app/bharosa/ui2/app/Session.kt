@@ -759,7 +759,9 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
 
     /** Reads [text] aloud part by part (read/TextReader). Codes in it are said as "a code", never read out. */
     private fun readAloud(text: String, from: String?) {
-        if (awaiting != null) { flow.note("Read aloud skipped: Bharosa is waiting for a yes or no"); return }
+        if (awaiting != null || app.bharosa.core.voice.MicGate.shared.listening(android.os.SystemClock.elapsedRealtime())) {
+            flow.note("Read aloud skipped: Bharosa is listening or waiting for a yes or no"); return
+        }
         val safe = app.bharosa.core.notify.ReadAloud.hideCodes(text, ScreenWords.CODE_HIDDEN.now())
         if (from != null) flow.note("Read aloud: $from, ${safe.length} characters, read on this phone")
         if (!reader.start(safe, lang)) { tell(app.bharosa.core.read.ReadWords.NOTHING_TO_READ.now()); return }

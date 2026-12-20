@@ -980,6 +980,8 @@ class MainActivity : Activity() {
 
     /** Reads [text] aloud part by part (read/TextReader). Codes in it are said as "a code", never read out. */
     private fun readAloud(text: String, from: String?) {
+        // Never while a mic listens: shared words read aloud must not be heard as the person's yes (security review).
+        if (app.bharosa.core.voice.MicGate.shared.listening(android.os.SystemClock.elapsedRealtime())) { flow.note("Read aloud skipped: Bharosa is listening"); return }
         val safe = app.bharosa.core.notify.ReadAloud.hideCodes(text, CODE_HIDDEN.get(lang.tag))
         if (from != null) flow.note("Read aloud: ${from}, ${safe.length} characters, read on this phone")
         if (!reader.start(safe, lang)) { tell(app.bharosa.core.read.ReadWords.NOTHING_TO_READ); return }
