@@ -3,6 +3,7 @@ package app.bharosa
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import app.bharosa.core.entry.EntryActions
 import app.bharosa.core.entry.ScreenRead
 import app.bharosa.core.entry.Shortcut
 import app.bharosa.core.voice.VoiceHelp
@@ -94,13 +95,17 @@ object Entry {
         .putExtra(EXTRA_FROM, from)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
-    /** Bharosa, open and listening. */
+    /**
+     * Bharosa, open and listening. Its own action per way in (core EntryActions, review O7): the widget's
+     * mic and the tile's PendingIntents were equal by filterEquals, so one overwrote the other's "from".
+     */
     fun listen(ctx: Context, from: String): Intent = base(ctx, from).putExtra(EXTRA_LISTEN, true)
+        .setAction(EntryActions.listen(from))
 
     /** Bharosa, handed a widget shortcut's sentence. */
     fun task(ctx: Context, s: Shortcut): Intent = base(ctx, FROM_WIDGET).putExtra(EXTRA_TASK, s.id)
         // One Intent per shortcut, so the launcher keeps three separate taps.
-        .setAction("app.bharosa.TASK." + s.id)
+        .setAction(EntryActions.task(s))
 
     /** Bharosa, handed what was said in the assistant sheet and the screen it read. */
     fun heard(ctx: Context, said: String, read: ScreenRead?): Intent = base(ctx, FROM_ASSISTANT)
