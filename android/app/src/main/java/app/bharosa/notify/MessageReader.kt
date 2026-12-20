@@ -102,8 +102,10 @@ class MessageReader : NotificationListenerService() {
         if (speaking) return
         val t = tts
         if (t == null) {
-            tts = TextToSpeech(this) { status -> main.post { ttsReady = status == TextToSpeech.SUCCESS; if (ttsReady) pump() else queue.clear() } }
-            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            var made: TextToSpeech? = null
+            made = TextToSpeech(this) { status -> main.post { started(made, status) } }
+            tts = made
+            made.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onDone(utteranceId: String?) { main.post { speaking = false; pump() } }
                 @Deprecated("Deprecated in Java")
@@ -121,7 +123,22 @@ class MessageReader : NotificationListenerService() {
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) { pump(); return }
         speaking = true
         val attrs = Bundle().apply { putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_NOTIFICATION) }
-        if (t.speak(line.get(tag), TextToSpeech.QUEUE_ADD, attrs, "m" + System.nanoTime()) != TextToSpeech.SUCCESS) speaking = false
+        // Review O10: a line that fails to start is skipped and the next one tried now, not at the next notification.
+        if (t.speak(line.get(tag), TextToSpeech.QUEUE_ADD, attrs, "m" + System.nanoTime()) != TextToSpeech.SUCCESS) { speaking = false; pump() }
+    }
+
+    /**
+     * Main thread: TextToSpeech [e] answered its start-up. On a failure it is shut down and forgotten
+     * (review O10: it was kept, so no message was read again until the service was bound again); the
+     * next message makes a new one. An answer from an engine already replaced or shut down is ignored.
+     */
+    private fun started(e: TextToSpeech?, status: Int) {
+        if (e == null || tts !== e) return
+        ttsReady = status == TextToSpeech.SUCCESS
+        if (ttsReady) { pump(); return }
+        queue.clear()
+        try { e.shutdown() } catch (_: RuntimeException) { }
+        tts = null
     }
 
     private fun locked(): Boolean = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
