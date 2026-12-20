@@ -11,7 +11,8 @@
 
 // Busy (503), rate-limited (429) or slow models hand over to the next one, so one model's
 // load spike doesn't make the app go quiet (20 Dec: gemini-flash-latest answered 503 "high demand").
-const MODELS = [...new Set([process.env.GEMINI_MODEL, "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"].filter(Boolean))];
+// 20 Dec 23:25: Google retired gemini-2.0-flash and its 404 names gemini-3.8-flash as the current one, so that goes first.
+const MODELS = [...new Set([process.env.GEMINI_MODEL, "gemini-3.8-flash", "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"].filter(Boolean))];
 const TRY_MS = 8_000;
 const TOTAL_MS = 24_000;
 const APP_HEADER = "x-bharosa-app";
@@ -82,6 +83,7 @@ export default async function handler(req, res) {
 
   const t0 = Date.now();
   let last = null;
+  const tried = [];
   for (const model of MODELS) {
     if (Date.now() - t0 > TOTAL_MS) break;
     for (const variant of [body, withoutExtras(body)]) {
@@ -95,10 +97,11 @@ export default async function handler(req, res) {
       last = { status: r.status, msg: r.data?.error?.message || "error" };
       if (r.status !== 400) break;          // 400: retry once without schema/thinking fields
     }
+    if (last) tried.push(`${model} ${last.status}: ${String(last.msg).slice(0, 80)}`);
     // A wrong key (401/403) won't get better with another model; anything else (404, 429, 5xx, timeout) tries the next one.
     if (last && (last.status === 401 || last.status === 403)) break;
   }
-  return res.status(502).json({ error: `cloud AI failed (${last?.status}): ${String(last?.msg).slice(0, 200)}` });
+  return res.status(502).json({ error: `cloud AI failed (${last?.status}): ${String(last?.msg).slice(0, 200)}`, tried });
 }
 
 /** Older model names reject thinkingConfig or responseJsonSchema; ask again with the plain JSON mode. */
