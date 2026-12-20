@@ -34,10 +34,18 @@ const PER_MINUTE = 30;
 // answers quota or rate limit (429) or is refused (401/403, or a 400 about the key), the same model
 // is asked with the next key. A key that hit its quota for a model is skipped for that model for
 // a minute. Keys are never logged or returned; `tried` names them only as key 1, key 2 and so on.
+// A value pasted into Vercel can carry quotes, "NAME=" in front, or two keys on separate lines; each
+// variable is split on commas, spaces and line breaks and cleaned, so only plain keys are sent.
+function cleanKeys(v) {
+  return String(v || "")
+    .split(/[\s,;]+/)
+    .map((k) => k.replace(/^[A-Z0-9_]+=/, "").replace(/^["'\u201c\u2018`]+|["'\u201d\u2019`]+$/g, "").trim())
+    .filter((k) => k && /^[\x21-\x7e]+$/.test(k));
+}
 function readKeys(env = process.env) {
-  const list = [env.GEMINI_API_KEY, ...String(env.GEMINI_API_KEYS || "").split(",")];
-  for (let i = 2; i <= 9; i++) list.push(env[`GEMINI_API_KEY_${i}`]);
-  return [...new Set(list.map((k) => String(k || "").trim()).filter(Boolean))];
+  const list = [...cleanKeys(env.GEMINI_API_KEY), ...cleanKeys(env.GEMINI_API_KEYS)];
+  for (let i = 2; i <= 9; i++) list.push(...cleanKeys(env[`GEMINI_API_KEY_${i}`]));
+  return [...new Set(list)];
 }
 const COOL_MS = 60_000;
 const cooling = new Map(); // `${keyIndex}|${model}` -> until (ms)
@@ -177,7 +185,12 @@ export default async function handler(req, res) {
       last = null;
       for (const variant of [body, withoutExtras(body)]) {
         let r;
-        try { r = await ask(model, variant, keys[ki]); } catch (e) { last = { status: 504, msg: "timeout" }; break; }
+        try { r = await ask(model, variant, keys[ki]); }
+        catch (e) {
+          // An abort is our time limit; anything else (a key Node can't send as a header, a network error) is this key's problem.
+          last = e?.name === "TimeoutError" || e?.name === "AbortError" ? { status: 504, msg: "timeout" } : { status: 401, msg: `request failed: ${scrub(e?.message || e?.name || "error", keysAll).slice(0, 60)}` };
+          break;
+        }
         if (r.status === 200) {
           const text = (r.data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
           if (!text) { last = { status: 502, msg: "empty reply" }; break; }
