@@ -1105,6 +1105,7 @@ class MainActivity : Activity() {
         lang = l
         getSharedPreferences("ui", MODE_PRIVATE).edit().putString("lang", l.tag).apply()
         app.bharosa.access.BharosaAccess.lang = l.tag
+        app.bharosa.entry.BharosaWidget.refresh(this)   // the home-screen widget's words follow the language
         voices.input.prepare(l)          // load the speech model for this language early, if there is one
         readEngine()
         redrawHome()
