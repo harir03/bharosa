@@ -92,9 +92,14 @@ class SetupItems(ids: List<SetupId> = SetupId.entries) {
         return true
     }
 
-    fun progress(id: SetupId, done: Long, total: Long?) = set(id) {
+    fun progress(id: SetupId, done: Long, total: Long?, nowMs: Long? = null) = set(id) {
         if (it.state != ItemState.WORKING) it
-        else it.copy(progress = if (total != null && total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null)
+        else {
+            val p = if (total != null && total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
+            // A download that is still moving is not stuck: its time limit counts from the last step forward.
+            val moved = p != null && p > (it.progress ?: 0f)
+            it.copy(progress = p, since = if (moved) nowMs ?: it.since else it.since)
+        }
     }
 
     fun finished(id: SetupId, ok: Boolean, reason: FailReason? = null, nowMs: Long) = set(id) {
