@@ -9,7 +9,11 @@
 // field, a token cap, and a small per-IP rate limit (per warm instance).
 // Nothing is stored or logged beyond Vercel's own request log line.
 
-const MODELS = [process.env.GEMINI_MODEL, "gemini-flash-latest", "gemini-2.5-flash"].filter(Boolean);
+// Busy (503), rate-limited (429) or slow models hand over to the next one, so one model's
+// load spike doesn't make the app go quiet (20 Dec: gemini-flash-latest answered 503 "high demand").
+const MODELS = [...new Set([process.env.GEMINI_MODEL, "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"].filter(Boolean))];
+const TRY_MS = 8_000;
+const TOTAL_MS = 24_000;
 const APP_HEADER = "x-bharosa-app";
 const APP_VALUE = "bharosa-android-1";
 const MAX_SYSTEM = 8000;
@@ -35,7 +39,7 @@ async function ask(model, body, key) {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(TRY_MS),
   });
   const data = await r.json().catch(() => ({}));
   return { status: r.status, data };
@@ -50,7 +54,9 @@ export default async function handler(req, res) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(503).json({ error: "cloud AI not set up" });
 
-  const b = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+  let b;
+  try { b = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {}; }
+  catch { return res.status(400).json({ error: "body is not JSON" }); }   // review 20 Dec: was an uncaught 500
   const system = String(b.system || "");
   const user = String(b.user || "");
   const schema = b.schema ? String(b.schema) : "";
@@ -77,6 +83,7 @@ export default async function handler(req, res) {
   const t0 = Date.now();
   let last = null;
   for (const model of MODELS) {
+    if (Date.now() - t0 > TOTAL_MS) break;
     for (const variant of [body, withoutExtras(body)]) {
       let r;
       try { r = await ask(model, variant, key); } catch (e) { last = { status: 504, msg: "timeout" }; break; }
@@ -86,10 +93,10 @@ export default async function handler(req, res) {
         return res.status(200).json({ text, model, ms: Date.now() - t0 });
       }
       last = { status: r.status, msg: r.data?.error?.message || "error" };
-      if (r.status === 404) break;          // try the next model name
       if (r.status !== 400) break;          // 400: retry once without schema/thinking fields
     }
-    if (last && last.status !== 404 && last.status !== 400) break;
+    // A wrong key (401/403) won't get better with another model; anything else (404, 429, 5xx, timeout) tries the next one.
+    if (last && (last.status === 401 || last.status === 403)) break;
   }
   return res.status(502).json({ error: `cloud AI failed (${last?.status}): ${String(last?.msg).slice(0, 200)}` });
 }

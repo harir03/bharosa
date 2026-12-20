@@ -51,12 +51,12 @@ function Tag({ s }: { s: Status }) {
 
 const NAV = [
   ["Film", "#film"],
+  ["Download", "#download"],
   ["Problem", "#problem"],
   ["How it works", "#how"],
   ["Try it", "#try"],
   ["Built", "#built"],
   ["Safety", "#safety"],
-  ["Who it's for", "#who"],
 ]
 
 function Header() {
@@ -194,52 +194,103 @@ function Hero() {
 /* ---------------- intro: film + statement + ticker ---------------- */
 
 function Intro() {
-  const facts = ["Works offline", "Android 10 to 16", "Multilingual", "No internet permission", "Asks before every change", "Undo for 30 minutes", "Checks the fix held", "Never deletes"]
+  const apk = __APK__
+  const vid = useRef<HTMLVideoElement>(null)
+  const [muted, setMuted] = useState(true)
+  const [origin, setOrigin] = useState("")
+  useEffect(() => setOrigin(window.location.origin), [])
+  // Plays by itself, muted, while at least half of it is on screen; pauses when it leaves.
+  useEffect(() => {
+    const v = vid.current
+    if (!v) return
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.intersectionRatio >= 0.5) v.play().catch(() => {})
+        else v.pause()
+      },
+      { threshold: [0, 0.5, 1] },
+    )
+    io.observe(v)
+    return () => io.disconnect()
+  }, [])
+  const steps = [
+    "Scan the code, or tap Download on the phone.",
+    "Open the file and allow installs from this source.",
+    "Android 13+: Settings › Apps › Bharosa › ⋮ › Allow restricted settings.",
+    "Settings › Accessibility › Bharosa › turn it on.",
+    "Open Bharosa, tap the mic and say what's wrong.",
+  ]
   return (
     <section id="film" className="scroll-mt-16">
       <div className="rk-wrap">
         <div className="rk-sheet border-t border-[var(--rule)]">
-          <div className="grid lg:grid-cols-[1.25fr_1fr]">
+          <div className="grid lg:grid-cols-[1.45fr_1fr]">
             <figure className="border-b border-[var(--rule)] p-3 sm:p-5 lg:border-r lg:border-b-0" data-rv>
               <div className="mb-3 flex items-center justify-between">
                 <Label n="01">Intro film · 0:42</Label>
-                <span className="rk-mono rk-muted">Sound on</span>
+                <button
+                  className="rk-mono border border-[var(--ink)] px-2.5 py-1 transition-colors hover:bg-[var(--ink)] hover:text-[var(--paper)]"
+                  onClick={() => {
+                    const v = vid.current
+                    if (!v) return
+                    v.muted = !v.muted
+                    setMuted(v.muted)
+                    if (!v.muted) v.play().catch(() => {})
+                  }}
+                >
+                  {muted ? "Sound on" : "Mute"}
+                </button>
               </div>
               <video
+                ref={vid}
                 className="aspect-video w-full bg-black"
                 src={`${import.meta.env.BASE_URL}video/bharosa-intro.mp4?v=2`}
                 poster={`${import.meta.env.BASE_URL}video/bharosa-intro-poster.jpg?v=2`}
+                muted
+                loop
                 controls
                 playsInline
-                preload="none"
+                preload="metadata"
                 aria-label="Bharosa intro film, 42 seconds"
+                onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
               />
               <figcaption className="rk-mono rk-muted mt-3">The phone screens in the film are a prototype preview, not recordings of the app.</figcaption>
             </figure>
-            <div className="flex flex-col justify-between gap-10 p-5 sm:p-8">
-              <p className="rk-display split-lines text-[clamp(1.6rem,2.5vw,2.35rem)] leading-[0.98] tracking-[-0.04em]">
-                A small phone problem shouldn't mean waiting for family. Bharosa listens, fixes the cause, and checks the fix held.
+            <div id="download" className="flex scroll-mt-16 flex-col gap-6 p-5 sm:p-8">
+              <div>
+                <Label n="02" className="rk-muted">
+                  Download
+                </Label>
+                <h2 className="rk-display mt-4 text-[clamp(1.7rem,2.6vw,2.5rem)] leading-[0.95] tracking-[-0.045em]">Put Bharosa on your phone</h2>
+              </div>
+              <div className="flex flex-wrap items-start gap-5">
+                <div className="border border-[var(--ink)] bg-white p-2.5">
+                  {origin ? <QRCodeSVG value={`${origin}/#download`} size={132} level="M" fgColor="#121211" marginSize={0} title="QR code: open the Bharosa download on your phone" /> : <div className="size-[132px]" />}
+                </div>
+                <div className="grid gap-3">
+                  {apk.url && (
+                    <a className="rk-btn solid" href={apk.url} download>
+                      Download APK · {(apk.bytes / 1024 / 1024).toFixed(1)} MB
+                      <span className="arr">
+                        <ArrowRight className="size-4 rotate-90" />
+                      </span>
+                    </a>
+                  )}
+                  <p className="rk-mono rk-muted max-w-[220px] text-[10px]">Scan with an Android phone · Android 10 or later</p>
+                </div>
+              </div>
+              <ol className="grid gap-2">
+                {steps.map((t, i) => (
+                  <li key={i} className="flex items-baseline gap-3 text-[13.5px]">
+                    <span className="rk-tag shrink-0">0{i + 1}</span>
+                    <span className="text-[var(--ink-2)]">{t}</span>
+                  </li>
+                ))}
+              </ol>
+              <p className="rk-mono rk-muted mt-auto text-[10px] normal-case">
+                Prototype debug build, signed with a test key, not from the Play Store. No internet permission; the Gemma model is not included.
+                {apk.sha256 && <span className="mt-1 block break-all">SHA-256 {apk.sha256}</span>}
               </p>
-              <a href="#how" className="rk-btn self-start">
-                How it works
-                <span className="arr">
-                  <ArrowRight className="size-4" />
-                </span>
-              </a>
-            </div>
-          </div>
-          <div className="overflow-hidden border-t border-[var(--rule)] py-3" aria-label="Key facts">
-            <div className="rk-ticker">
-              {[0, 1].map((k) => (
-                <ul key={k} className="flex shrink-0" aria-hidden={k === 1}>
-                  {facts.map((f) => (
-                    <li key={f} className="rk-mono flex items-center gap-6 px-6">
-                      {f}
-                      <span className="inline-block size-1.5 bg-[var(--blue)]" />
-                    </li>
-                  ))}
-                </ul>
-              ))}
             </div>
           </div>
         </div>
@@ -263,7 +314,7 @@ function Problems() {
         <div className="rk-sheet border-t border-[var(--rule)]">
           <div className="grid gap-6 px-5 pt-14 pb-10 sm:px-8 lg:grid-cols-[1.4fr_1fr] lg:items-end">
             <div>
-              <Label n="02" className="rk-muted">
+              <Label n="03" className="rk-muted">
                 Problems
               </Label>
               <h2 className="rk-display rk-h2 split-lines mt-5 max-w-[16ch]">A phone that waits for someone to fix it</h2>
@@ -297,43 +348,6 @@ function Problems() {
 
 /* ---------------- statement + how it works map (pinned) ---------------- */
 
-function Statement() {
-  const words = ["It listens.", "It fixes.", "It checks."]
-  const notes = [
-    "The elder says what's wrong, in their own language. Speech to text runs on the phone.",
-    "Bharosa picks one tested fix from a fixed list, reads the plan back and waits for a spoken yes.",
-    "After the change it reads the phone again, and says so if the fix didn't hold.",
-  ]
-  return (
-    <section className="stmt relative">
-      <div className="rk-wrap">
-        <div className="rk-sheet relative flex flex-col items-center justify-center gap-10 border-t border-[var(--rule)] py-20 lg:h-[100svh] lg:min-h-[560px] lg:py-0">
-          <Cross at="tl" />
-          <Cross at="tr" />
-          <div className="relative grid w-full place-items-center gap-4">
-            {words.map((w, i) => (
-              <h2 key={w} className={`stmt-w rk-display rk-h1 text-center lg:col-start-1 lg:row-start-1 ${i === 0 ? "" : "lg:opacity-0"}`}>
-                {w}
-              </h2>
-            ))}
-          </div>
-          <div className="w-[min(300px,85vw)] border border-[var(--ink)] bg-[var(--paper)] lg:absolute lg:bottom-6 lg:left-8">
-            <p className="rk-mono bg-[var(--ink)] px-3 py-1.5 text-[var(--paper)]">How it works</p>
-            <div className="grid gap-2 p-3 lg:gap-0">
-              {notes.map((n, i) => (
-                <p key={i} className={`stmt-n rk-body lg:col-start-1 lg:row-start-1 ${i === 0 ? "" : "lg:opacity-0"}`}>
-                  {n}
-                </p>
-              ))}
-            </div>
-            <p className="rk-mono rk-muted px-3 pb-2">[Scroll to continue]</p>
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
 function HowMap() {
   const steps = [
     ["Heard", "“My WhatsApp messages stopped coming.” Speech to text on the phone, then one recipe from a fixed list."],
@@ -353,7 +367,7 @@ function HowMap() {
           </div>
           <div className="flex flex-col">
             <div className="border-b border-[var(--rule)] px-5 py-10 sm:px-8">
-              <Label n="03" className="rk-muted">
+              <Label n="04" className="rk-muted">
                 How it works
               </Label>
               <h2 className="rk-display rk-h2 mt-5 max-w-[13ch]">Runs a fix on the phone itself</h2>
@@ -416,7 +430,7 @@ function Replay() {
         <div className="rk-sheet border-t border-[var(--rule)]">
           <div className="grid gap-6 px-5 pt-14 pb-10 sm:px-8 lg:grid-cols-[1.4fr_1fr] lg:items-end">
             <div>
-              <Label n="04" className="rk-muted">
+              <Label n="05" className="rk-muted">
                 Try it
               </Label>
               <h2 className="rk-display rk-h2 split-lines mt-5 max-w-[15ch]">Watch one request go through</h2>
@@ -445,17 +459,7 @@ function Replay() {
                   </button>
                 ))}
               </div>
-              <div className="grid gap-3 px-5 py-6 sm:px-8">
-                <p className="rk-mono rk-muted">Key</p>
-                <ul className="rk-body grid gap-1.5">
-                  <li><b className="text-[var(--ink)]">Heard:</b> the request, as speech to text gives it.</li>
-                  <li><b className="text-[var(--ink)]">Picked:</b> the one recipe and its details. Bharosa never makes up steps.</li>
-                  <li><b className="text-[var(--ink)]">Read the phone:</b> the real settings, so it fixes the actual cause.</li>
-                  <li><b className="text-[var(--ink)]">Asks:</b> every recipe waits for a spoken yes. “No” wins if the answer mixes both.</li>
-                  <li><b className="text-[var(--ink)]">Checked:</b> it reads the phone again and says so if the fix didn't hold.</li>
-                </ul>
-                <p className="rk-mono rk-muted mt-2">The app is multilingual; this replay shows its English lines. The requests are examples.</p>
-              </div>
+              <p className="rk-mono rk-muted px-5 py-6 sm:px-8">The app is multilingual; this replay shows its English lines. The requests are examples.</p>
               <div className="mt-auto flex flex-wrap gap-3 border-t border-[var(--rule)] px-5 py-5 sm:px-8">
                 <button
                   className="rk-btn"
@@ -523,7 +527,7 @@ function Built() {
         <div className="rk-sheet border-t border-[var(--rule)]">
           <div className="grid gap-6 px-5 pt-14 pb-10 sm:px-8 lg:grid-cols-[1.4fr_1fr] lg:items-end">
             <div>
-              <Label n="05" className="rk-muted">
+              <Label n="06" className="rk-muted">
                 What's built
               </Label>
               <h2 className="rk-display rk-h2 split-lines mt-5 max-w-[16ch]">What works today, and what doesn't yet</h2>
@@ -533,8 +537,8 @@ function Built() {
               phone tests come next.
             </p>
           </div>
-          <div className="grid border-t border-[var(--rule)] lg:grid-cols-[1fr_1.35fr]">
-            <div className="border-b border-[var(--rule)] lg:border-r lg:border-b-0">
+          <div className="grid border-t border-[var(--rule)]">
+            <div>
               <div className="grid grid-cols-2 border-b border-[var(--rule)]">
                 <div className="border-r border-[var(--rule)] px-5 py-7 sm:px-8" data-rv>
                   <p className="rk-display text-[clamp(3rem,5.5vw,5rem)] tracking-[-0.06em]">{CHECKLIST.tests}</p>
@@ -575,36 +579,7 @@ function Built() {
                 </div>
               </div>
             </div>
-            <div className="rk-acc">
-              {GROUPS.map((g, i) => (
-                <div key={g.title} className="border-b border-[var(--rule)] last:border-b-0">
-                  <h3>
-                    <button
-                      aria-expanded={open === i}
-                      onClick={() => setOpen(open === i ? -1 : i)}
-                      className="flex w-full items-center justify-between px-5 py-5 text-left sm:px-8"
-                    >
-                      <span className="rk-display text-[clamp(1.2rem,1.8vw,1.6rem)] tracking-[-0.035em]">{g.title}</span>
-                      <span className="pm rk-display text-2xl leading-none font-normal">+</span>
-                    </button>
-                  </h3>
-                  {open === i && (
-                    <ul className="px-5 pb-5 sm:px-8">
-                      {g.rows.map(([t, s, d]) => (
-                        <li key={t} className="flex flex-col items-start justify-between gap-2 border-t border-dashed border-[var(--rule)] py-3 sm:flex-row sm:gap-4">
-                          <div>
-                            <p className="text-[14.5px] font-medium">{t}</p>
-                            {d && <p className="rk-body mt-0.5 text-[13px]">{d}</p>}
-                          </div>
-                          <Tag s={s} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+                      </div>
         </div>
       </div>
     </section>
@@ -664,7 +639,7 @@ function Safety() {
         <div className="rk-sheet overflow-hidden border-t border-[var(--rule)] lg:flex lg:h-[100svh] lg:flex-col">
           <div className="grid gap-6 px-5 pt-14 pb-10 sm:px-8 lg:grid-cols-[1.4fr_1fr] lg:items-end">
             <div>
-              <Label n="06" className="rk-muted">
+              <Label n="07" className="rk-muted">
                 Safety
               </Label>
               <h2 className="rk-display rk-h2 mt-5 max-w-[14ch]">Built to ask before it acts</h2>
@@ -696,142 +671,7 @@ function Safety() {
 
 /* ---------------- who it's for ---------------- */
 
-function Who() {
-  const items: [string, string, ScreenKind][] = [
-    ["Elders", "Fix the phone without waiting for family. Say what's wrong in your own language; Bharosa asks a yes, then does it, and checks it held.", "ask"],
-    ["Families", "Fewer “fix my phone” calls. The person on the phone stays in charge: nothing changes without their yes.", "family"],
-    [
-      "iQOO and vivo",
-      "Our hypothesis, not validated yet: a reason to buy and fewer support calls. Ways to pay we still have to test: ship it in OriginOS, licence it per active device, or count support calls avoided.",
-      "recipes",
-    ],
-  ]
-  const [open, setOpen] = useState(0)
-  const road = [
-    ["16 to 20 Dec", "Round 2 prototype", "Fixes and tasks end to end in code, tested on the computer; first phone build; Gemma on multilingual requests."],
-    ["26 to 27 Dec", "Finale build", "Tuned to the iQOO 16 and its Settings screens; a battery and heat run beside HackTracker."],
-    ["After the cup", "Toward OriginOS", "Offer the recipe library to vivo as AppFunctions; add Tamil, Kannada and Marathi; pilot with senior groups."],
-  ]
-  return (
-    <section id="who" className="scroll-mt-16">
-      <div className="rk-wrap">
-        <div className="rk-sheet border-t border-[var(--rule)]">
-          <div className="grid lg:grid-cols-[1fr_1fr]">
-            <div className="relative border-b border-[var(--rule)] lg:border-r lg:border-b-0">
-              <span className="rk-mono rk-muted absolute top-4 left-5">Fig. 07 · {items[open][0]}</span>
-              <IsoPhone key={open} kind={items[open][2]} dims={false} className="who-art h-full max-h-[640px] w-full" />
-            </div>
-            <div className="flex flex-col">
-              <div className="border-b border-[var(--rule)] px-5 pt-14 pb-10 sm:px-8">
-                <Label n="07" className="rk-muted">
-                  Who it's for
-                </Label>
-                <h2 className="rk-display rk-h2 split-lines mt-5 max-w-[13ch]">Made for the people around the phone</h2>
-              </div>
-              <div className="rk-acc">
-                {items.map(([t, d], i) => (
-                  <div key={t} className="border-b border-[var(--rule)]">
-                    <h3>
-                      <button aria-expanded={open === i} onClick={() => setOpen(i)} className="flex w-full items-center justify-between px-5 py-5 text-left sm:px-8">
-                        <span className="rk-display text-[clamp(1.25rem,1.9vw,1.7rem)] tracking-[-0.035em]">{t}</span>
-                        <span className="pm rk-display text-2xl leading-none font-normal">+</span>
-                      </button>
-                    </h3>
-                    {open === i && <p className="rk-body max-w-[52ch] px-5 pb-6 sm:px-8">{d}</p>}
-                  </div>
-                ))}
-              </div>
-              <div className="mt-auto px-5 py-8 sm:px-8">
-                <p className="rk-mono rk-muted">Roadmap</p>
-                <ol className="mt-4 grid gap-4">
-                  {road.map(([w, t, d]) => (
-                    <li key={t} className="grid gap-1 border-l-2 border-[var(--blue)] pl-4 sm:grid-cols-[120px_1fr] sm:gap-4">
-                      <span className="rk-mono rk-blue pt-0.5">{w}</span>
-                      <span>
-                        <b className="font-semibold">{t}.</b> <span className="rk-body">{d}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                <p className="rk-body mt-6 border-t border-dashed border-[var(--rule)] pt-4 text-[13px]">
-                  Why not the Play Store: Google Play does not allow an AI that plans and acts through accessibility on its own. Bharosa's model only picks a tested
-                  recipe, and built-in access through AppFunctions avoids the problem.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
 /* ---------------- download CTA ---------------- */
-
-function Download() {
-  const apk = __APK__
-  const [origin, setOrigin] = useState("")
-  useEffect(() => setOrigin(window.location.origin), [])
-  const steps = [
-    ["Download", "Scan the code with the phone's camera, or tap the button on the phone, and download bharosa-debug.apk."],
-    ["Allow this source", "Open the file. When Android asks, allow installs from this source, then tap Install."],
-    ["Allow restricted settings", "Android 13 and later: Settings › Apps › Bharosa › the three dots › Allow restricted settings."],
-    ["Turn on Bharosa", "Settings › Accessibility › Bharosa › turn it on. It works without it, with fewer fixes."],
-    ["Ask", "Open Bharosa, tap the big mic, and say what's wrong in your own language."],
-  ]
-  return (
-    <section id="download" className="scroll-mt-16">
-      <div className="rk-wrap">
-        <div className="rk-sheet relative border-t border-[var(--rule)]">
-          <span className="rk-mono rk-muted absolute top-3 left-3">[631.0]</span>
-          <span className="rk-mono rk-muted absolute top-3 right-3">[2383.8]</span>
-          <div className="mx-auto flex max-w-3xl flex-col items-center px-5 pt-24 pb-14 text-center">
-            <Label n="08" className="rk-muted">
-              Download
-            </Label>
-            <h2 className="rk-display rk-h2 split-lines mt-6">See what Bharosa can do on your phone</h2>
-            <p className="rk-lead mt-6 max-w-[48ch]">Install the prototype on any Android 10+ phone, tap the mic and say what's wrong.</p>
-            <div className="mt-9 flex flex-wrap justify-center gap-3">
-              {apk.url ? (
-                <a className="rk-btn solid" href={apk.url} download>
-                  Download APK · {(apk.bytes / 1024 / 1024).toFixed(1)} MB
-                  <span className="arr">
-                    <ArrowRight className="size-4 rotate-90" />
-                  </span>
-                </a>
-              ) : null}
-              <Btn href={LINKS.repo} ext>
-                Read the code
-              </Btn>
-            </div>
-          </div>
-          <div className="grid border-t border-[var(--rule)] lg:grid-cols-[300px_1fr]">
-            <div className="flex flex-col items-center gap-3 border-b border-[var(--rule)] p-8 lg:border-r lg:border-b-0">
-              <div className="border border-[var(--ink)] bg-white p-3">
-                {origin ? <QRCodeSVG value={`${origin}/#download`} size={168} level="M" fgColor="#121211" marginSize={0} title="QR code: open the Bharosa download on your phone" /> : <div className="size-[168px]" />}
-              </div>
-              <p className="rk-mono rk-muted">Scan · opens #download</p>
-              {apk.sha256 && <p className="rk-mono rk-muted max-w-[230px] text-center text-[9.5px] break-all normal-case">SHA-256 {apk.sha256}</p>}
-            </div>
-            <ol className="grid sm:grid-cols-2 xl:grid-cols-5">
-              {steps.map(([t, d], i) => (
-                <li key={t} className="border-b border-[var(--rule)] p-5 sm:border-r xl:border-b-0 xl:last:border-r-0">
-                  <span className="rk-tag">0{i + 1}</span>
-                  <p className="rk-display mt-4 text-[18px] tracking-[-0.03em]">{t}</p>
-                  <p className="rk-body mt-2 text-[13px]">{d}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <p className="rk-mono rk-muted border-t border-[var(--rule)] px-5 py-4 normal-case sm:px-8">
-            Prototype debug build, signed with a test key (not from the Play Store). Needs Android 10 or later and has no internet permission. This build understands
-            requests with keywords; the Gemma model is not included. Menu names differ slightly on iQOO and vivo phones.
-          </p>
-        </div>
-      </div>
-    </section>
-  )
-}
 
 /* ---------------- footer ---------------- */
 
@@ -1055,17 +895,6 @@ function useMotion(root: React.RefObject<HTMLDivElement | null>) {
 
       const mm = gsap.matchMedia()
       mm.add("(min-width: 1024px)", () => {
-        // "It listens. It fixes. It checks." held in place while you scroll.
-        const ws = gsap.utils.toArray<HTMLElement>(".stmt-w")
-        const ns = gsap.utils.toArray<HTMLElement>(".stmt-n")
-        const st = gsap.timeline({ scrollTrigger: { trigger: ".stmt", start: "top top", end: "+=200%", scrub: 0.6, pin: true } })
-        st.fromTo(ws[0], { color: "#b9b5ac" }, { color: "#121211", duration: 1 })
-        for (let i = 1; i < ws.length; i++) {
-          st.to(ws[i - 1], { autoAlpha: 0, yPercent: -30, duration: 0.6 }).to(ns[i - 1], { autoAlpha: 0, duration: 0.3 }, "<")
-          st.fromTo(ws[i], { autoAlpha: 0, yPercent: 30, color: "#b9b5ac" }, { autoAlpha: 1, yPercent: 0, color: "#121211", duration: 0.8 }, "<0.2").to(ns[i], { autoAlpha: 1, duration: 0.3 }, "<")
-        }
-        st.to({}, { duration: 0.5 })
-
         // The fix plan draws itself, then the four steps light up in order.
         gsap.set(".map-tag", { autoAlpha: 0, scale: 0.6, transformOrigin: "50% 50%" })
         gsap.set(".map-step", { opacity: 0.25 })
@@ -1088,9 +917,6 @@ function useMotion(root: React.RefObject<HTMLDivElement | null>) {
             scrollTrigger: { trigger: ".safety", start: "top top", end: () => `+=${dist() + 200}`, scrub: 0.6, pin: true, invalidateOnRefresh: true },
           })
         }
-      })
-      mm.add("(max-width: 1023px)", () => {
-        gsap.set(".stmt-w, .stmt-n", { autoAlpha: 1, yPercent: 0 })
       })
     }, root)
 
@@ -1117,13 +943,10 @@ export default function Remake() {
         <Hero />
         <Intro />
         <Problems />
-        <Statement />
         <HowMap />
         <Replay />
         <Built />
         <Safety />
-        <Who />
-        <Download />
       </main>
       <Footer />
     </div>
