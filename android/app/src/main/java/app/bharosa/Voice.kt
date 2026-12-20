@@ -70,6 +70,7 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
         val t0 = SystemClock.elapsedRealtime()
         var speechEnded: Long? = null
         log("Listening (${if (onDevice) "on-device recognizer" else "system recognizer, offline preferred"}, ${lang.tag})")
+        app.bharosa.voice.LiveSpeech.finisher = { if (mySession == session) r.stopListening() }
         r.setRecognitionListener(object : RecognitionListener {
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
@@ -93,17 +94,22 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
             }
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) { app.bharosa.voice.LiveSpeech.onLevel?.invoke(app.bharosa.voice.LiveSpeech.level(rmsdB)) }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { speechEnded = SystemClock.elapsedRealtime() }
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }
+                    ?.let { app.bharosa.voice.LiveSpeech.onPartial?.invoke(it) }
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.tag)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1))
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            // Live words for the new UI (voice/LiveSpeech); the results themselves are unchanged.
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true))
     }
 
     override fun stop() { session++; rec?.destroy(); rec = null }
