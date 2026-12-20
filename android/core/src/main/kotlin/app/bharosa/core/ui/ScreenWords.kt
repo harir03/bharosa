@@ -225,4 +225,8 @@ object ScreenWords {
         "No one yet. Add your son, daughter or a friend you trust.",
         "अभी कोई नहीं। अपने बेटे, बेटी या किसी भरोसेमंद दोस्त को जोड़िए।",                                                       // needs native check
         "ఇంకా ఎవరూ లేరు. మీ అబ్బాయి, అమ్మాయి లేదా నమ్మకమైన స్నేహితులను చేర్చండి.")                                              // needs native check
+    /** What I did: the three numbers over the list (all asked, changed, left as it was). */
+    val STAT_ASKED = Words("Asked", "पूछा", "అడిగినవి")                                                                           // needs native check
+    val STAT_CHANGED = Words("Changed", "बदला", "మార్చినవి")                                                                     // needs native check
+    val STAT_NO_CHANGE = Words("No change", "कोई बदलाव नहीं", "మార్పు లేదు")                                                      // needs native check
 }
