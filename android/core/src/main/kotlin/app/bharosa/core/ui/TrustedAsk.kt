@@ -7,7 +7,8 @@ import app.bharosa.core.flow.Words
  * message in WhatsApp or SMS; the person presses Send themselves.
  */
 object TrustedAsk {
-    enum class About { SCAM, AI_PHOTO }
+    /** RECORDING: a shared voice note, call recording or video (20 Dec). */
+    enum class About { SCAM, AI_PHOTO, RECORDING }
 
     /** "Ask Ravi (son)", the primary button; "Ask Ravi" with no relation. */
     fun buttonLabel(name: String, relation: String?, langTag: String): String {
@@ -28,5 +29,9 @@ object TrustedAsk {
             "I saw this photo. Bharosa thinks it may be made by AI. Is it real?",
             "मैंने यह फ़ोटो देखी। भरोसा को लगता है यह AI से बनी हो सकती है। क्या यह असली है?",                                   // needs native check
             "నేను ఈ ఫోటో చూశాను. ఇది AI తో చేసింది కావచ్చని భరోసా అనుకుంటోంది. ఇది నిజమేనా?")                                // needs native check
+        About.RECORDING -> Words(
+            "I got this recording. " + app.bharosa.core.trusted.TrustedMessage.RECORDING_ASK.en,
+            "मुझे यह रिकॉर्डिंग मिली है। " + app.bharosa.core.trusted.TrustedMessage.RECORDING_ASK.hi,                          // needs native check
+            "నాకు ఈ రికార్డింగ్ వచ్చింది. " + app.bharosa.core.trusted.TrustedMessage.RECORDING_ASK.te)                      // needs native check
     }.get(langTag)
 }

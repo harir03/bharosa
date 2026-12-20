@@ -283,6 +283,48 @@ object TrustedMessage {
         return "$head $view $ask$note"
     }
 
+    /**
+     * A shared voice note, call recording or video (Hari, 20 Dec): the file goes along
+     * when [attached]; else the message says it comes separately ([tooBig]: it was over
+     * RecordingCheck.MAX_SEND_BYTES). Any words that came with it are quoted, codes hidden.
+     */
+    fun forRecording(kind: app.bharosa.core.check.MediaKind, check: app.bharosa.core.check.RecordingCheck.Result?, lang: String,
+                     who: String? = null, attached: Boolean = true): String {
+        val video = kind == app.bharosa.core.check.MediaKind.VIDEO
+        val head = when (lang.lowercase().take(2)) {
+            "hi" -> if (video) (who?.let { "$it को यह वीडियो मिला है।" } ?: "मुझे यह वीडियो मिला है।")
+                else (who?.let { "$it को यह रिकॉर्डिंग मिली है।" } ?: "मुझे यह रिकॉर्डिंग मिली है।")
+            "te" -> if (video) (who?.let { "$it కి ఈ వీడియో వచ్చింది." } ?: "నాకు ఈ వీడియో వచ్చింది.")
+                else (who?.let { "$it కి ఈ రికార్డింగ్ వచ్చింది." } ?: "నాకు ఈ రికార్డింగ్ వచ్చింది.")
+            else -> if (video) (who?.let { "$it got this video." } ?: "I got this video.")
+                else (who?.let { "$it got this recording." } ?: "I got this recording.")
+        }
+        val ask = RECORDING_ASK.get(lang)
+        val label = if (check?.labels?.label == app.bharosa.core.check.RecordingCheck.Label.MADE_BY_AI)
+            " " + Words("Bharosa found a label in it that says it was made by AI.", "भरोसा ऐप को इसमें AI से बनने का निशान मिला।",
+                "ఇది AI తో చేసినదని భరోసా యాప్‌కు అందులో గుర్తు కనిపించింది.").get(lang) else ""
+        val note = if (attached) "" else " " + SEPARATELY.get(lang)
+        val quote = check?.caption?.let { "\n\n\"${quote(it)}\"" } ?: ""
+        return "$head $ask$label$note$quote"
+    }
+
+    /** The question for a recording. // needs native check */
+    val RECORDING_ASK = Words(
+        "Is it real or made by AI? Is it a scam? Reply Real, AI or Scam.",
+        "क्या यह असली है या AI से बनी है? क्या यह धोखा है? कृपया 'असली', 'AI' या 'धोखा' लिखकर जवाब दें।",
+        "ఇది నిజమైనదా, AI తో చేసినదా? ఇది మోసమా? దయచేసి 'నిజం', 'AI' లేదా 'మోసం' అని జవాబు ఇవ్వండి.")
+
+    private val SEPARATELY = Words("I will send you the recording separately.", "रिकॉर्डिंग अलग से भेजूँगा।",   // needs native check
+        "రికార్డింగ్ విడిగా పంపిస్తాను.")                                                                       // needs native check
+
+    /** Added when a picture of the checked screen goes along. // needs native check */
+    val SCREENSHOT_NOTE = Words("A picture of my screen is attached.", "मेरी स्क्रीन की तस्वीर साथ में है।", "నా స్క్రీన్ ఫోటో జత చేశాను.")
+
+    /** The step-log line for a recording: never the caption or the file's name. [via]: "WhatsApp", "messages", "the share menu". */
+    fun logRecording(p: TrustedPerson, attached: Boolean, via: String): String =
+        "Trusted: prepared a $via message${if (attached) " with the recording" else " (recording not attached)"} to ${p.relation.say.en} " +
+            "(${p.name}); the person presses Send"
+
     /** What Bharosa says once the message is ready: who it is for and that the person presses Send. */
     fun ready(p: TrustedPerson, lang: String): String = Words(
         "I've got a message ready for ${p.name}. Check it, then press Send yourself.",
