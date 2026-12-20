@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Bharosa's home-screen widget (entry/BharosaWidget.kt): a big mic that opens Bharosa
-     listening, and three shortcuts. Black and white; words are set in the person's language. -->
+     listening, and three shortcuts. The app's paper look: paper, ink words, a blue mic; words are set in the person's language. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -33,7 +33,7 @@
             android:layout_marginStart="16dp"
             android:maxLines="2"
             android:text="@string/widget_ask"
-            android:textColor="#FFFFFF"
+            android:textColor="#121211"
             android:textSize="22sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -54,7 +54,7 @@
             android:maxLines="2"
             android:minHeight="56dp"
             android:padding="6dp"
-            android:textColor="#FFFFFF"
+            android:textColor="#121211"
             android:textSize="15sp" />
 
         <TextView
@@ -68,7 +68,7 @@
             android:maxLines="2"
             android:minHeight="56dp"
             android:padding="6dp"
-            android:textColor="#FFFFFF"
+            android:textColor="#121211"
             android:textSize="15sp" />
 
         <TextView
@@ -82,7 +82,7 @@
             android:maxLines="2"
             android:minHeight="56dp"
             android:padding="6dp"
-            android:textColor="#FFFFFF"
+            android:textColor="#121211"
             android:textSize="15sp" />
     </LinearLayout>
 </LinearLayout>

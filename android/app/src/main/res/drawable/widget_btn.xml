@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A widget shortcut button: black with a hairline border. -->
+<!-- A widget shortcut button: the website's square button, paper with an ink edge. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#000000" />
-    <corners android:radius="20dp" />
-    <stroke android:width="1dp" android:color="#333333" />
+    <solid android:color="#F1EFE9" />
+    <corners android:radius="2dp" />
+    <stroke android:width="1dp" android:color="#121211" />
 </shape>

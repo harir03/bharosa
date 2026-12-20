@@ -22,17 +22,18 @@ import app.bharosa.core.access.MarkShapes
 import app.bharosa.service
 
 /**
- * What the elder sees while Bharosa works on another app's page, in black
- * and white: a caption bubble (black, a #333 hairline, white words), a
- * dashed white box with corner ticks round the control, and a pointer (a
- * white arrow cursor) that glides to that control, gives one short press
- * pulse when it lands, and then rocks gently while it waits (core
+ * What the elder sees while Bharosa works on another app's page, in the
+ * website's paper look (20 Dec): a caption box (paper, an ink edge, square,
+ * a small blue mono label such as "BHAROSA" over ink words), a dashed blue
+ * box with blue "+" corners round the control, and a pointer (an ink arrow
+ * cursor with a white edge) that glides to that control, gives one short
+ * blue press pulse when it lands, and then rocks gently while it waits (core
  * CursorIdle). In guided mode (core GuideJob) the box also pulses. With no
  * box the caption sits at the top and the cursor hides; with a box the
  * caption sits beside the cursor, never over the control (core CursorPath).
  * Extra marks ([mark]: boxes, arrows, more captions; core InkMarks) can be
- * drawn over any app. Every white stroke has a thin dark halo, so it shows
- * on white pages too. With animations turned off in Settings the cursor
+ * drawn over any app. Every blue stroke has a thin white halo, so it shows
+ * on dark pages too. With animations turned off in Settings the cursor
  * jumps, the box does not pulse and the cursor does not rock.
  *
  * The window takes no touches and no focus (FLAG_NOT_TOUCHABLE,
@@ -45,6 +46,8 @@ class Overlay(private val ctx: Context) {
 
     private class Face(ctx: Context) : View(ctx) {
         var pill: String = ""
+        /** The small mono label over the main caption ("BHAROSA", or a step). */
+        var label: String = "BHAROSA"
         var ring: Box? = null
         /** Guided mode: the box pulses and the cursor rocks while it waits. */
         var arrow: Boolean = false
@@ -52,28 +55,32 @@ class Overlay(private val ctx: Context) {
         private val d = ctx.resources.displayMetrics.density
         val marks = InkMarks<Mark>()
 
-        // Caption bubble: near-black fill, #333 hairline, white words, a soft shadow.
+        // Caption box: paper, an ink edge, square corners, ink words, a soft shadow; a blue mono label on top.
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(0xf5, 0x11, 0x11, 0x11)
+            color = Color.argb(0xfa, 0xf1, 0xef, 0xe9)
             setShadowLayer(8 * d, 0f, 4 * d, Color.argb(0x40, 0, 0, 0))
         }
-        private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0x33, 0x33, 0x33); style = Paint.Style.STROKE; strokeWidth = 1 * d }
+        private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; style = Paint.Style.STROKE; strokeWidth = 1.5f * d }
         private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE; textSize = 22 * d; textAlign = Paint.Align.CENTER
+            color = INK; textSize = 22 * d; textAlign = Paint.Align.LEFT
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         }
-        // Target box: dashed white outline, white corner ticks, each over a dark halo.
+        private val labelTxt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = BLUE; textSize = 13 * d; letterSpacing = 0.1f
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+        }
+        // Target box: dashed blue outline, blue "+" corners, each over a white halo.
         private val dash = DashPathEffect(MarkShapes.dashes(d), 0f)
-        private val boxLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3 * d; pathEffect = dash }
-        private val boxHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(150, 0, 0, 0); style = Paint.Style.STROKE; strokeWidth = 6 * d; pathEffect = dash }
-        private val tickLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 4 * d; strokeCap = Paint.Cap.ROUND }
-        private val tickHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(150, 0, 0, 0); style = Paint.Style.STROKE; strokeWidth = 7 * d; strokeCap = Paint.Cap.ROUND }
-        private val pressFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
-        private val pressEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 2 * d }
-        // The cursor: white body, black outline, a soft offset shadow.
-        private val cursorFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
+        private val boxLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BLUE; style = Paint.Style.STROKE; strokeWidth = 3 * d; pathEffect = dash }
+        private val boxHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(200, 255, 255, 255); style = Paint.Style.STROKE; strokeWidth = 6 * d; pathEffect = dash }
+        private val tickLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BLUE; style = Paint.Style.STROKE; strokeWidth = 3 * d; strokeCap = Paint.Cap.SQUARE }
+        private val tickHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(200, 255, 255, 255); style = Paint.Style.STROKE; strokeWidth = 6 * d; strokeCap = Paint.Cap.SQUARE }
+        private val pressFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BLUE; style = Paint.Style.FILL }
+        private val pressEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BLUE; style = Paint.Style.STROKE; strokeWidth = 2 * d }
+        // The cursor: ink body, a white edge (so it shows on dark pages), a soft offset shadow.
+        private val cursorFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; style = Paint.Style.FILL }
         private val cursorLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 2.5f * d
+            color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 2.5f * d
             strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
         }
         private val cursorShade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(80, 0, 0, 0); style = Paint.Style.FILL }
@@ -123,15 +130,16 @@ class Overlay(private val ctx: Context) {
             out + line
         }
 
-        /** The dashed box with corner ticks round [b]. */
+        /** The dashed blue box round [b], square, with a blue "+" on its top-left and bottom-right corners. */
         private fun frame(c: Canvas, b: RectF, alpha: Int) {
             boxLine.alpha = alpha; tickLine.alpha = alpha
-            val r = 12 * d
+            val r = 2 * d
             c.drawRoundRect(b, r, r, boxHalo)
             c.drawRoundRect(b, r, r, boxLine)
-            val ticks = MarkShapes.cornerTicks(Box(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt()), 4 * d, 16 * d)
-            for (s in ticks) c.drawLine(s.x1, s.y1, s.x2, s.y2, tickHalo)
-            for (s in ticks) c.drawLine(s.x1, s.y1, s.x2, s.y2, tickLine)
+            val arm = 9 * d
+            for ((x, y) in listOf(b.left to b.top, b.right to b.bottom)) {
+                for (p in listOf(tickHalo, tickLine)) { c.drawLine(x - arm, y, x + arm, y, p); c.drawLine(x, y - arm, x, y + arm, p) }
+            }
         }
 
         private fun arrowMark(c: Canvas, a: Mark.Arrow, dx: Float, dy: Float) {
@@ -144,13 +152,21 @@ class Overlay(private val ctx: Context) {
             }
         }
 
-        /** A caption bubble [w] x [h] at (left, top): pill-round for one line, softer corners for more. */
-        private fun bubble(c: Canvas, lines: List<String>, left: Float, top: Float, w: Float, h: Float) {
+        /** Room for the mono label over a caption's words. */
+        val labelH = 22 * d
+
+        /**
+         * A caption box [w] x [h] at (left, top): square, paper, an ink edge, the words from the left;
+         * with a [tag], a small blue mono label over them ([h] then includes [labelH]).
+         */
+        private fun bubble(c: Canvas, lines: List<String>, left: Float, top: Float, w: Float, h: Float, tag: String? = null) {
             val box = RectF(left, top, left + w, top + h)
-            val radius = if (lines.size == 1) h / 2f else minOf(24 * d, h / 3f)
+            val radius = 2 * d
             c.drawRoundRect(box, radius, radius, bg)
-            c.drawRoundRect(RectF(box.left - .5f, box.top - .5f, box.right + .5f, box.bottom + .5f), radius + .5f, radius + .5f, edge)
-            lines.forEachIndexed { i, l -> c.drawText(l, left + w / 2f, top + (38 + 30 * i) * d, txt) }
+            c.drawRoundRect(box, radius, radius, edge)
+            val off = if (tag != null) labelH else 0f
+            if (tag != null) c.drawText(tag.uppercase(), left + 20 * d, top + 26 * d, labelTxt)
+            lines.forEachIndexed { i, l -> c.drawText(l, left + 20 * d, top + off + (38 + 30 * i) * d, txt) }
         }
 
         override fun onDraw(c: Canvas) {
@@ -199,7 +215,7 @@ class Overlay(private val ctx: Context) {
                 if (press != null) {
                     moving = true
                     val radius = (8 + 34 * press) * d
-                    pressFill.alpha = ((1 - press) * 110).toInt()
+                    pressFill.alpha = ((1 - press) * 60).toInt()
                     pressEdge.alpha = ((1 - press) * 230).toInt()
                     c.drawCircle(to.x, to.y, radius, pressFill)
                     c.drawCircle(to.x, to.y, radius, pressEdge)
@@ -220,9 +236,10 @@ class Overlay(private val ctx: Context) {
 
             if (pill.isNotEmpty()) {
                 val maxW = width * 0.92f
-                val lines = wrap(pill, maxW - 32 * d)
-                val h = (18 + 30 * lines.size) * d
-                val w = if (r == null) maxW else minOf(maxW, (lines.maxOfOrNull { txt.measureText(it) } ?: 0f) + 40 * d)
+                val lines = wrap(pill, maxW - 40 * d)
+                val tag = label.takeIf { it.isNotBlank() }
+                val h = (18 + 30 * lines.size) * d + if (tag != null) labelH else 0f
+                val w = if (r == null) maxW else minOf(maxW, maxOf(lines.maxOfOrNull { txt.measureText(it) } ?: 0f, tag?.let { labelTxt.measureText(it.uppercase()) } ?: 0f) + 40 * d)
                 val (left, top) = if (r == null) {
                     (width - w) / 2 to 48 * d
                 } else {
@@ -233,7 +250,7 @@ class Overlay(private val ctx: Context) {
                     val pos = CursorPath.bubble(target, land, f, if (b != null) size else 0f, w, h, width, height, gap = 14 * d, minTop = 40 * d)
                     pos.x to pos.y
                 }
-                bubble(c, lines, left, top, w, h)
+                bubble(c, lines, left, top, w, h, tag)
             }
             if (animating) postInvalidateOnAnimation()
         }
@@ -261,10 +278,11 @@ class Overlay(private val ctx: Context) {
     /**
      * Shows [pill]; with a [ring], also the target box and the cursor gliding to it.
      * [arrow] makes the box pulse and the cursor rock (guided mode). [cursor] false keeps the box without the pointer.
+     * [label] is the small blue mono label over the caption (blank: none).
      */
-    fun show(pill: String, ring: Box? = null, arrow: Boolean = false, cursor: Boolean = true) {
+    fun show(pill: String, ring: Box? = null, arrow: Boolean = false, cursor: Boolean = true, label: String = "BHAROSA") {
         val v = face() ?: return
-        v.pill = pill; v.ring = ring; v.arrow = arrow
+        v.pill = pill; v.ring = ring; v.arrow = arrow; v.label = label
         v.cursorOn = cursor; v.reduced = reducedMotion()
         v.aim(ring?.takeUnless { it.empty })
         v.restartPulse(); v.invalidate()
@@ -295,6 +313,12 @@ class Overlay(private val ctx: Context) {
     }
 
     fun clearMarks() { view?.let { if (it.marks.clear()) it.invalidate() } }
+
+    private companion object {
+        /** The paper look's ink and Bharosa blue (ui2/theme/Theme.kt). */
+        val INK = Color.rgb(0x12, 0x12, 0x11)
+        val BLUE = Color.rgb(0x1d, 0x55, 0xe0)
+    }
 
     /** Nothing of Bharosa's is drawn now (a screenshot will show only the app). */
     val hidden: Boolean get() = view == null
