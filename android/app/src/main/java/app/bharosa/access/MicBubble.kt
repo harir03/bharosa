@@ -22,7 +22,8 @@ import app.bharosa.service
  * (TYPE_ACCESSIBILITY_OVERLAY, so no "draw over other apps" permission).
  * Tap: Bharosa opens and listens. Drag: it moves, then goes to the nearer
  * side. Hold for about a second: it hides until the service starts again.
- * It never presses anything in another app. Phone-only, untested.
+ * It never presses anything in another app. A tap also notes which app is
+ * under it (one snapshot, for "what is this screen?"). Phone-only, untested.
  */
 class MicBubble(private val ctx: Context) {
     private val wm = ctx.service<WindowManager>()
@@ -99,6 +100,8 @@ class MicBubble(private val ctx: Context) {
     }
 
     private fun openListening() {
+        // Note the app under the bubble first, so "what is this screen?" can go back to it.
+        (ctx as? BharosaAccess)?.rememberFront()
         try {
             ctx.startActivity(Intent(ctx, MainActivity::class.java)
                 .putExtra(MainActivity.EXTRA_LISTEN, true)

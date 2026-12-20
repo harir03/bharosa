@@ -38,7 +38,12 @@ import app.bharosa.core.access.TapWant
  * which are JVM-tested. This class only feeds them screens and does what
  * they return. With no armed job it ignores every event.
  *
- * res/xml/bharosa_access.xml limits events to the Settings packages.
+ * Explaining a screen (ExplainRunner, "what is this screen?") only reads
+ * and points: it rings a button and says what it is, and never presses.
+ * For it, the service notes which app was last in front (its package name
+ * only, from window changes), and takes one snapshot of that app when the
+ * floating mic is tapped, kept for two minutes at most.
+ *
  * Phone-only, untested on a real phone.
  */
 class BharosaAccess : AccessibilityService() {
@@ -82,6 +87,38 @@ class BharosaAccess : AccessibilityService() {
             return guideEnd.also { guideEnd = null }
         }
 
+        /**
+         * Do [goal] in other apps, step by step (StepRunner), in [langTag]'s words.
+         * False when the service is off. [onEnd] gets the last words, on the main thread.
+         */
+        fun drive(goal: String, langTag: String, onEnd: (String) -> Unit = {}): Boolean {
+            val s = running ?: return false
+            lang = langTag
+            s.main.post { s.startDrive(goal, onEnd) }
+            return true
+        }
+
+        /**
+         * "What is this screen?": bring back the app that was in front before
+         * Bharosa and tour it (ring a button, say what it is, next), in
+         * [langTag]'s words. Only reads and points, never presses. The service
+         * says every line itself; [onEnd] gets the last words (for the caption
+         * or log, not to be spoken again), on the main thread. False when the
+         * service is off.
+         */
+        fun explain(langTag: String, onEnd: (String) -> Unit = {}): Boolean {
+            val s = running ?: return false
+            lang = langTag
+            s.main.post { s.startExplain(onEnd) }
+            return true
+        }
+
+        /** Stop a running explain tour (a new request). */
+        fun stopExplain() { running?.let { s -> s.main.post { s.explainer?.stop(null) } } }
+
+        /** Stop a running step task (Bharosa came to the front with a new request). */
+        fun stopDrive() { running?.let { s -> s.main.post { s.runner?.stop(null) } } }
+
         /** The last job's end, once; a job still running is stopped and reads as null. */
         fun takeEnd(): TapEnd? {
             running?.let { s -> s.main.post { s.cancel() } }
@@ -90,6 +127,8 @@ class BharosaAccess : AccessibilityService() {
     }
 
     internal val main = Handler(Looper.getMainLooper())
+    private val FRONT_FOR_MS = 10 * 60_000L
+    private val SNAP_FOR_MS = 2 * 60_000L
     private var job: TapJob? = null
     private var guide: GuideJob? = null
     /** Shown when the tap job ends without pressing. */
@@ -101,6 +140,15 @@ class BharosaAccess : AccessibilityService() {
     private var bubble: MicBubble? = null
     private var pill = ""
     private var snapQueued = false
+    internal var runner: StepRunner? = null
+    internal var explainer: ExplainRunner? = null
+    /** The app last in front that is not Bharosa (package name only), and when. */
+    private var frontPkg: String? = null
+    private var frontAt = 0L
+    /** One snapshot of that app, taken only when the floating mic is tapped. */
+    private var frontSnap: Snap? = null
+    private var frontSnapAt = 0L
+    @Volatile internal var lastEventAt = 0L
     private val ticker = object : Runnable {
         override fun run() {
             val now = SystemClock.elapsedRealtime()
@@ -126,12 +174,15 @@ class BharosaAccess : AccessibilityService() {
 
     private fun stopAll() {
         main.removeCallbacksAndMessages(null)
+        runner?.stop(null); runner = null
+        explainer?.stop(null); explainer = null; frontSnap = null
         job = null; guide = null; overlay?.hide(); overlay = null; bubble?.hide(); bubble = null
         tts?.shutdown(); tts = null; ttsReady = false
         if (running === this) running = null
     }
 
     private fun start(want: TapWant, pill: Tri, guideIfNotPressed: GuideWant?) {
+        explainer?.stop(null)
         guide = null
         this.pill = pill.pick(lang); this.guideAfterTap = guideIfNotPressed
         job = TapJob(want, SystemClock.elapsedRealtime())
@@ -151,6 +202,7 @@ class BharosaAccess : AccessibilityService() {
     // ---- guided mode -------------------------------------------------------
 
     internal fun startGuide(want: GuideWant, intro: Tri?) {
+        explainer?.stop(null)
         job = null
         guide = GuideJob(want, SystemClock.elapsedRealtime())
         bubble?.hide()   // never over the control the person must press
@@ -187,6 +239,114 @@ class BharosaAccess : AccessibilityService() {
         }
     }
 
+    // ---- doing a task in other apps (StepRunner) ----------------------------
+
+    internal fun startDrive(goal: String, onEnd: (String) -> Unit) {
+        cancel()
+        explainer?.stop(null)
+        bubble?.hide()
+        runner?.stop(null)
+        runner = StepRunner(this, lang) { last -> lastDetail = "steps: $last"; overlay?.hide(); bubble?.show(); onEnd(last) }.also { it.start(goal) }
+    }
+
+    // ---- explaining a screen (ExplainRunner) ----------------------------------
+
+    /**
+     * The floating mic was tapped over another app: note it and take one
+     * snapshot of it now, before Bharosa opens, in case it cannot be brought
+     * back later. Private, locked and system screens are not kept.
+     */
+    internal fun rememberFront() {
+        val s = Snapshot.take(this) ?: return
+        val pkg = s.screen.pkg
+        if (pkg.isEmpty() || pkg == packageName) return
+        frontPkg = pkg; frontAt = SystemClock.elapsedRealtime()
+        if (app.bharosa.core.access.Guard.refuse(s.screen) == null) { frontSnap = s; frontSnapAt = frontAt } else frontSnap = null
+    }
+
+    /** A window change from an ordinary app (not Bharosa, not a keyboard or system window): remember its package. */
+    private fun noteFront(e: AccessibilityEvent) {
+        val pkg = e.packageName?.toString() ?: return
+        if (pkg == packageName || pkg in app.bharosa.core.access.Guard.BLOCKED_PACKAGES) return
+        val active = try { windows.firstOrNull { it.isActive } } catch (_: SecurityException) { null } ?: return
+        if (active.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) return
+        if (active.root?.packageName?.toString() != pkg) return
+        if (frontPkg != pkg) frontSnap = null
+        frontPkg = pkg; frontAt = SystemClock.elapsedRealtime()
+    }
+
+    /** The package of the ordinary app window in front, or null. */
+    private fun activeAppPkg(): String? = try {
+        windows.firstOrNull { it.isActive }?.takeIf { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }?.root?.packageName?.toString()
+    } catch (_: SecurityException) { null }
+
+    /** Bharosa's own activity is the window in front (not one of its overlays). */
+    private fun bharosaInFront(): Boolean = try {
+        windows.firstOrNull { it.isActive }?.let { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.root?.packageName?.toString() == packageName } == true
+    } catch (_: SecurityException) { false }
+
+    internal fun startExplain(onEnd: (String) -> Unit) {
+        cancel()
+        runner?.stop(null)
+        explainer?.stop(null)
+        val words = { t: Tri -> t.pick(lang) }
+        val end = { w: String -> overlay?.hide(); bubble?.show(); frontSnap = null; onEnd(w) }
+        val now = SystemClock.elapsedRealtime()
+        val pkg = frontPkg?.takeIf { now - frontAt < FRONT_FOR_MS }
+        if (pkg == null) { speak(words(app.bharosa.core.explain.ExplainWords.NO_APP)); end(words(app.bharosa.core.explain.ExplainWords.NO_APP)); return }
+        val label = appLabel(pkg)
+        if (app.bharosa.core.explain.ExplainTour.moneyApp(pkg, label)) {
+            val w = words(app.bharosa.core.explain.ExplainWords.MONEY_APP); speak(w); end(w); return
+        }
+        val fallback = frontSnap?.takeIf { it.screen.pkg == pkg && now - frontSnapAt < SNAP_FOR_MS }
+        val ex = ExplainRunner(this, lang, label) { r, w -> if (explainer === r) { explainer = null; end(w) } else onEnd(w) }
+        explainer = ex
+        bubble?.hide()   // never over the button being explained
+        caption(words(app.bharosa.core.explain.ExplainWords.READING))
+        // Bring that app back: its launcher entry resumes its task as it was; else Back out of Bharosa.
+        val launch = packageManager.getLaunchIntentForPackage(pkg)
+        val opened = launch != null && try { startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: RuntimeException) { false }
+        if (!opened) performGlobalAction(GLOBAL_ACTION_BACK)
+        // Wait until it is in front and quiet for 400 ms (at most 4 s), then tour a fresh snapshot.
+        val start = SystemClock.elapsedRealtime()
+        main.postDelayed(object : Runnable {
+            override fun run() {
+                if (explainer !== ex) return
+                val t = SystemClock.elapsedRealtime()
+                val snap = Snapshot.take(this@BharosaAccess)
+                if (snap != null && snap.screen.pkg == pkg && t - lastEventAt >= 400) { ex.start(snap, ring = true); return }
+                if (t - start < 4_000) { main.postDelayed(this, 250); return }
+                // Not back in front: say what was on it from the snapshot taken at the mic tap, without rings.
+                if (fallback != null) ex.start(fallback, ring = false) else ex.stop(words(app.bharosa.core.explain.ExplainWords.NOT_BACK))
+            }
+        }, 600)
+    }
+
+    private fun appLabel(pkg: String): String? = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Exception) { null }
+
+    /** Words on the screen with no ring (the tour's first line). */
+    internal fun caption(words: String) { overlay?.show(words) }
+
+    /** Stop speaking now. */
+    internal fun hush() { tts?.stop(); pendingSay = null }
+
+    /** Still speaking (or waiting for the voice to start). */
+    internal fun speaking(): Boolean = pendingSay != null || tts?.isSpeaking == true
+
+    internal fun speak(text: String) {
+        tts?.stop()
+        say(text)
+    }
+
+    /** A ring on the control Bharosa is about to press, with the words beside it. */
+    internal fun ring(words: String, r: android.graphics.Rect) {
+        overlay?.show(words, app.bharosa.core.access.Box(r.left, r.top, r.right, r.bottom), arrow = true)
+    }
+
+    internal fun unring() { overlay?.hide() }
+
     private fun say(text: String) {
         val t = tts
         if (t == null || !ttsReady) { pendingSay = text; return }
@@ -203,6 +363,22 @@ class BharosaAccess : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
+        lastEventAt = SystemClock.elapsedRealtime()
+        runner?.takeIf { it.active }?.let { it.lastEventMs = SystemClock.elapsedRealtime() }
+        if (e?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) noteFront(e)
+        explainer?.takeIf { it.touring }?.let { ex ->
+            // The person touched or moved on, or Bharosa came back to the front: the tour stops at once.
+            when (e?.eventType) {
+                AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, AccessibilityEvent.TYPE_VIEW_CLICKED -> ex.stop(null)
+                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                    // A heads-up notification (system UI) or a keyboard does not end it; the app or Bharosa moving does.
+                    val p = e.packageName?.toString()
+                    if (p == packageName) ex.onWindowChange(null, bharosaInFront())
+                    else if (p == ex.pkg || activeAppPkg().let { it != null && it != ex.pkg }) ex.onWindowChange(p, false)
+                }
+                else -> {}
+            }
+        }
         val j = job
         if (j == null && guide == null) return
         when (e?.eventType) {

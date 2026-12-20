@@ -25,7 +25,7 @@ The step readout on screen (and `files/steps.jsonl`) shows what was heard, which
 
 The CI workflow is written to build a debug APK, run the core tests and fail if the APK asks for INTERNET, but GitHub's build is blocked by a billing lock (see the Windows section), so no CI APK exists yet.
 
-A fallback APK is built on the cloud computer with `tools/apk-nosdk/build.sh` (Ubuntu's aapt2, dx, zipalign and apksigner, and android-all jars from Maven Central; no Android Studio, no Google download). It is the same Kotlin, but dexed with dx instead of d8, with resources linked against API 31, and with no sherpa `.so` files, so the phone's own speech recognizer listens. It has not been run on a phone or an emulator. The Gradle build below stays the real one.
+A fallback APK is built on the cloud computer with `tools/apk-nosdk/build.sh` (Ubuntu's aapt2, dx, zipalign and apksigner, and android-all jars from Maven Central; no Android Studio, no Google download). It is the same Kotlin, but dexed with dx instead of d8, with resources linked against API 31, and with no sherpa `.so` files, so the phone's own speech recognizer listens. Since 19 Dec it also packs LiteRT-LM's C library (`liblitert-lm.so`, GitHub release v0.21.0) and JNA (`libjnidispatch.so`, Maven Central) under `lib/arm64-v8a`, so it runs Gemma through `app/model/NativeGemmaEngine.kt` on arm64 phones (about 24 MB instead of about 4 MB; no x86_64, so on the PC emulator it stays on keywords). It has not been run on a phone or an emulator. The Gradle build below stays the real one.
 
 Locally, with Android Studio or the SDK installed:
 
@@ -40,7 +40,7 @@ First run on a phone: allow the microphone, then the app opens Do Not Disturb ac
 ## Not yet true (say so on stage until tested)
 
 - Speech in: the sherpa-onnx (IndicConformer) code is in, but it only runs once the model files are pushed to the phone; English has no sherpa model. Otherwise the phone's speech service listens, and it may use the internet unless airplane mode is on. The screen and the step log say which engine heard each request.
-- The model rung is Gemma 4 E2B on LiteRT-LM (`app/model/GemmaEngine.kt`, ladder step 1). Only the Gradle build has it; the cloud fallback APK (`tools/apk-nosdk`) leaves it out and picks with keywords. The model file is not in the APK. Get `gemma-4-E2B-it.litertlm` (2.58 GB) from the Hugging Face repo litert-community/gemma-4-E2B-it-litert-lm on the laptop, then:
+- The model rung is Gemma 4 E2B on LiteRT-LM (`app/model/GemmaEngine.kt`, ladder step 1). The cloud fallback APK (`tools/apk-nosdk`) can't fetch that Kotlin library and runs the same model through LiteRT-LM's C API instead (`app/model/NativeGemmaEngine.kt`, JNA). The model file is not in the APK. On the phone: menu, Gemma model, Get the model in the browser (download the `.litertlm` file there), then Pick the downloaded file; Bharosa keeps the system picker's read grant and reads the file in place. Or, from the laptop: get `gemma-4-E2B-it.litertlm` (2.58 GB) from the Hugging Face repo litert-community/gemma-4-E2B-it-litert-lm on the laptop, then:
 
   ```
   adb shell mkdir -p /sdcard/Android/data/app.bharosa/files/models

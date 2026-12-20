@@ -9,7 +9,7 @@ import app.bharosa.MainActivity
 
 /**
  * "Ask Bharosa" in Quick Settings: one tap opens Bharosa already listening,
- * as joyride's StartTile opens its agent. It only opens the app; the
+ * the way a one-tap tile opens a voice helper. It only opens the app; the
  * request still waits for a yes before anything changes. Phone-only, untested.
  */
 class AskTile : TileService() {

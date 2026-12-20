@@ -123,7 +123,7 @@ class TapJob(val want: TapWant, startMs: Long, private val limitMs: Long = LIMIT
         else finish(TapEnd.NOT_CHANGED, "'${t.label}' reads " + (state?.let(::onOff) ?: "unknown"))
     }
 
-    /** The elder touched the screen: stop at once, whatever the phase (joyride stops on TYPE_TOUCH_INTERACTION_START). */
+    /** The elder touched the screen: stop at once, whatever the phase (TYPE_TOUCH_INTERACTION_START). */
     fun touched(): TapNext = if (phase == Phase.OVER || phase == Phase.PRESSED) TapNext.Wait else finish(TapEnd.TOUCHED, "touch during the fix")
 
     private fun onOff(b: Boolean) = if (b) "on" else "off"

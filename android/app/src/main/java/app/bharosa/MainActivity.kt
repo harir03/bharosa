@@ -42,6 +42,9 @@ import app.bharosa.core.flow.VoiceClaims
 import app.bharosa.core.model.GemmaPrompt
 import app.bharosa.core.model.ModelPicker
 import app.bharosa.core.voice.Engine
+import app.bharosa.core.voice.VoiceHelp
+import app.bharosa.core.voice.VoiceProblem
+import app.bharosa.core.access.pick
 import app.bharosa.ui.FirstRun
 import app.bharosa.ui.Kit
 import app.bharosa.ui.UiWords
@@ -93,12 +96,23 @@ class MainActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
 
     private var firstRun: FirstRun? = null
+    /** The Languages screen from the menu (null when it isn't showing). */
+    private var languageCard: app.bharosa.ui.LanguageCard? = null
+    /** The "Gemma model" screen from the menu (null when it isn't showing) and its state line. */
+    private var modelScreen: View? = null
+    private var modelLine: TextView? = null
+    /** True while the model thread is loading the model. */
+    @Volatile private var modelLoading = false
+    private val picked by lazy { app.bharosa.model.PickedModel(this) }
+    /** "What should I do here?" with the camera: the photo goes to Gemma, the answer is spoken. */
+    private val cam by lazy { app.bharosa.explain.CameraExplain(this) { lang.tag } }
     private var home: View? = null
     private lateinit var scroll: ScrollView
     private lateinit var header: TextView
     private lateinit var status: TextView
     private lateinit var meterLine: TextView
     private lateinit var caption: TextView
+    private lateinit var hint: TextView
     private lateinit var readout: TextView
     private lateinit var buttonsTitle: TextView
     private lateinit var yesNo: LinearLayout
@@ -112,16 +126,19 @@ class MainActivity : Activity() {
     private var atStart = PhoneMeter.Reading(null, null, null)
     private var lastTotalMs: Double? = null
 
-    private val onHome get() = home != null && firstRun == null
+    private val onHome get() = home != null && firstRun == null && languageCard == null && modelScreen == null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        cam.restore(savedInstanceState)
         log = StepLog(File(filesDir, "steps.jsonl"))
         bridge = RecipeBridge(this)
         phone = PhoneMeter(this)
         model = ModelEngine.create(this)
+        ModelEngine.shared = model
         flow = Flow(port, Ladder(listOf(ModelPicker { modelAnswers[it.trim()] }, KeywordPicker()))) { hot() }
-        voices = Voices.create(this, ::line)
+        lang = savedLang()
+        voices = Voices.create(this, ::line) { p, l -> runOnUiThread { tellVoice(p, l) } }
         app.bharosa.access.BharosaAccess.lang = lang.tag
         voices.input.prepare(lang)
         readEngine()
@@ -131,7 +148,80 @@ class MainActivity : Activity() {
         flow.note("Bharosa $version. No internet permission. Log: ${log.file.path}")
         flow.note("Voice in (${lang.tag}): ${VoiceClaims.voiceIn(engineKind)}. $engine")
         loadModel()
+        main.postDelayed({ voiceCheck() }, 1500)   // text to speech needs a moment to start
         listenIfAsked(intent)
+    }
+
+    // ---- voice problems, said where the person can see them (19 Dec) ------
+
+    /** The saved language, else the phone's own when it is te, hi or en, else Telugu. */
+    private fun savedLang(): Lang {
+        val tag = VoiceHelp.startTag(getSharedPreferences("ui", MODE_PRIVATE).getString("lang", null), java.util.Locale.getDefault().language)
+        return Lang.entries.first { it.tag.startsWith(tag) }
+    }
+
+    /** One readout line on what voice will work, and a hint on screen when something is missing. */
+    private fun voiceCheck() {
+        if (destroyed) return
+        val (rec, onDevice) = voices.recognizer()
+        val out = voices.output
+        flow.note(VoiceHelp.checkLine(rec, onDevice, out.ready, out.hasVoice(lang), lang.tag))
+        when {
+            !rec -> tellVoice(VoiceProblem.NO_RECOGNIZER, lang, speak = false)
+            out.ready == false -> tellVoice(VoiceProblem.NO_TTS, lang)
+            out.hasVoice(lang) == false -> tellVoice(VoiceProblem.NO_VOICE_FOR_LANGUAGE, lang)
+            else -> hint.visibility = View.GONE
+        }
+    }
+
+    /**
+     * Shows the problem under the caption and, for a problem with hearing,
+     * says it too (if the phone can speak). Before 19 Dec these went only to
+     * the step readout, so the mic looked dead.
+     */
+    private fun tellVoice(p: VoiceProblem, l: Lang, speak: Boolean = true) {
+        if (destroyed) return
+        val words = VoiceHelp.words(p, l.label).pick(l.tag)
+        hint.text = words
+        hint.visibility = View.VISIBLE
+        flow.note("Voice: ${p.readout} (${l.tag})")
+        val outputProblem = p == VoiceProblem.NO_TTS || p == VoiceProblem.NO_VOICE_FOR_LANGUAGE
+        if (speak && !outputProblem) voices.output.say(lang, words)
+        if (p == VoiceProblem.NO_RECOGNIZER && onHome) scroll.post { scroll.smoothScrollTo(0, typed.top) }
+    }
+
+    /** No recognition service: some phones still have an app that answers the speech intent (a voice-typing screen). */
+    private fun speechApp(): Boolean {
+        val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, lang.tag)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        if (i.resolveActivity(packageManager) == null) return false
+        return try {
+            @Suppress("DEPRECATION") startActivityForResult(i, REQ_SPEECH_APP)
+            flow.note("No speech service; opened the phone's voice-typing screen")
+            true
+        } catch (_: android.content.ActivityNotFoundException) { false }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        cam.save(outState)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == app.bharosa.explain.CameraExplain.REQ_CAMERA_EXPLAIN) {
+            caption.text = THINKING.get(lang.tag)
+            cam.onResult(resultCode == RESULT_OK) { said -> runOnUiThread { if (!destroyed) { caption.text = said; voices.output.say(lang, said) } } }
+            return
+        }
+        if (requestCode == REQ_PICK_MODEL) { onModelPicked(if (resultCode == RESULT_OK) data?.data else null); return }
+        if (requestCode != REQ_SPEECH_APP) return
+        val text = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (resultCode == RESULT_OK && !text.isNullOrBlank()) hear(text, "voice", null, "the phone's voice-typing screen")
+        else flow.note("Voice-typing screen closed with no text")
     }
 
     /** Opened again from the side key (assistant), the Quick Settings tile or the launcher. */
@@ -184,6 +274,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         firstRun?.refresh()
+        languageCard?.refresh()
         // Back from a Settings page a fix opened: read it back and log a VERIFY step.
         flow.back()
         readEngine()
@@ -205,12 +296,15 @@ class MainActivity : Activity() {
         awaiting = null
         modelThread.execute { model?.close() }
         modelThread.shutdown()
+        languageCard?.destroy()
+        firstRun?.close()
         voices.release(); log.close()
         super.onDestroy()
     }
 
     private fun showFirstRun() {
-        val f = FirstRun(this) { firstRun = null; showHome() }
+        val f = FirstRun(this, lang = lang, onLang = ::chooseLang, voiceOut = voices.output, startAt = firstRun?.step) { firstRun = null; showHome() }
+        firstRun?.close()
         firstRun = f
         setContentView(app.bharosa.ui.EdgeToEdge.wrap(f.view()))
     }
@@ -220,11 +314,154 @@ class MainActivity : Activity() {
         val captionText = caption.text
         val typedText = typed.text.toString()
         val yesNoShown = yesNo.visibility
+        val hintText = hint.text
+        val hintShown = hint.visibility
         home = buildHome()
         caption.text = captionText
+        hint.text = hintText
+        hint.visibility = hintShown
         typed.setText(typedText)
         yesNo.visibility = yesNoShown
-        if (firstRun != null) showFirstRun() else showHome()
+        when {
+            firstRun != null -> showFirstRun()
+            languageCard != null -> showLanguages()
+            else -> showHome()
+        }
+    }
+
+    /** Menu → Languages: which languages can listen and speak on this phone, with a Download button for each. */
+    private fun showLanguages() {
+        languageCard?.destroy()
+        val k = Kit(this)
+        val card = app.bharosa.ui.LanguageCard(this, lang, voices.output)
+        languageCard = card
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = k.grid()
+            setPadding(k.dp(16), k.dp(8), k.dp(16), k.dp(24))
+        }
+        col.addView(android.widget.Toolbar(this).apply {
+            title = say(UiWords.LANGUAGES)
+            setTitleTextColor(k.onSurface)
+        })
+        col.addView(card.view())
+        col.addView(k.button(say(UiWords.BACK), Kit.Style.TONAL) { closeLanguages() })
+        setContentView(app.bharosa.ui.EdgeToEdge.wrap(android.widget.ScrollView(this).apply { addView(col) }))
+    }
+
+    private fun closeLanguages() {
+        languageCard?.destroy(); languageCard = null
+        voiceCheck()
+        showHome()
+    }
+
+    /**
+     * The "Gemma model" screen: what the model is doing now, how to get the
+     * file (the browser downloads it; Bharosa has no internet permission),
+     * and the system file picker to choose it. Keywords keep working without it.
+     */
+    private fun showModel() {
+        val k = Kit(this)
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = k.grid()
+            setPadding(k.dp(16), k.dp(8), k.dp(16), k.dp(24))
+        }
+        col.addView(android.widget.Toolbar(this).apply { title = say(UiWords.MODEL); setTitleTextColor(k.onSurface) })
+        val card = k.card(k.card, 20)
+        val line = k.text("", 22f, bold = true, color = k.onContainer).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        card.addView(line)
+        col.addView(card, k.matchWrap(8))
+        col.addView(k.text(say(UiWords.MODEL_STEPS), 20f).apply { setPadding(0, k.dp(16), 0, k.dp(8)) })
+        col.addView(k.button(say(UiWords.MODEL_GET), Kit.Style.FILLED) { openModelPage() }, k.matchWrap(8))
+        col.addView(k.button(say(UiWords.MODEL_PICK), Kit.Style.TONAL) { pickModel() }, k.matchWrap(12))
+        col.addView(k.button(say(UiWords.BACK), Kit.Style.OUTLINED) { closeModel() }, k.matchWrap(24))
+        val v = app.bharosa.ui.EdgeToEdge.wrap(android.widget.ScrollView(this).apply { addView(col) })
+        modelScreen = v; modelLine = line
+        refreshModel()
+        setContentView(v)
+    }
+
+    private fun closeModel() { modelScreen = null; modelLine = null; showHome() }
+
+    /** The state line on the model screen, with the engine's own status under it for a helper. */
+    private fun refreshModel(note: Say? = null) {
+        val line = modelLine ?: return
+        val m = model
+        val st = app.bharosa.core.model.ModelFile.state(engine = m != null, picked = picked.there, loading = modelLoading,
+            ready = m?.ready == true, failed = m != null && !m.ready && m.status.startsWith("failed"))
+        val words = when (st) {
+            app.bharosa.core.model.ModelFile.State.NO_ENGINE -> UiWords.MODEL_NO_ENGINE
+            app.bharosa.core.model.ModelFile.State.NO_FILE -> UiWords.MODEL_NO_FILE
+            app.bharosa.core.model.ModelFile.State.PICKED -> UiWords.MODEL_PICKED
+            app.bharosa.core.model.ModelFile.State.LOADING -> UiWords.MODEL_LOADING
+            app.bharosa.core.model.ModelFile.State.READY -> UiWords.MODEL_READY
+            app.bharosa.core.model.ModelFile.State.FAILED -> UiWords.MODEL_FAILED
+        }
+        val detail = listOfNotNull(picked.name, m?.status).joinToString(" · ")
+        line.text = listOfNotNull(note?.let(::say), say(words), detail.takeIf { it.isNotEmpty() }).joinToString("\n\n")
+    }
+
+    private fun openModelPage() {
+        try {
+            startActivity(picked.browserIntent())
+            flow.note("Model: opened ${app.bharosa.core.model.ModelFile.PAGE} in the browser (Bharosa itself has no internet permission)")
+        } catch (_: android.content.ActivityNotFoundException) { refreshModel(UiWords.MODEL_NO_BROWSER) }
+    }
+
+    private fun pickModel() {
+        try {
+            @Suppress("DEPRECATION") startActivityForResult(picked.pickIntent(), REQ_PICK_MODEL)
+        } catch (_: android.content.ActivityNotFoundException) { refreshModel(UiWords.MODEL_FAILED) }
+    }
+
+    /** The picker's answer: keep the file if it looks right, then start the model again with it. */
+    private fun onModelPicked(uri: android.net.Uri?) {
+        if (uri == null) { refreshModel(); return }
+        when (picked.accept(uri)) {
+            app.bharosa.core.model.ModelFile.Verdict.WRONG_KIND -> { flow.note("Model: the picked file is not a .litertlm file"); refreshModel(UiWords.MODEL_WRONG_KIND) }
+            app.bharosa.core.model.ModelFile.Verdict.TOO_SMALL -> { flow.note("Model: the picked file is too small to be the model"); refreshModel(UiWords.MODEL_TOO_SMALL) }
+            app.bharosa.core.model.ModelFile.Verdict.OK -> {
+                flow.note("Model: picked ${picked.name}; the file stays where it is and is read in place")
+                model?.let { m -> modelLoading = true; modelThread.execute { m.close() } }
+                loadModel()
+            }
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (modelScreen != null) { closeModel(); return }
+        if (languageCard != null) { closeLanguages(); return }
+        @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
+    /** "What is on this screen?" / "what should I do here?" → explain a page or look through the camera. */
+    private fun onExplain(said: String): Boolean {
+        val words = app.bharosa.core.explain.ExplainWords
+        if (words.wantsCamera(said)) { camera(); return true }
+        if (!words.wants(said)) return false
+        flow.note("Heard: \"$said\" · explain the screen, one control at a time")
+        if (app.bharosa.access.BharosaAccess.explain(lang.tag) { last -> runOnUiThread { if (!destroyed) flow.note("Explain: $last") } }) return true
+        caption.text = NEED_ACCESS.get(lang.tag)
+        voices.output.say(lang, NEED_ACCESS.get(lang.tag))
+        return true
+    }
+
+    private fun camera() {
+        cam.blocker()?.let { caption.text = it; voices.output.say(lang, it); return }
+        val i = cam.start() ?: run {
+            val no = app.bharosa.explain.CameraExplain.NO_CAMERA.let { t -> when (lang) { Lang.TE -> t.te; Lang.HI -> t.hi; Lang.EN -> t.en } }
+            caption.text = no; voices.output.say(lang, no); return
+        }
+        try {
+            @Suppress("DEPRECATION") startActivityForResult(i, app.bharosa.explain.CameraExplain.REQ_CAMERA_EXPLAIN)
+            flow.note("Camera opened: the photo goes to ${GemmaPrompt.MODEL} on this phone, then it is deleted")
+        } catch (_: android.content.ActivityNotFoundException) {
+            cam.cancel()
+            val no = app.bharosa.explain.CameraExplain.NO_CAMERA.let { t -> when (lang) { Lang.TE -> t.te; Lang.HI -> t.hi; Lang.EN -> t.en } }
+            caption.text = no; voices.output.say(lang, no)
+        }
     }
 
     private fun showHome() {
@@ -357,7 +594,7 @@ class MainActivity : Activity() {
     private fun mic() {
         if (!hasMic()) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC); return }
         val ear = voices.input
-        if (!ear.available) { flow.note("No speech recognizer on this phone; type or tap instead"); return }
+        if (!ear.available) { if (!speechApp()) tellVoice(VoiceProblem.NO_RECOGNIZER, lang); return }
         val t0 = System.nanoTime()
         val before = ear.lastTiming
         val chosen = ear.choice(lang).engine
@@ -369,6 +606,9 @@ class MainActivity : Activity() {
             engine = ear.engineFor(lang)
             // Review B4: the engine that actually produced this text, so the readout says where the audio went.
             engineKind = t?.engine ?: chosen
+            val problem = ear.lastProblem
+            if (text.isNullOrBlank() && problem != null) { tellVoice(problem, lang); return@listen }
+            hint.visibility = View.GONE
             hear(text, "voice", ms, VoiceClaims.heardDetail(engineKind, t?.line()))
         }
     }
@@ -376,7 +616,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         when (requestCode) {
             FirstRun.REQ_MIC, FirstRun.REQ_CALENDAR -> firstRun?.refresh()
-            REQ_MIC -> if (hasMic()) mic() else flow.note("Microphone permission refused; type or tap instead")
+            REQ_MIC -> if (hasMic()) mic() else tellVoice(VoiceProblem.MIC_REFUSED, lang)
         }
     }
 
@@ -390,18 +630,54 @@ class MainActivity : Activity() {
         hear(t, "typed")
     }
 
+    // ---- tasks in other apps (access/StepRunner) -----------------------------
+
+    /**
+     * A request no recipe knows that names an app ("open YouTube and search
+     * bhajans", "send Ravi a WhatsApp saying I reached"): Bharosa does it in
+     * that app one step at a time, each step waiting for the person's Do it.
+     * Without the model only opening an app and searching in it work.
+     * Returns false when this is not such a request, so the flow handles it.
+     */
+    private fun onScreenTask(said: String, source: String): Boolean {
+        if (app.bharosa.core.flow.UndoWords.isUndo(said)) return false
+        val local = app.bharosa.core.drive.StepPlanner(said, 0).local(null)
+        val named = app.bharosa.core.drive.AppBook.mentioned(said)?.first
+        val modelReady = model?.ready == true
+        if (local == null && !(named != null && modelReady)) return false
+        flow.note("Heard ($source): \"$said\" · a task in ${named?.name ?: "an app"}, done step by step on the screen")
+        if (app.bharosa.access.BharosaAccess.drive(said, lang.tag) { last -> runOnUiThread { if (!destroyed) flow.note("Steps ended: $last") } }) {
+            caption.text = DRIVING.get(lang.tag)
+            return true
+        }
+        // No accessibility service: opening the app still works from here; anything more needs the service.
+        val pkgIntent = named?.packages?.firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
+        if (local?.action == "open" && pkgIntent != null && local.target == named.name && !said.lowercase().let { t -> listOf("search", "खोज", "వెతుకు").any { it in t } }) {
+            startActivity(pkgIntent)
+            flow.note("Opened ${named.name} (accessibility service off, so no steps inside it)")
+            return true
+        }
+        caption.text = NEED_ACCESS.get(lang.tag)
+        voices.output.say(lang, NEED_ACCESS.get(lang.tag))
+        flow.note("Steps on the screen need Bharosa's accessibility service; it is off")
+        return true
+    }
+
     // ---- the model rung (Gemma 4 E2B) --------------------------------------
 
     /** Loads the model in the background when its file is on the phone; keywords work meanwhile. */
     private fun loadModel() {
         val m = model
         if (m == null) { flow.note("Model: none in this build; keywords pick (rung 3)"); return }
+        modelLoading = true
+        refreshModel()
         modelThread.execute {
             val t0 = System.nanoTime()
-            val ok = m.load()
+            val ok = try { m.load() } finally { modelLoading = false }
             val ms = (System.nanoTime() - t0) / 1e6
             main.post {
                 if (destroyed) return@post
+                refreshModel()
                 flow.note(if (ok) "Model: ${GemmaPrompt.MODEL} ${m.status}, loaded in ${"%.0f".format(ms)} ms, on this phone"
                     else "Model: ${GemmaPrompt.MODEL} ${m.status}; keywords pick (rung 3)")
             }
@@ -419,6 +695,9 @@ class MainActivity : Activity() {
         val m = model
         val said = text?.trim().orEmpty()
         val kw = if (said.isEmpty()) null else Matcher.read(said)
+        if (said.isNotEmpty()) app.bharosa.access.BharosaAccess.stopExplain()
+        if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onExplain(said)) return
+        if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onScreenTask(said, source)) return
         if (m == null || !m.ready || kw == null || kw.refused.isNotEmpty() || kw.matches.size > 1 || hot()) {
             flow.heard(text, source, listenMs, detail); return
         }
@@ -457,7 +736,7 @@ class MainActivity : Activity() {
      */
     private fun buildHome(): View {
         val k = Kit(this)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(k.surface) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = k.grid() }
 
         val bar = android.widget.Toolbar(this).apply {
             title = "Bharosa"
@@ -465,10 +744,14 @@ class MainActivity : Activity() {
             setTitleTextColor(k.onSurface); setSubtitleTextColor(k.muted)
             menu.add(0, MENU_DETAILS, 0, say(UiWords.DETAILS)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             menu.add(0, MENU_PERMISSIONS, 1, say(UiWords.PERMISSIONS)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
+            menu.add(0, MENU_LANGUAGES, 2, say(UiWords.LANGUAGES)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
+            menu.add(0, MENU_MODEL, 3, say(UiWords.MODEL)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_DETAILS -> { toggleDetails(); true }
                     MENU_PERMISSIONS -> { showFirstRun(); true }
+                    MENU_LANGUAGES -> { showLanguages(); true }
+                    MENU_MODEL -> { showModel(); true }
                     else -> false
                 }
             }
@@ -488,11 +771,18 @@ class MainActivity : Activity() {
         col.addView(langs, k.matchWrap())
 
         // What Bharosa is saying, large, for people who can't hear it well.
-        val talk = k.card(k.container, 20)
+        val talk = k.card(k.card, 20)
         caption = k.text(say(UiWords.PROMPT), 26f, bold = true, color = k.onContainer).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         talk.addView(caption)
+        // Why voice is not working, when it isn't (VoiceHelp). Hidden otherwise.
+        hint = k.text("", 18f, color = k.onContainer).apply {
+            visibility = View.GONE
+            setPadding(0, k.dp(10), 0, 0)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        talk.addView(hint)
         col.addView(talk, k.matchWrap(16))
 
         // Yes and No, right under the question while Bharosa asks.
@@ -534,7 +824,7 @@ class MainActivity : Activity() {
         col.addView(typeRow, k.matchWrap(16))
 
         // Or tap the problem: two tiles a row.
-        buttonsTitle = k.heading(say(UiWords.TAP_PROBLEM))
+        buttonsTitle = k.eyebrow(say(UiWords.TAP_PROBLEM))
         col.addView(buttonsTitle)
         val grid = android.widget.GridLayout(this).apply { columnCount = 2 }
         var n = 0
@@ -599,11 +889,13 @@ class MainActivity : Activity() {
 
     private fun chooseLang(l: Lang) {
         lang = l
+        getSharedPreferences("ui", MODE_PRIVATE).edit().putString("lang", l.tag).apply()
         app.bharosa.access.BharosaAccess.lang = l.tag
         voices.input.prepare(l)          // load the speech model for this language early, if there is one
         readEngine()
         redrawHome()
         flow.note("Language: ${l.tag}. Voice in: ${VoiceClaims.voiceIn(engineKind)}. $engine")
+        voiceCheck()
     }
 
     companion object {
@@ -612,10 +904,22 @@ class MainActivity : Activity() {
         /** Shown while the model reads the sentence (Hindi and Telugu need a native check, like the other lines). */
         private val THINKING = app.bharosa.core.flow.Words("One moment…", "एक पल…", "ఒక్క క్షణం…")
         private const val REQ_MIC = 1
+        private val DRIVING = app.bharosa.core.flow.Words(
+            "I'm doing it on the screen now. Watch the bar at the top: press Do it for each step, or Stop.",
+            "मैं अभी स्क्रीन पर कर रहा हूँ। ऊपर की पट्टी देखिए: हर कदम के लिए 'करो' दबाइए, या रोकें।",          // needs native check
+            "ఇప్పుడు స్క్రీన్‌పై చేస్తున్నాను. పైన ఉన్న పట్టీ చూడండి: ప్రతి అడుగుకు 'చెయ్యి' నొక్కండి, లేదా ఆపు.")  // needs native check
+        private val NEED_ACCESS = app.bharosa.core.flow.Words(
+            "To do things inside apps, turn on Bharosa in Settings, Accessibility. Open Permissions from the menu to find it.",
+            "ऐप के अंदर काम करने के लिए सेटिंग, सुलभता में भरोसा चालू कीजिए। मेनू में अनुमतियाँ खोलिए।",          // needs native check
+            "యాప్‌లలో పనులు చేయడానికి సెట్టింగ్స్, యాక్సెసిబిలిటీలో భరోసాను ఆన్ చేయండి. మెనూలో అనుమతులు తెరవండి.")  // needs native check
+        private const val REQ_SPEECH_APP = 2
         /** Intent extra: open already listening (the Ask Bharosa tile). */
         const val EXTRA_LISTEN = "app.bharosa.LISTEN"
         private const val MAX_LINES = 300
         private const val MENU_DETAILS = 1
         private const val MENU_PERMISSIONS = 2
+        private const val MENU_LANGUAGES = 3
+        private const val MENU_MODEL = 4
+        private const val REQ_PICK_MODEL = 41
     }
 }

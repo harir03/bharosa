@@ -56,15 +56,16 @@ class UiTest {
         assertTrue(FirstRun.done(app))
     }
 
-    @Test fun firstRunListsThreePermissionsAndStartOpensHome() {
+    @Test fun firstRunStepsThroughPermissionsAndStartOpensHome() {
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val root = a.window.decorView
-        val shown = texts(root).joinToString("\n")
-        assertTrue(shown.contains("Microphone"))
-        assertTrue(shown.contains("Do Not Disturb access"))
-        assertTrue(shown.contains("Modify system settings"))
-        assertFalse(shown.contains("Step readout"))
-
+        button(root, "English").performClick()
+        for (title in listOf("Microphone", "Calendar", "Do Not Disturb", "Modify system settings", "Accessibility", "Languages on this phone")) {
+            assertTrue(title, texts(root).any { it.contains(title) })
+            all(root).filterIsInstance<Button>().first {
+                it.isShown && it.text.toString() in listOf("Skip", "Next")
+            }.performClick()
+        }
         button(root, "Start").performClick()
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(FirstRun.done(app))

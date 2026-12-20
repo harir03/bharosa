@@ -60,6 +60,9 @@ object Snapshot {
                 editable = n.isEditable,
                 box = Box(r.left, r.top, r.right, r.bottom),
                 parent = parent,
+                scrollable = n.isScrollable,
+                hint = n.hintText?.toString() ?: "",
+                selected = n.isSelected,
             )
             infos += n
             for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it to me) }

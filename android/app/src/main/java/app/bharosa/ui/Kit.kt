@@ -16,18 +16,18 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Bharosa's look, built only from Android's own ready-made widgets (Button,
- * TextView, Toolbar, LinearLayout, GridLayout) and the phone's own theme
- * (Theme.DeviceDefault.DayNight, res/values/themes.xml). On Android 12+ the
- * colours are the phone's Material You colours (system_accent1/neutral1),
- * so Bharosa matches the rest of the phone; on Android 10 and 11 a fixed
- * teal palette with the same roles. Dark mode follows the phone.
+ * Bharosa's look: the "quiet blueprint" of the showcase site
+ * (ui-studio project/CREATIVE_DIRECTION.md, knowledge/DESIGN_SYSTEM.md):
+ * blueprint blue #0b3577, white ink #f3f7ff, body #c3d3ef, one cyan #8fd3ff
+ * for labels, a faint drafting grid behind everything, frames (darker fill,
+ * hairline cyan border) only around the caption, the problem tiles and the
+ * details, and one white primary button per screen (the mic).
+ * Built only from Android's own ready-made widgets (Button, TextView,
+ * Toolbar, LinearLayout, GridLayout); Material Components and Compose come
+ * from Google's Maven, which the cloud build machine cannot reach.
  *
- * Why not Material Components or Compose: both come only from Google's Maven,
- * which the cloud build machine cannot reach (403), so the cloud APK could not
- * be built with them. The roles below are Material 3's (primary, on-primary,
- * container, surface, outline), so moving to MDC on the laptop build is a swap
- * of widgets, not a redesign.
+ * Contrast on #0b3577: white ink about 11:1, body #c3d3ef about 8:1, cyan
+ * #8fd3ff about 7.6:1 (WCAG AA needs 4.5:1 for text).
  *
  * Elder-first rules kept: text 20 sp and up for anything to read, every
  * button at least 64 dp tall (Android's minimum is 48 dp), the pressed state
@@ -37,29 +37,26 @@ class Kit(private val ctx: Context) {
     private val d = ctx.resources.displayMetrics.density
     fun dp(v: Int) = (v * d).toInt()
 
-    val dark: Boolean = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-    private val dynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    private fun sys(id: Int, fallback: Int): Int = if (dynamic) ctx.getColor(id) else fallback
-
-    // Material 3 roles. Light/dark tones follow the M3 tonal mapping (primary 40/80, container 90/30, surface 98/6).
-    val primary = if (dark) sys(android.R.color.system_accent1_200, Color.rgb(128, 213, 197)) else sys(android.R.color.system_accent1_600, Color.rgb(0, 105, 92))
-    val onPrimary = if (dark) sys(android.R.color.system_accent1_800, Color.rgb(0, 55, 48)) else Color.WHITE
-    val container = if (dark) sys(android.R.color.system_accent1_700, Color.rgb(0, 80, 70)) else sys(android.R.color.system_accent1_100, Color.rgb(178, 236, 224))
-    val onContainer = if (dark) sys(android.R.color.system_accent1_100, Color.rgb(178, 236, 224)) else sys(android.R.color.system_accent1_900, Color.rgb(0, 32, 27))
-    val surface = if (dark) sys(android.R.color.system_neutral1_900, Color.rgb(20, 24, 23)) else sys(android.R.color.system_neutral1_10, Color.rgb(250, 252, 251))
-    val card = if (dark) sys(android.R.color.system_neutral1_800, Color.rgb(37, 43, 41)) else sys(android.R.color.system_neutral2_50, Color.rgb(232, 240, 237))
-    val onSurface = if (dark) sys(android.R.color.system_neutral1_100, Color.rgb(224, 227, 225)) else sys(android.R.color.system_neutral1_900, Color.rgb(25, 28, 27))
-    val muted = if (dark) sys(android.R.color.system_neutral2_200, Color.rgb(190, 201, 197)) else sys(android.R.color.system_neutral2_700, Color.rgb(63, 73, 70))
-    val outline = if (dark) sys(android.R.color.system_neutral2_400, Color.rgb(137, 147, 144)) else sys(android.R.color.system_neutral2_500, Color.rgb(111, 121, 118))
+    // The blueprint palette; the same in light and dark mode, like a drawing.
+    val surface = Color.rgb(0x0b, 0x35, 0x77)
+    val card = Color.rgb(0x08, 0x29, 0x5e)
+    val container = Color.rgb(0x14, 0x48, 0x8c)
+    val onContainer = Color.rgb(0xf3, 0xf7, 0xff)
+    val onSurface = Color.rgb(0xf3, 0xf7, 0xff)
+    val muted = Color.rgb(0xc3, 0xd3, 0xef)
+    val cyan = Color.rgb(0x8f, 0xd3, 0xff)
+    val outline = Color.argb(140, 0x8f, 0xd3, 0xff)
+    /** The one white button per screen, with blueprint ink on it. */
+    val primary = Color.rgb(0xf3, 0xf7, 0xff)
+    val onPrimary = surface
 
     /** Yes and No keep fixed, well-known colours (green, red) in both modes, always with the word on them. */
     val yes = Color.rgb(46, 125, 50)
     val no = Color.rgb(198, 40, 40)
 
-    private fun rounded(fill: Int, radiusDp: Int, stroke: Int? = null) = GradientDrawable().apply {
+    private fun rounded(fill: Int, radiusDp: Int, stroke: Int? = null, strokeDp: Int = 2) = GradientDrawable().apply {
         setColor(fill); cornerRadius = radiusDp * d
-        stroke?.let { setStroke(dp(2), it) }
+        stroke?.let { setStroke(dp(strokeDp), it) }
     }
 
     /** The phone's own ripple on a rounded shape, so every press shows. */
@@ -80,9 +77,10 @@ class Kit(private val ctx: Context) {
         val (bg, fg) = when (style) {
             Style.FILLED -> (fill ?: primary) to (if (fill != null) Color.WHITE else onPrimary)
             Style.TONAL -> container to onContainer
-            Style.OUTLINED -> Color.TRANSPARENT to primary
+            Style.OUTLINED -> Color.TRANSPARENT to cyan
         }
-        background = pressable(bg, fg, 20, if (style == Style.OUTLINED) outline else null)
+        background = pressable(bg, if (style == Style.FILLED && fill == null) surface else fg, 14,
+            when (style) { Style.OUTLINED -> outline; Style.TONAL -> Color.argb(90, 0x8f, 0xd3, 0xff); else -> null })
         setTextColor(fg)
         setOnClickListener { onClick() }
     }
@@ -99,16 +97,27 @@ class Kit(private val ctx: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) isAccessibilityHeading = true
     }
 
-    /** A rounded card (surface container) holding a column. */
+    /** A frame: darker blueprint with a hairline cyan border, for the caption and the details only. */
     fun card(fill: Int = card, padDp: Int = 16) = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(padDp), dp(padDp), dp(padDp), dp(padDp))
-        background = rounded(fill, 24)
+        background = rounded(fill, 10, Color.argb(110, 0x8f, 0xd3, 0xff), 1)
     }
 
-    /** One choice of several (the language row): the chosen one filled, the rest outlined, so it never relies on colour alone. */
+    /** A small mono, upper-case cyan label above a section (one per section), like a drawing's tag. */
+    fun eyebrow(t: String) = TextView(ctx).apply {
+        text = t.uppercase(); textSize = 15f; setTextColor(cyan); letterSpacing = 0.08f
+        typeface = Typeface.MONOSPACE
+        setPadding(0, dp(22), 0, dp(6))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) isAccessibilityHeading = true
+    }
+
+    /** The drafting grid behind a screen: faint minor lines every 24 dp, a little stronger every 120 dp. */
+    fun grid(): android.graphics.drawable.Drawable = BlueprintGrid(surface, dp(24))
+
+    /** One choice of several (the language row): the chosen one filled and ticked, the rest outlined, so it never relies on colour alone. */
     fun segment(t: String, chosen: Boolean, onClick: () -> Unit) =
-        button((if (chosen) "✓ " else "") + t, if (chosen) Style.FILLED else Style.OUTLINED, 20f, onClick = onClick).apply {
+        button((if (chosen) "✓ " else "") + t, if (chosen) Style.TONAL else Style.OUTLINED, 20f, onClick = onClick).apply {
             contentDescription = t + if (chosen) ", chosen" else ""
         }
 
@@ -121,4 +130,24 @@ class Kit(private val ctx: Context) {
     fun gap(h: Int) = View(ctx).apply { layoutParams = LinearLayout.LayoutParams(1, dp(h)) }
 
     fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, ctx.resources.displayMetrics)
+}
+
+/** Blueprint paper: the fill, then a faint grid. Lines are white at 5% (minor) and 9% (major, every fifth). */
+class BlueprintGrid(private val fill: Int, private val step: Int) : android.graphics.drawable.Drawable() {
+    private val minor = android.graphics.Paint().apply { color = Color.argb(13, 255, 255, 255); strokeWidth = 1f }
+    private val major = android.graphics.Paint().apply { color = Color.argb(23, 255, 255, 255); strokeWidth = 1f }
+    override fun draw(c: android.graphics.Canvas) {
+        val b = bounds
+        c.drawColor(fill)
+        var i = 0
+        var x = b.left.toFloat()
+        while (x < b.right) { c.drawLine(x, b.top.toFloat(), x, b.bottom.toFloat(), if (i % 5 == 0) major else minor); x += step; i++ }
+        i = 0
+        var y = b.top.toFloat()
+        while (y < b.bottom) { c.drawLine(b.left.toFloat(), y, b.right.toFloat(), y, if (i % 5 == 0) major else minor); y += step; i++ }
+    }
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = android.graphics.PixelFormat.OPAQUE
 }

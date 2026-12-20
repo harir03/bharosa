@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 class VoicesTest {
     private val ctx = RuntimeEnvironment.getApplication()
     private val lines = mutableListOf<String>()
-    private val voices = Voices.create(ctx) { lines += it }
+    private val voices = Voices.create(ctx, log = { lines += it })
 
     @After fun tearDown() {
         voices.release()

@@ -44,10 +44,63 @@ These seven files are byte-for-byte copies (not modified), the same set that ups
 | What | From | Licence | Checked |
 |---|---|---|---|
 | LiteRT-LM Android library, `com.google.ai.edge.litertlm:litertlm-android` | Google's Maven (the build pins `latest.release`; newest GitHub tag read here: v0.21.0) | Apache-2.0, Google LLC | LICENSE in google-ai-edge/LiteRT-LM at da131a9, read 18 Dec 2026. Reproduce it in the about screen when the Gradle APK ships |
-| Gemma 4 E2B instruction-tuned, `gemma-4-E2B-it.litertlm` (2.58 GB, not in the APK; copied to the phone with adb) | Hugging Face litert-community/gemma-4-E2B-it-litert-lm (weights from google/gemma-4-E2B) | Apache-2.0 | model card google/gemma-4-E2B, read 18 Dec 2026. Apache-2.0 asks us to keep the licence text and any NOTICE with the weights and to mark changes; we ship the file unchanged |
+| Gemma 4 E2B instruction-tuned, `gemma-4-E2B-it.litertlm` (2.58 GB, not in the APK; copied to the phone with adb, or downloaded by the person in their browser and picked in the app's "Gemma model" screen) | Hugging Face litert-community/gemma-4-E2B-it-litert-lm (weights from google/gemma-4-E2B) | Apache-2.0 | model card google/gemma-4-E2B, read 18 Dec 2026. Apache-2.0 asks us to keep the licence text and any NOTICE with the weights and to mark changes; we ship the file unchanged |
+
+## Native libraries in the no-SDK APK (tools/apk-nosdk/build.sh, 19 Dec 2026)
+
+`build.sh` downloads these into `tools/apk-nosdk/build/native/` (git-ignored), checks each by SHA-256, and packs the two `.so` files under `lib/arm64-v8a/` of the APK. None of them is committed. `app/model/NativeGemmaEngine.kt` and `LiteRtLm.kt` call them; no source code from either project is copied into the app (the C function names and signatures are taken from LiteRT-LM's published headers).
+
+| What | From | Licence | Copyright | Checked |
+|---|---|---|---|---|
+| `liblitert-lm.so` (LiteRT-LM C API 1.2.0, android_arm64) | GitHub release `v0.21.0` of google-ai-edge/LiteRT-LM, `litert_lm_c_api-1.2.0.zip` (SHA-256 798d425d…03b7; the `.so` d2b3a551…a11b) | Apache-2.0 | Google LLC (the zip's `LICENSE` has no holder line of its own) | `LICENSE` and `include/*.h` in the zip, read 19 Dec 2026. The library bundles other open-source components; the zip's `licenses/` folder holds their licence files (`licenses/oss_licenses_index.txt`, about 200 entries, among them Abseil, TensorFlow, XNNPACK, BoringSSL, zlib, Zstandard and Rust crates). `build.sh` keeps that folder in `build/native/licenses/`. Reproduce LiteRT-LM's `LICENSE` and those files in the about screen before this APK ships beyond testing |
+| `libjnidispatch.so` (arm64-v8a) and the Java classes (`classes.jar`) of JNA 5.19.1 | Maven Central `net.java.dev.jna:jna:5.19.1@aar` (SHA-256 b57125cb…24ed; SHA-1 matches Maven Central's `.sha1`) | Apache-2.0 OR LGPL-2.1-or-later; Bharosa uses it under **Apache-2.0** | JNA authors, Timothy Wall et al. (no holder line in the AAR's `META-INF/LICENSE`) | `META-INF/LICENSE`, `META-INF/AL2.0` in the AAR, read 19 Dec 2026. Licence text: https://www.apache.org/licenses/LICENSE-2.0; project: https://github.com/java-native-access/jna |
+
+The Gradle build also takes JNA (`net.java.dev.jna:jna:5.19.1@aar`, same licence) so `NativeGemmaEngine.kt` compiles there; that build has no `liblitert-lm.so` and runs `GemmaEngine` instead.
 
 Model weights have their own licences and are not in this repository; see docs/OSS_PICKS.md. FunctionGemma is under the Gemma Terms of Use, not an open-source licence. If its weights ship in the app, the app's notices must include: "Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms", users must get a copy of those terms, and our terms must pass on Google's Prohibited Use Policy.
 
 If llama-bro's `llamabro-hexagon` module ships, its NPU libraries (libggml-htp-v*.so) contain code from Qualcomm's Hexagon SDK, Copyright Qualcomm Technologies, Inc.; reproduce llama-bro's NOTICE in the about screen.
 
 Dropped in review (16 Dec 2026, see docs/OSS_REVIEW.md) and no longer in this repository: gkonovalov/android-vad, RikkaApps/Shizuku (the app), wangzan101/Mika, jaredpalmer/kev.
+
+## Code adapted into the app (MIT)
+
+These Bharosa files contain code adapted (translated to Kotlin where needed, renamed and changed) from the projects below. The MIT licence asks that the copyright notice and the permission notice stay with the code, so both are reproduced here.
+
+| App path | Adapted from | Licence | Copyright | Commit |
+|---|---|---|---|---|
+| android/app/src/main/java/app/bharosa/access/TouchPath.kt | https://github.com/fundotinc/joyride `kernel/service/src/inc/fun/joyride/skydive/SkydiveGesture.kt` | MIT | Copyright (c) 2026 Thomas Dimson and contributors | 27703b048144f9b1b42c33e188bd7b03239a4fcb |
+| android/app/src/main/java/app/bharosa/access/FieldWriter.kt | same repo, `SkydiveEditor.kt` | MIT | same | same |
+| android/app/src/main/java/app/bharosa/access/WindowRules.kt | same repo, `SkydiveWindows.kt` (`target()`, `navigationAllowed`, the system panel check) | MIT | same | same |
+| android/core/src/main/kotlin/app/bharosa/core/drive/StepPage.kt | https://github.com/StarLight1212/open-skydive-mobile `android/src/org/opensky/Pilot.java` (`Frame`, `sameDecisionPage`) | MIT | Copyright (c) 2026 StarLight1212 | 1dabf65dc62a9d686dec75c1aa9be7a801e71554 |
+| android/core/src/main/kotlin/app/bharosa/core/drive/StepPlanner.kt | same file (`decide`, the local route in `fast`, the step and no-progress limits) | MIT | same | same |
+| android/app/src/main/java/app/bharosa/access/StepRunner.kt | same file (the confirm bar, `plan`, `later`, `listen`, `result`) | MIT | same | same |
+
+Both projects use the same MIT licence text:
+
+```
+MIT License
+
+Copyright (c) 2026 Thomas Dimson and contributors
+Copyright (c) 2026 StarLight1212
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+Not adapted: their network code (both send the screen or the request online), their model calls, their app lists and their user interface text. Bharosa's own checks (core/access/Guard.kt), app list (core/drive/AppBook.kt), prompt (core/drive/StepPrompt.kt) and all spoken lines are Bharosa's.

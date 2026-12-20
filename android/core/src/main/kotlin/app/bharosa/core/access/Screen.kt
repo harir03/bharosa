@@ -4,11 +4,6 @@ package app.bharosa.core.access
  * A flat copy of what the accessibility service sees on screen, so the tap
  * rules can be tested on a plain JVM. The app turns AccessibilityNodeInfo
  * into this (app/access/Snapshot.kt); nothing here touches Android.
- *
- * Patterns borrowed (not code) from the reference apps in docs/REFERENCES.md:
- * open-skydive-mobile's Pilot.java (read back, confirm, same-screen check,
- * risky and private word lists) and joyride's SkydiveWindows.kt (never act on
- * a locked phone, in permission dialogs or in password fields).
  */
 data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val empty get() = right <= left || bottom <= top
@@ -33,6 +28,10 @@ data class Node(
     val box: Box = Box(0, 0, 0, 0),
     /** Index of the parent in Screen.nodes, -1 for the root. */
     val parent: Int = -1,
+    val scrollable: Boolean = false,
+    /** A field's hint ("Search", "Type a message"), when it shows one. */
+    val hint: String = "",
+    val selected: Boolean = false,
 ) {
     /** What a person would hear or read for this node. */
     val label: String get() = listOf(text, desc).filter { it.isNotBlank() }.joinToString(" ").trim()

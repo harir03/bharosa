@@ -54,9 +54,12 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     // Gemma 4 E2B on the phone (app/model/GemmaEngine.kt). Apache-2.0, Google's Maven.
-    // Pinned to what latest.release resolved on the laptop on 20 Dec 2026 (published 17 Dec), so a new
-    // release on deadline day can't change the APK. Google's LiteRT-LM Android guide uses latest.release.
+    // latest.release as in Google's LiteRT-LM Android guide; newest GitHub tag on 18 Dec 2026 was v0.21.0.
+    // Pin the version the laptop build resolves before the Final.
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
+    // JNA (Apache-2.0 / LGPL-2.1, Maven Central) for model/NativeGemmaEngine.kt, the C-API engine of the
+    // no-SDK APK (tools/apk-nosdk). Compiled in here too; this build has no liblitert-lm.so, so it runs GemmaEngine.
+    implementation("net.java.dev.jna:jna:5.19.1@aar")
     // Robolectric tests in app/src/test, run on a machine with the SDK: ./gradlew :app:testDebugUnitTest
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")

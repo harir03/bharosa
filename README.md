@@ -19,8 +19,8 @@ The build plan in simple steps, with the tool for each step, is under [Implement
 ### Build status (19 Dec 2026, branch `build/prototype-1`)
 
 - **App:** Kotlin, Android 10 to 16 (target API 36), no INTERNET permission. 12 recipes (7 fixes, 5 everyday tasks). Every change asks a spoken or tapped yes first, and Undo puts a change back without asking for 30 minutes.
-- **New since 18 Dec:** Gemma 4 E2B as the recipe picker (Apache-2.0, through LiteRT-LM; the cloud-built APK leaves it out and picks with keywords), guided mode (a yellow ring, an arrow and a spoken step where Bharosa may not press a button itself), a slow-network check, and an elder-first look on the phone's own light or dark theme.
-- **Checked here:** 472 JVM tests pass, and the app sources compile against Android 16. [`docs/FEATURE_CHECKLIST.md`](docs/FEATURE_CHECKLIST.md) marks every presented feature as tested here (23), built but only checkable on a phone (56), not built (12) or a claim or plan (20).
+- **New since 18 Dec:** Gemma 4 E2B as the recipe picker (Apache-2.0, through LiteRT-LM; the cloud-built APK leaves it out and picks with keywords), guided mode (a yellow ring, an arrow and a spoken step where Bharosa may not press a button itself), a slow-network check, an elder-first look on the phone's own light or dark theme, voice problems said on screen, and tasks in other apps done step by step (each step waits for Do it).
+- **Checked here:** 534 JVM tests pass, and the app sources compile against Android 16. [`docs/FEATURE_CHECKLIST.md`](docs/FEATURE_CHECKLIST.md) marks every presented feature as tested here (26), built but only checkable on a phone (62), not built (12) or a claim or plan (20).
 - **Not yet:** the app has not been run on a phone or emulator, Hindi and Telugu lines need a native speaker's check, and the model has not been timed on a phone.
 
 ## How Bharosa works
@@ -62,18 +62,18 @@ Each tool below was checked for licence, network use and size in [`docs/OSS_REVI
 | Testing | Emulator, adb fault switches, Maestro | Create each fault on demand and replay the fix on a PC before the phone | [#11](https://github.com/harir03/bharosa/issues/11) |
 | Not used | Kev decision models | English only and no Android build yet; dropped for Round 2 | [#12](https://github.com/harir03/bharosa/issues/12) |
 
-### Reference apps for the parts still to build
+### Phone control
 
-Four open-source Android voice agents were read on 17 Dec 2026 (all MIT). Three send the screen and voice to OpenAI and the fourth needs a Mac, so we borrow how they built the phone side, not their code paths. [`docs/REFERENCES.md`](docs/REFERENCES.md) has the details and the build order.
+Bharosa's accessibility layer (pressing a Settings switch, guided mode, and doing a task in an app one step at a time) includes code adapted from open-source projects under the MIT licence; [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) names them, with their copyright and licence text.
 
-| Step | Pattern we follow | From |
-| --- | --- | --- |
-| Open | Pick Bharosa as the digital assistant, so the side key opens it; Quick Settings tile and home widget | freefall, joyride |
-| 1-2 | Stop talking as soon as the elder talks over a read-back | freefall |
-| 6 | At the yes, check the screen is unchanged; never tap pay, send or delete buttons; stop on OTP or card screens | open-skydive-mobile |
-| 7 | Accessibility service that clicks the switch by its label, never in a locked phone, a permission dialog or a password field | open-skydive-mobile, joyride |
-| 7 | A see-through pointer shows which switch is about to be tapped, before the yes | joyride |
-| 8 | Re-read the switch after each tap | open-skydive-mobile |
+| Step | What Bharosa does |
+| --- | --- |
+| Open | Pick Bharosa as the digital assistant, so the side key opens it; Quick Settings tile and floating mic |
+| 6 | At the yes, read the screen again and act only on the same page; never tap pay, send, delete, install or sign in; stop on OTP, password or card screens |
+| 7 | Click by the control's label; touch the screen only when the control has no click action; never on a locked phone, a permission dialog or a password field |
+| 7 | Tasks in other apps: a bar shows each step with Speak, Do it, Move and Stop; Gemma 4 E2B proposes the step, or the local route opens an app and searches in it with no model |
+| 7 | A pointer and a ring show which control is about to be tapped, before the yes |
+| 8 | Re-read the page or the switch after each step |
 
 ## Implementation plan in simple steps
 
