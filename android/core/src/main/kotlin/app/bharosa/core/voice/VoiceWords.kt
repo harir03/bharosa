@@ -37,6 +37,9 @@ object VoiceWords {
     val FASTER = Words("Faster", "तेज़", "వేగంగా")                                                   // needs native check
     /** The Settings row, and the title of the voice page opened from it. */
     val VOICE = Words("Voice", "आवाज़", "గొంతు")                                                     // needs native check
+    /** A voice packed inside Bharosa (no download, no internet). */
+    val BHAROSA_VOICE = Words("Bharosa voice · works offline", "भरोसा की आवाज़ · बिना इंटरनेट", "భరోసా గొంతు · ఇంటర్నెట్ లేకుండా")   // needs native check
+    val BHAROSA_VOICE_N = Words("Bharosa voice %d · works offline", "भरोसा की आवाज़ %d · बिना इंटरनेट", "భరోసా గొంతు %d · ఇంటర్నెట్ లేకుండా")   // needs native check
     /** Under the Settings row when no voice was chosen. */
     val USUAL = Words("The phone's usual voice", "फ़ोन की अपनी आवाज़", "ఫోన్ మామూలు గొంతు")               // needs native check
     /** The Settings row when a voice is chosen but the phone's voices have not been read yet. */
@@ -58,6 +61,10 @@ object VoiceWords {
 
     /** "Voice 3" in each language, in 0-9 digits whatever the phone's locale (a Marathi phone gave "Voice ३"). */
     fun voiceN(n: Int) = Words(VOICE_N.en.format(Locale.ROOT, n), VOICE_N.hi.format(Locale.ROOT, n), VOICE_N.te.format(Locale.ROOT, n))
+
+    /** "Bharosa voice · works offline"; numbered (n >= 1) when the language has two. */
+    fun bharosaVoice(n: Int) = if (n <= 0) BHAROSA_VOICE
+        else Words(BHAROSA_VOICE_N.en.format(Locale.ROOT, n), BHAROSA_VOICE_N.hi.format(Locale.ROOT, n), BHAROSA_VOICE_N.te.format(Locale.ROOT, n))
 
     /** "No Telugu voice is on this phone yet…", for the voices of [langTag]. */
     fun noneInstalled(langTag: String): Words {

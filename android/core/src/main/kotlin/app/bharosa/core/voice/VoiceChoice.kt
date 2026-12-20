@@ -33,8 +33,11 @@ data class VoiceOption(
     val needsInternet: Boolean,
     /** The voice is for another country's way of speaking the language (an en-US voice when en-IN is chosen). */
     val otherAccent: Boolean,
+    /** A voice packed inside Bharosa itself (works offline, no install), listed before the phone's own. */
+    val bundled: Boolean = false,
 ) {
-    val label: Words get() = VoiceWords.voiceN(number)
+    /** "Bharosa voice" (numbered when there are two) for a packed voice; "Voice n" for the phone's. */
+    val label: Words get() = if (bundled) VoiceWords.bharosaVoice(number) else VoiceWords.voiceN(number)
     /** "Woman's voice · Needs internet", or null when there is nothing plain to say. */
     val note: Words? get() = VoiceChoice.note(this)
 }
@@ -107,12 +110,38 @@ data class VoiceSaved(val voices: Map<String, String> = emptyMap(), val pace: Sp
     }
 }
 
+/** A voice packed inside the APK (app/voice/BundledVoices), as plain values for the choice logic. */
+data class PackedVoice(val id: String, val langTag: String, val female: Boolean)
+
+/** How Bharosa speaks a line: with a voice packed in the APK, or with the phone's own TextToSpeech. */
+sealed interface SpeakRoute {
+    data class Packed(val id: String) : SpeakRoute
+    data object Phone : SpeakRoute
+}
+
+/** One thing tried, in order, on the phone's TextToSpeech until one works (app/voice/SpokenVoice.apply). */
+sealed interface PhoneStep {
+    /** setVoice with this voice of the phone's list. */
+    data class UseVoice(val name: String) : PhoneStep
+    /** setLanguage with this locale tag ("en-IN", then "en"). */
+    data class UseLanguage(val tag: String) : PhoneStep
+}
+
 /** Where "Get voice" goes: the speech engine [pkg]'s own page, or (null) whichever app answers. */
 data class GetVoice(val pkg: String?)
 
 object VoiceChoice {
     /** The most voices shown: more is a list nobody can compare by ear. */
     const val MAX = 6
+
+    /**
+     * Saved when the person picks the phone's usual voice while a packed voice exists, so
+     * the packed voice (the default when nothing is chosen) does not take over again.
+     */
+    const val PHONE_USUAL = "@phone"
+
+    /** TextToSpeech.LANG_AVAILABLE: 0 or more means the engine speaks the locale (country/variant available are 1, 2). */
+    const val LANG_AVAILABLE = 0
 
     /** TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED. */
     const val FEATURE_NOT_INSTALLED = "notInstalled"
@@ -201,7 +230,7 @@ object VoiceChoice {
      * showed only the speed until the voice page had been opened once).
      */
     fun summary(options: List<VoiceOption>, chosen: String?): Words =
-        if (chosen.isNullOrEmpty()) VoiceWords.USUAL
+        if (chosen.isNullOrEmpty() || chosen == PHONE_USUAL) VoiceWords.USUAL
         else options.firstOrNull { it.name == chosen }?.label ?: VoiceWords.YOUR_CHOICE
 
     /**
@@ -211,5 +240,84 @@ object VoiceChoice {
     fun usable(saved: VoiceSaved, all: List<TtsVoice>, langTag: String): String? {
         val name = saved.voiceFor(langTag) ?: return null
         return name.takeIf { n -> all.any { it.name == n && !it.notInstalled && FEATURE_NOT_INSTALLED !in it.features && lang(it.localeTag) == lang(langTag) } }
+    }
+
+    /** A voice the phone can speak with now: named, and its data on the phone. */
+    fun installed(v: TtsVoice): Boolean = v.name.isNotBlank() && !v.notInstalled && FEATURE_NOT_INSTALLED !in v.features
+
+    /** Same language, whatever the country or engine spelling ("en-IN", "en_US", "eng-x-lvariant" are all English). */
+    fun sameLanguage(a: String, b: String): Boolean = lang(a) == lang(b)
+
+    /**
+     * Does the phone speak [langTag]? (Hari, 20 Dec: "it asks me to install English" on a
+     * phone that has an English voice.) Any installed voice of the language counts, for
+     * any country (en-US or en-GB for en-IN), as does the engine answering the locale
+     * ([localeCode], isLanguageAvailable("en-IN")) or the language alone ([languageCode],
+     * isLanguageAvailable("en")). Null codes: not asked.
+     */
+    fun phoneHas(all: List<TtsVoice>, langTag: String, localeCode: Int? = null, languageCode: Int? = null): Boolean =
+        all.any { installed(it) && sameLanguage(it.localeTag, langTag) } ||
+            (localeCode != null && localeCode >= LANG_AVAILABLE) || (languageCode != null && languageCode >= LANG_AVAILABLE)
+
+    /**
+     * What to try on the phone's TextToSpeech for [langTag], in order, until one works:
+     * the chosen voice (when still installed), the locale ("en-IN"), the language alone
+     * ("en": an engine with only en-US says no to en-IN but yes to en), then the best
+     * installed voice of the language from its list. Before 20 Dec only the locale was
+     * tried, and a failure there also skipped the chosen voice, so an English phone
+     * without an en-IN voice said "no English voice" and never used the chosen one.
+     */
+    fun phoneSteps(saved: VoiceSaved, all: List<TtsVoice>, langTag: String): List<PhoneStep> {
+        val out = mutableListOf<PhoneStep>()
+        usable(saved, all, langTag)?.let { out += PhoneStep.UseVoice(it) }
+        val tag = langTag.trim().replace('_', '-')
+        out += PhoneStep.UseLanguage(tag)
+        val bare = lang(tag)
+        if (bare.isNotEmpty() && !bare.equals(tag, ignoreCase = true)) out += PhoneStep.UseLanguage(bare)
+        options(all, langTag, max = 1).firstOrNull()?.let { best -> if (out.none { it is PhoneStep.UseVoice && it.name == best.name }) out += PhoneStep.UseVoice(best.name) }
+        return out
+    }
+
+    /**
+     * Packed voice or phone for [langTag]. A chosen packed voice that works is used; a
+     * chosen phone voice (or [PHONE_USUAL]) means the phone; with nothing chosen (or a
+     * chosen packed voice that cannot play), the first packed voice for the language
+     * that works; otherwise the phone. [packed]: the APK's voices; [works]: BundledVoices.available.
+     */
+    fun route(saved: VoiceSaved, langTag: String, packed: List<PackedVoice>, works: (String) -> Boolean): SpeakRoute {
+        val mine = packed.filter { sameLanguage(it.langTag, langTag) }
+        val chosen = saved.voiceFor(langTag)
+        if (chosen == PHONE_USUAL) return SpeakRoute.Phone
+        if (chosen != null && packed.none { it.id == chosen }) return SpeakRoute.Phone
+        if (chosen != null && safe(works, chosen)) return SpeakRoute.Packed(chosen)
+        return mine.firstOrNull { safe(works, it.id) }?.let { SpeakRoute.Packed(it.id) } ?: SpeakRoute.Phone
+    }
+
+    private fun safe(works: (String) -> Boolean, id: String) = try { works(id) } catch (_: RuntimeException) { false }
+
+    /** The packed voices for [langTag] that work, as options listed before the phone's ("Bharosa voice"). */
+    fun packedOptions(packed: List<PackedVoice>, langTag: String, works: (String) -> Boolean): List<VoiceOption> =
+        packed.filter { sameLanguage(it.langTag, langTag) && safe(works, it.id) }.let { list ->
+            list.mapIndexed { i, p ->
+                VoiceOption(p.id, if (list.size == 1) 0 else i + 1, if (p.female) VoiceGender.FEMALE else VoiceGender.MALE,
+                    needsInternet = false, otherAccent = false, bundled = true)
+            }
+        }
+
+    /**
+     * The voice step's list: packed voices first, then the phone's own, and which one shows
+     * as chosen (the voice Bharosa will really speak in: a packed default when nothing is
+     * chosen). An empty list means no voice at all for the language (the only case "Get
+     * voice" / install is offered).
+     */
+    fun picker(saved: VoiceSaved, phone: List<TtsVoice>, langTag: String, packed: List<PackedVoice>, works: (String) -> Boolean): Pair<List<VoiceOption>, String?> {
+        val mine = packedOptions(packed, langTag, works)
+        val chosenPhone = usable(saved, phone, langTag)
+        val phoneOpts = options(phone, langTag, chosen = chosenPhone)
+        val chosen = when (val r = route(saved, langTag, packed, works)) {
+            is SpeakRoute.Packed -> r.id
+            SpeakRoute.Phone -> chosenPhone ?: saved.voiceFor(langTag)?.takeIf { it == PHONE_USUAL }
+        }
+        return (mine + phoneOpts) to chosen
     }
 }
