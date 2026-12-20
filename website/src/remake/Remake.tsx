@@ -526,9 +526,6 @@ function Replay() {
                     <RotateCcw className="size-4" />
                   </span>
                 </button>
-                <Btn href={LINKS.conceptDemo} ext>
-                  Earlier concept demo
-                </Btn>
               </div>
             </div>
             <div className="relative grid place-items-center bg-[var(--paper-2)]/40 px-5 py-12">
