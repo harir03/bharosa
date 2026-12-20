@@ -14,3 +14,5 @@ android/.idea/
 *.apk
 # The website serves the intro film itself, so keep this one
 !website/public/video/bharosa-intro.mp4
+# Downloaded voice models and sherpa-onnx AAR (app/build.gradle.kts prepareBundledVoices)
+android/.voice-cache/
