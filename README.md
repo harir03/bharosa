@@ -1,27 +1,43 @@
 # Bharosa
 
-Bharosa is a voice helper built into the phone for elders. They say what is wrong in their own language, and it fixes the phone for them: a setting, a stuck app, a call or payment step. Built for the iQOO Builders Cup 2026.
+Bharosa is a voice helper built into the phone for elders. They say what is wrong in their own language, and it fixes the phone for them, helps with tasks in other apps, and checks whether a message or a photo is a scam or made by AI. Built for the iQOO Builders Cup 2026.
 
-Live demo site: https://bharosa-demo.vercel.app
+Website: https://bharosa-site.vercel.app
 
-## Where we are (16 Dec 2026)
+## What the app does (20 Dec 2026, `main`)
 
-Shortlisted for Round 2, the prototype round. The five links (prototype, demo video, 60 to 120 s team video, this repo, pitch deck) are due from the portal by **20 Dec, 23:59 IST**; the top 15 are announced on 22 Dec and build on the iQOO 16 at the Final in Bengaluru on 26 and 27 Dec.
+- **Talk to it:** one blue mic at the bottom. Say what is wrong in English, Hindi or Telugu (English is the default). Bharosa says what it found and asks before it changes anything; a spoken or tapped "no" always wins. Undo puts a change back for 30 minutes.
+- **Fixes:** calls not ringing, an app's messages not coming, internet not working, text too small, screen too dark, phone full, Bluetooth earphones, Wi-Fi, mic or camera blocked for an app, auto-rotate, keyboard language, and more. Each fix is checked again after it is made.
+- **Everyday tasks:** medicine reminders, a doctor's visit in the calendar, call family, a route, and tasks inside other apps done one step at a time, each step waiting for Do it. Bharosa never presses pay, send, delete, call or block, and stops on OTP, password, card and bank screens and on the lock screen.
+- **Setup with a pointer:** a short setup picks the language and a voice, then a pointer shows the exact switch for each permission, and everything (speech, voices, the on-phone AI) downloads during setup.
+- **Scam check and AI-or-not:** from Bharosa, the side key or the floating mic, Bharosa reads the message, photo or video on screen and says in plain words whether it looks like a scam or is likely made by AI.
+- **Trusted people:** add a son, daughter or friend. From a scam or AI result, Bharosa can prepare a WhatsApp or SMS message to them with a picture of the screen (codes and numbers hidden); the person presses Send. When they reply, the answer shows over the app and is read aloud.
+- **Over other apps:** the pointer's caption box (Again, Skip, Stop), the task bar, a numbered "what's on this screen" tour, the scam and AI sheets, and the floating mic, all in the same paper look.
+- **Accessibility:** big text, reading the screen aloud, slower speech, and a choice of voice.
+- **Cloud AI (labelled):** when no model file is on the phone and the "Cloud AI (uses internet)" switch is on (the default), Bharosa asks Google Gemini through its own endpoint on the website (`api/ai.mjs`; the key stays in Vercel). Turn the switch off in Settings and Bharosa itself sends nothing.
+
+The look: warm paper, black ink, ruled lines, one blue for the mic and the main action. All screens: [`docs/img/ui/Bharosa_remake_UI_screens.pdf`](docs/img/ui/Bharosa_remake_UI_screens.pdf).
+
+### Try it
+
+Install the debug APK (`bharosa-main-20dec.apk`, Android 10 to 16). It is signed with the same debug key as the 20 Dec remake APK; uninstall any older prototype first. Then open Bharosa and follow setup.
+
+### Build and test
+
+- App: `android/` (Kotlin; `core/` is plain Kotlin with JVM tests, `app/` is the phone app with Compose screens). With the Android SDK: `cd android && gradle :core:test :app:assembleDebug :app:testDebugUnitTest`. Without the SDK, `gradle :appcheck:compileKotlin :composecheck:compileKotlin` checks that the app compiles, and `gradle :composecheck:previews` draws every screen to PNG. See [`android/README.md`](android/README.md).
+- Checked on 20 Dec: 952 core tests and 70 app (Robolectric) tests pass, and the debug APK builds. Not yet run on a phone; Hindi and Telugu lines need a native speaker's check.
+- Website: `website/` (Vite + React), deployed to Vercel with `api/ai.mjs`. `cd website && npm ci && npm run build`.
+
+### Round 2 (history)
+
+Shortlisted for Round 2 of the iQOO Builders Cup 2026, the prototype round; the five links were due on 20 Dec, 23:59 IST, and the Final is in Bengaluru on 26 and 27 Dec.
 
 | Doc | What it holds |
 | --- | --- |
-| [`docs/DEADLINES.md`](docs/DEADLINES.md) | Every date, the five links, both scoring tables, and what is still not confirmed |
+| [`docs/DEADLINES.md`](docs/DEADLINES.md) | Every date, the five links, both scoring tables |
 | [`docs/WIN_STRATEGY.md`](docs/WIN_STRATEGY.md) | How each criterion is won, the weak spots and what we do about each |
 | [`docs/PLAN.md`](docs/PLAN.md) | The day-by-day build plan with checkpoints and a cut list |
-
-The build plan in simple steps, with the tool for each step, is under [Implementation plan](#implementation-plan-in-simple-steps) below.
-
-### Build status (19 Dec 2026, branch `build/prototype-1`)
-
-- **App:** Kotlin, Android 10 to 16 (target API 36). Since 20 Dec the app asks for INTERNET for one thing only: the labelled cloud AI (Google Gemini through Bharosa's own endpoint), which is on by default, is named as cloud AI that uses the internet on the status line, the readout and its Settings switch ("Cloud AI (uses internet)"), can be switched off there, and is never used by the scam check. 12 recipes (7 fixes, 5 everyday tasks). Every change asks a spoken or tapped yes first, and Undo puts a change back without asking for 30 minutes.
-- **New since 18 Dec:** Gemma 4 E2B as the recipe picker (Apache-2.0, through LiteRT-LM; the cloud-built APK leaves it out and picks with keywords), guided mode (a yellow ring, an arrow and a spoken step where Bharosa may not press a button itself), a slow-network check, an elder-first look on the phone's own light or dark theme, voice problems said on screen, and tasks in other apps done step by step (each step waits for Do it).
-- **Checked here:** 534 JVM tests pass, and the app sources compile against Android 16. [`docs/FEATURE_CHECKLIST.md`](docs/FEATURE_CHECKLIST.md) marks every presented feature as tested here (26), built but only checkable on a phone (62), not built (12) or a claim or plan (20).
-- **Not yet:** the app has not been run on a phone or emulator, Hindi and Telugu lines need a native speaker's check, and the model has not been timed on a phone.
+| [`docs/FEATURE_CHECKLIST.md`](docs/FEATURE_CHECKLIST.md) | Every presented feature: tested, built (phone-only) or not built |
 
 ## How Bharosa works
 
@@ -38,7 +54,7 @@ Everything in the picture runs on the phone. The one exception is the cloud AI: 
    - c) a keyword matcher that knows the trigger words in all three scripts;
    - d) a list of big buttons the elder can tap.
 5. **Heat check:** if the phone is too hot, Bharosa skips the model and goes straight to step b or c, so it never makes a hot phone worse.
-6. **Risk gate:** anything that sends, pays, deletes or calls is read back first. It goes ahead only on a spoken "haan", "avunu" or "yes". Anything else cancels.
+6. **Risk gate:** every change is read back first and goes ahead only on a spoken "haan", "avunu" or "yes", or a tapped Yes; anything else cancels. Bharosa never presses pay, send, delete or call itself: a message is only prepared, and the person presses Send.
 7. **Executors:** the fix itself. First choice is a plain Android intent or settings page, then a direct settings write, and only as a last resort an accessibility tap.
 8. **Check:** Bharosa reads the setting or the screen again to make sure the fix really worked, and says so if it didn't.
 9. **Speak:** Android's text-to-speech tells the elder what was wrong and what it fixed. sherpa-onnx TTS is the backup if the phone has no voice for that language.
@@ -46,7 +62,7 @@ Everything in the picture runs on the phone. The one exception is the cloud AI: 
 
 ## The open-source tools and what each one is for
 
-Each tool below was checked for licence, network use and size in [`docs/OSS_REVIEW.md`](docs/OSS_REVIEW.md). Each has a GitHub issue where Hari decides whether we use it. Nothing is merged into `main` until he says so.
+Each tool below was checked for licence, network use and size in [`docs/OSS_REVIEW.md`](docs/OSS_REVIEW.md). Each has a GitHub issue where Hari decided whether we use it.
 
 | Step | Tool | What it does for Bharosa | Decision |
 | --- | --- | --- | --- |
@@ -71,16 +87,16 @@ Bharosa's accessibility layer (pressing a Settings switch, guided mode, and doin
 | Open | Pick Bharosa as the digital assistant, so the side key opens it; Quick Settings tile and floating mic |
 | 6 | At the yes, read the screen again and act only on the same page; never tap pay, send, delete, install or sign in; stop on OTP, password or card screens |
 | 7 | Click by the control's label; touch the screen only when the control has no click action; never on a locked phone, a permission dialog or a password field |
-| 7 | Tasks in other apps: a bar shows each step with Speak, Do it, Move and Stop; Gemma 4 E2B proposes the step, or the local route opens an app and searches in it with no model |
-| 7 | A pointer and a ring show which control is about to be tapped, before the yes |
+| 7 | Tasks in other apps: a bar shows each step with Do it, Skip and Stop (Speak when no step is waiting); Gemma 4 E2B or the cloud AI proposes the step, or the local route opens an app and searches in it with no model |
+| 7 | A pointer and a dashed box show which control is about to be tapped, before the yes; in guided mode the person taps it |
 | 8 | Re-read the page or the switch after each step |
 
-## Implementation plan in simple steps
+## Implementation plan in simple steps (Round 2, done)
 
 The full day-by-day plan with checkpoints is in [`docs/PLAN.md`](docs/PLAN.md). This is the same order, with the tool each step uses. After step 1 the app can always be submitted; each later step is an upgrade we can drop if it slips.
 
 **Step 0, setup (16 Dec night)**
-- Make the Android project (Kotlin, Compose, no INTERNET permission) and pick the test phone. *(20 Dec: INTERNET was added for the labelled cloud AI; see Build status.)*
+- Make the Android project (Kotlin, Compose) and pick the test phone. *(The app has INTERNET for the labelled cloud AI only since 20 Dec.)*
 - Write 30 test requests in Hindi, English and Telugu with the recipe each should pick.
 - Set up the PC test kit: emulator, `tools/test/faults.ps1` to switch faults on and off, Maestro flows ([#11](https://github.com/harir03/bharosa/issues/11)).
 
