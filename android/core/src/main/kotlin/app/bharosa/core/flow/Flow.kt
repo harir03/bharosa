@@ -139,6 +139,11 @@ interface FlowPort {
      * model is off, gave none, or the answer was refused. Default null.
      */
     fun freeAnswer(heard: String): String? = null
+    /**
+     * Bharosa's network calls so far (the cloud AI's requests, [NetCalls]),
+     * written on every Step as `cloudCalls`. Tests may give their own count.
+     */
+    fun cloudCalls(): Int = NetCalls.total
 
     /** Speaks, then calls [then] once speech is over (or at once if it cannot speak). */
     fun say(text: String, then: () -> Unit)
@@ -313,7 +318,7 @@ class Flow internal constructor(
     fun note(text: String) {
         val r = current
         if (r != null) record(r, Stage.INFO, text, null)
-        else port.step(Step(port.wallMillis(), Stage.INFO, text, null, port.langTag()))
+        else port.step(Step(port.wallMillis(), Stage.INFO, text, null, port.langTag(), port.cloudCalls()))
     }
 
     /**
@@ -356,7 +361,7 @@ class Flow internal constructor(
             }
             val r = current
             if (r != null && r.n == w.request) record(r, stage, head + line, ms(t))
-            else port.step(Step(port.wallMillis(), stage, head + line, ms(t), port.langTag()))
+            else port.step(Step(port.wallMillis(), stage, head + line, ms(t), port.langTag(), port.cloudCalls()))
         }
     }
 
@@ -716,7 +721,7 @@ class Flow internal constructor(
     }
 
     private fun record(r: Req, stage: Stage, text: String, ms: Double?) {
-        val s = Step(port.wallMillis(), stage, text, ms, port.langTag())
+        val s = Step(port.wallMillis(), stage, text, ms, port.langTag(), port.cloudCalls())
         r.steps += s
         port.step(s)
     }

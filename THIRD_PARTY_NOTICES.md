@@ -43,7 +43,7 @@ These seven files are byte-for-byte copies (not modified), the same set that ups
 
 | What | From | Licence | Checked |
 |---|---|---|---|
-| LiteRT-LM Android library, `com.google.ai.edge.litertlm:litertlm-android` | Google's Maven (the build pins `latest.release`; newest GitHub tag read here: v0.21.0) | Apache-2.0, Google LLC | LICENSE in google-ai-edge/LiteRT-LM at da131a9, read 18 Dec 2026. Reproduce it in the about screen when the Gradle APK ships |
+| LiteRT-LM Android library, `com.google.ai.edge.litertlm:litertlm-android` 0.21.0 (in the APK: `liblitertlm_jni.so`) | Google's Maven (pinned to 0.21.0 in android/app/build.gradle.kts) | Apache-2.0, Google LLC | LICENSE in google-ai-edge/LiteRT-LM at da131a9, read 18 Dec 2026. Reproduce it in the about screen when the Gradle APK ships |
 | Gemma 4 E2B instruction-tuned, `gemma-4-E2B-it.litertlm` (2.58 GB, not in the APK; copied to the phone with adb, or downloaded by the person in their browser and picked in the app's "Gemma model" screen) | Hugging Face litert-community/gemma-4-E2B-it-litert-lm (weights from google/gemma-4-E2B) | Apache-2.0 | model card google/gemma-4-E2B, read 18 Dec 2026. Apache-2.0 asks us to keep the licence text and any NOTICE with the weights and to mark changes; we ship the file unchanged |
 | ONNX Runtime for Android, `com.microsoft.onnxruntime:onnxruntime-android:1.32.0` (embedding rung, `embed/OnnxEmbedder.kt`). **compileOnly**: not in any APK yet; shipping it adds `libonnxruntime.so`, about 36 MB for arm64-v8a | Maven Central | MIT, Microsoft Corporation (the AAR carries no licence file; MIT per its POM and microsoft/onnxruntime) | POM read 20 Dec 2026. Reproduce the MIT notice in the about screen if it ships |
 
@@ -53,9 +53,9 @@ These seven files are byte-for-byte copies (not modified), the same set that ups
 
 | What | From | Licence | Copyright | Checked |
 |---|---|---|---|---|
-| Jetpack Compose UI and Foundation 1.13.0 (`androidx.compose.ui:ui`, `androidx.compose.foundation:foundation`) | Google's Maven | Apache-2.0 | The Android Open Source Project | Version read from the Maven Central POMs of JetBrains Compose 1.13.0, which depend on these. Google's Maven was not reachable here, so the laptop build is the first to download them |
-| Material 3 1.5.0 (`androidx.compose.material3:material3`) | Google's Maven | Apache-2.0 | The Android Open Source Project | Same way (JetBrains material3 1.13.0 POM) |
-| activity-compose 1.10.1, lifecycle-viewmodel-compose 2.11.0, navigation-compose 2.10.0 | Google's Maven | Apache-2.0 | The Android Open Source Project | lifecycle and navigation versions from the JetBrains 2.11.0 and 2.10.0 POMs. activity-compose 1.10.1 was not checked here |
+| Jetpack Compose UI, Foundation, Animation and Runtime 1.11.4 (`androidx.compose.ui:ui`, `androidx.compose.foundation:foundation`) | Google's Maven | Apache-2.0 | The Android Open Source Project | *(20 Dec, SDK)* Version read from the APK's `META-INF/*.version` files after `:app:assembleDebug`. 1.12+ needs compileSdk 37 (see build.gradle.kts) |
+| Material 3 1.4.0 (`androidx.compose.material3:material3`), with material-ripple 1.8.1 | Google's Maven | Apache-2.0 | The Android Open Source Project | Same way (APK `META-INF`) |
+| activity-compose 1.10.1, lifecycle-viewmodel-compose 2.10.0, navigation-compose 2.9.8 (and the rest of AndroidX they bring: core 1.16.0, savedstate 1.4.0, window 1.5.0, emoji2 1.4.0 and others, each named with its version in the APK's `META-INF/*.version`) | Google's Maven | Apache-2.0 | The Android Open Source Project | Same way (APK `META-INF`) |
 | Compose compiler plugin 2.4.21 (`org.jetbrains.kotlin.plugin.compose`) | Maven Central / Gradle plugin portal | Apache-2.0 | JetBrains s.r.o. | Present on Maven Central (checked) |
 | Compose Icons, Lucide for Android 2.2.1 (`com.composables:icons-lucide-android`): Lucide icons as vector drawables | Maven Central | MIT (the POM), Composable Horizons | The licence file itself was not read here | The icons inside are Lucide's (next row) |
 | Lucide icons | https://lucide.dev (via the AAR above) | ISC. Icons that came from Feather are MIT | Copyright (c) 2026 Lucide Icons and Contributors. Feather icons: Copyright (c) 2013-present Cole Bemis | LICENSE read from the npm package `lucide-static` 1.94.0. The same text ships in the app as `assets/licences/Lucide-ISC.txt` |
@@ -66,6 +66,26 @@ These seven files are byte-for-byte copies (not modified), the same set that ups
 Checked but not used: Compose Unstyled (`com.composables:composeunstyled` 2.11.0, MIT). It needs Compose 1.12 or newer, and its sources could not be compiled or looked at on a screen here. Material 3 already has the switch, the buttons and the menu the screens need.
 
 Tools only, not in the app: `android/composecheck` compiles the screens against JetBrains Compose for desktop 1.5.12 and Skiko 0.7.85.4 (Apache-2.0, Maven Central) and renders PNG previews.
+
+## Other libraries in the Gradle APK (checked 20 Dec 2026 with the Android SDK)
+
+Pulled in by the libraries above, not chosen one by one. Read from `./gradlew :app:dependencies --configuration debugRuntimeClasspath`, checked against the classes and native libraries in the debug APK (`apkanalyzer dex packages`, `unzip -l`), and the licence read from each artifact's POM (Guava's from its parent POM) and, for LiteRT, the AAR's own `LICENSE`.
+
+| What | Version | Brought in by | Licence | In the APK as |
+|---|---|---|---|---|
+| LiteRT (`com.google.ai.edge.litert:litert-api`, `litert-gpu`, `litert-ynnpack`) | 2.5.0 | LiteRT-LM | Apache-2.0, Google LLC; the AARs' `LICENSE` also carries Caffe's BSD notice | `liblitert_jni.so` (litert-api), `libLiteRtClGlAccelerator.so` (litert-gpu), `libLiteRt.so` (litert-ynnpack), and `com.google.ai.edge.litert` / `org.tensorflow.lite` classes |
+| Guava (`com.google.guava:guava`), with `failureaccess` 1.0.3 and the empty `listenablefuture` | 33.5.0-android | LiteRT | Apache-2.0, The Guava Authors | `com.google.common`, `com.google.thirdparty` classes |
+| Gson (`com.google.code.gson:gson`) | 2.14.0 | LiteRT-LM | Apache-2.0, Google Inc. | `com.google.gson` classes |
+| Kotlin standard library and kotlin-reflect | 2.4.21 and 2.4.0 | Kotlin; kotlin-reflect by LiteRT-LM | Apache-2.0, JetBrains s.r.o. and Kotlin contributors | `kotlin`, `kotlin.reflect.full`/`.jvm` classes |
+| kotlinx-coroutines (`core`, `android`, `guava`) | 1.11.0 | AndroidX and LiteRT | Apache-2.0, JetBrains s.r.o. and contributors | `kotlinx.coroutines` classes |
+| kotlinx-serialization-core | 1.7.3 | AndroidX savedstate (navigation) | Apache-2.0, JetBrains s.r.o. and contributors | `kotlinx.serialization` classes |
+| Annotations: error_prone_annotations 2.48.0, j2objc-annotations 3.1, JetBrains annotations 23.0.0, JSpecify 1.0.0 | as named | Guava, Gson, Kotlin | Apache-2.0 | annotation classes only |
+| JNA (`net.java.dev.jna:jna@aar`) | 5.19.1 | Bharosa (see the no-SDK table below) | Apache-2.0 (chosen of Apache-2.0 / LGPL-2.1) | `libjnidispatch.so`, `com.sun.jna` classes |
+| AndroidX graphics-path | 1.0.1 | Compose | Apache-2.0 | `libandroidx.graphics.path.so` |
+
+Not in the APK: ONNX Runtime (compileOnly), sherpa-onnx's native libraries (only when `tools/models/out/jniLibs` was fetched before the build).
+
+Before an APK leaves the team: the Apache-2.0 text and these lists are not yet in the app (`assets/licences` holds Geist OFL and Lucide ISC only). LiteRT and LiteRT-LM each ship a `THIRD_PARTY_NOTICE.txt` (about 2 MB) inside their AARs for the components they bundle; Apache-2.0 asks for NOTICE-type text to go with the binaries, so add those files and an Apache-2.0 licence to `assets/licences` or an about screen. That bundled list (read 20 Dec in litert-api 2.5.0) names, besides permissive licences, Eigen (MPL-2.0), J2ObjC/OpenJDK files (GPL-2.0 with the Classpath exception) and a "Google Runtime Environment" entry printed with the GPL-2.0 text. Which of those are linked into the Android `.so` files was not checked here; the reviewer should settle it against the "nothing GPL" rule.
 
 ## Native libraries in the no-SDK APK (tools/apk-nosdk/build.sh, 19 Dec 2026)
 

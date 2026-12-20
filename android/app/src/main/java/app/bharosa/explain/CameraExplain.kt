@@ -24,8 +24,10 @@ import java.util.concurrent.Executors
  * "Like Gemini: I point the camera, it sees it and says how it must be done."
  * The person takes one photo with the phone's own camera app; Gemma 4 E2B on
  * the phone says what the thing is and how to use it in at most 3 short steps
- * (core/explain/CameraPrompt), in their language. Nothing leaves the phone
- * (no INTERNET permission).
+ * (core/explain/CameraPrompt), in their language. With Gemma on the phone the
+ * photo stays on the phone; with no model file and the cloud AI on (the
+ * default since 20 Dec, labelled, can be turned off), the downscaled photo goes
+ * to the cloud AI (CloudEngine.askImage) over the internet.
  *
  * The photo goes into a MediaStore entry Bharosa owns (Pictures/Bharosa,
  * RELATIVE_PATH, Android 10+), so no FileProvider and no CAMERA permission:

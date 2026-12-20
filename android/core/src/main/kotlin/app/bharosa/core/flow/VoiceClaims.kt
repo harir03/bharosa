@@ -15,8 +15,18 @@ import app.bharosa.core.voice.Engine
  * The judges read these lines on the mirror, so they must be checkable.
  */
 object VoiceClaims {
-    /** The header counter. Never "cloud calls": that would claim the speech service too. */
-    const val NETWORK = "Bharosa network calls: 0"
+    /**
+     * The header counter: Bharosa's own network calls since the app started
+     * (flow/NetCalls, the cloud AI's requests). Never "cloud calls": that would
+     * claim the speech service too. "Bharosa network calls: 0" with the cloud AI
+     * off and nothing sent; "Bharosa network calls: 3 (cloud AI on)";
+     * "Bharosa network calls: 3 (cloud AI now off)" after it was turned off.
+     */
+    fun network(calls: Int, cloudOn: Boolean): String = "Bharosa network calls: $calls" + when {
+        cloudOn -> " (cloud AI on)"
+        calls > 0 -> " (cloud AI now off)"
+        else -> ""
+    }
 
     /** Short form for the status line and the readout. */
     fun voiceIn(engine: Engine): String = when (engine) {

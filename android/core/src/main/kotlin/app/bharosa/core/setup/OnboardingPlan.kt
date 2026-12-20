@@ -11,9 +11,12 @@ import app.bharosa.core.fix.Tri
  * The order makes the cursor work as early as possible. Before the
  * accessibility service is on, Bharosa cannot read Settings screens, so
  * accessibility comes first: Bharosa explains it with a spoken picture guide
- * before leaving, opens the most direct page (Bharosa's own page on Android
- * 13+), shows a hint over Settings when "display over other apps" already
- * happens to be allowed, and notices by itself when the switch goes on. Every
+ * before leaving (find Bharosa in the list, tap it, turn it on), opens the
+ * accessibility list on every Android version (the page for one service is a
+ * system API apps can't open; Settings is asked to highlight Bharosa's row,
+ * which some phones ignore), shows a hint over Settings when "display over
+ * other apps" already happens to be allowed, and notices by itself when the
+ * switch goes on. Every
  * later step points the real cursor at the exact control (core GuideJob).
  *
  * Each step is spoken and captioned, has Again and Skip, and moves on by
@@ -74,15 +77,16 @@ sealed class PlanCmd {
     /**
      * Open [step]'s page or dialog. [guide] (the cursor) is armed first when
      * not null; with no cursor yet the step is only spoken and captioned.
-     * Accessibility: [detailsPage] asks Settings to highlight Bharosa's row in the list
-     * (the one-service page is a system API Bharosa may not open),
+     * Accessibility: the list opens on every Android version (the one-service
+     * page is a system API Bharosa may not open); [highlight] also asks
+     * Settings to highlight Bharosa's row there (undocumented, phone-only),
      * [hint] shows the hint over Settings ("display over other apps" is
      * allowed), [appInfo] opens App info for "Allow restricted settings".
      */
     data class Open(
         val step: PlanStep,
         val guide: GuideWant?,
-        val detailsPage: Boolean = false,
+        val highlight: Boolean = false,
         val hint: Boolean = false,
         val appInfo: Boolean = false,
     ) : PlanCmd()
@@ -125,8 +129,12 @@ class OnboardingPlan(
     companion object {
         val STEPS: List<PlanStep> = PlanStep.entries
         val TOTAL: Int get() = STEPS.size
-        /** Android 13 (API 33): Bharosa's own accessibility page, and the greyed-out switch for sideloaded apps. */
-        const val DETAILS_SDK = 33
+        /**
+         * Android 13 (API 33): a sideloaded app's accessibility switch is greyed out until
+         * "Allow restricted settings" in App info. Only the help after a return uses it;
+         * the page and the words are the accessibility list's on every version.
+         */
+        const val RESTRICTED_SDK = 33
     }
 
     private val states = STEPS.associateWith { StepState.WAITING }.toMutableMap()
@@ -221,7 +229,7 @@ class OnboardingPlan(
         if (s.perm != null && s.perm in p.granted) return poll(p)
         if (phase != Phase.AWAY) return turn(p, emptyList())
         val cmds = mutableListOf<PlanCmd>(PlanCmd.StopGuide)
-        if (s == PlanStep.ACCESSIBILITY && p.sdk >= DETAILS_SDK) {
+        if (s == PlanStep.ACCESSIBILITY && p.sdk >= RESTRICTED_SDK) {
             phase = Phase.RESTRICTED_HELP
             caption = PlanWords.RESTRICTED_HELP
             cmds += PlanCmd.Say(PlanWords.RESTRICTED_HELP)
@@ -261,7 +269,7 @@ class OnboardingPlan(
             showAgain = s.kind != PlanKind.FINISH,
             showSkip = canSkip,
             showBack = s != PlanStep.LANGUAGE,
-            picture = if (s == PlanStep.ACCESSIBILITY) PlanWords.accessPicture(p.sdk >= DETAILS_SDK, appName) else emptyList(),
+            picture = if (s == PlanStep.ACCESSIBILITY) PlanWords.accessPicture(appName) else emptyList(),
             summary = if (s == PlanStep.SUMMARY) summary(p) else emptyList(),
         )
     }
@@ -304,12 +312,10 @@ class OnboardingPlan(
         phase = Phase.AWAY
         caption = null
         return when (s.kind) {
-            PlanKind.ACCESS_FIRST -> {
-                val details = p.sdk >= DETAILS_SDK
+            PlanKind.ACCESS_FIRST ->
                 if (restricted) listOf(PlanCmd.Say(PlanWords.RESTRICTED_GO), PlanCmd.Open(s, null, appInfo = true, hint = Perm.OVERLAY in p.granted))
-                else listOf(PlanCmd.Say(PlanWords.accessGo(details, appName)),
-                    PlanCmd.Open(s, null, detailsPage = details, hint = Perm.OVERLAY in p.granted))
-            }
+                else listOf(PlanCmd.Say(PlanWords.accessGo(appName)),
+                    PlanCmd.Open(s, null, highlight = true, hint = Perm.OVERLAY in p.granted))
             else -> {
                 // With the service on, the cursor points and the service speaks each step where it shows
                 // (so nothing is said here, and two voices never overlap); without it, the path is spoken before leaving.
@@ -326,7 +332,7 @@ class OnboardingPlan(
 
     private fun intro(s: PlanStep, p: PhoneState): Tri = PlanWords.intro(s, p.cursorReady, appName)
 
-    private fun instruction(s: PlanStep, p: PhoneState): Tri = PlanWords.instruction(s, p.cursorReady, p.sdk >= DETAILS_SDK, appName)
+    private fun instruction(s: PlanStep, p: PhoneState): Tri = PlanWords.instruction(s, p.cursorReady, appName)
 
     private fun turn(p: PhoneState, cmds: List<PlanCmd>) = Turn(view(p), cmds)
 }

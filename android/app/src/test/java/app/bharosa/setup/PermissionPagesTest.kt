@@ -43,7 +43,7 @@ class PermissionPagesTest {
 
     @Test fun accessibilityOpensTheListAndAsksSettingsToHighlightBharosasRow() {
         assertEquals("app.bharosa/app.bharosa.access.BharosaAccess", access)
-        val i = PermissionPages.accessibility(app, details = true)
+        val i = PermissionPages.accessibility(app, highlight = true)
         assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS, i.action)
         // Never the one-service page: ACTION_ACCESSIBILITY_DETAILS_SETTINGS is a system API.
         assertFalse(i.action == "android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
@@ -55,8 +55,8 @@ class PermissionPagesTest {
         assertEquals(1, args.size())
     }
 
-    @Test fun accessibilityWithoutDetailsIsThePlainList() {
-        val i = PermissionPages.accessibility(app, details = false)
+    @Test fun accessibilityWithoutTheHighlightIsThePlainList() {
+        val i = PermissionPages.accessibility(app, highlight = false)
         assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS, i.action)
         assertNull(i.extras)
         assertEquals(PermissionPages.accessibility(app, true).action, PermissionPages.page(app, Perm.ACCESSIBILITY)!!.action)

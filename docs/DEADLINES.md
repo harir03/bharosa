@@ -62,7 +62,7 @@ Round 1 (already passed) scored innovation, mobile relevance, feasibility and re
 ## Rules that change our plan
 
 - **Any Android phone works for the prototype.** Only finalists build on the iQOO 16 (site FAQ). So Round 2 does not need the NPU; it needs a reliable app on whatever phone we have.
-- **AI can run on the phone, in the cloud, or both**, as long as the phone is central (site FAQ). We stay fully offline on purpose, because it is our proof point, not because the rules demand it.
+- **AI can run on the phone, in the cloud, or both**, as long as the phone is central (site FAQ). We stay fully offline on purpose, because it is our proof point, not because the rules demand it. *(20 Dec: Hari added a labelled cloud AI, on by default and off in Settings; offline now holds with it switched off.)*
 - Work must be original and built during the Cup. Public AI tools and models and standard Android tooling are allowed. Teams bring their own laptop.
 - Teams of 1 to 3. Prizes go to the whole team, shared equally. Prize pool INR 30 lakh, breakdown "will be announced later".
 - **HackTracker** (Final only) records battery, heat, memory, CPU and GPU load, frame rate, phone features used and how AI agents behave, from phone handover to build freeze. Teams see no live data.
