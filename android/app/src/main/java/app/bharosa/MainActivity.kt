@@ -138,7 +138,9 @@ class MainActivity : Activity() {
         model = ModelEngine.create(this)
         ModelEngine.shared = model
         app.bharosa.core.model.ModelLabel.now = ModelEngine.label(model)
-        flow = Flow(port, Ladder(listOf(ModelPicker { modelAnswers[it.trim()] }, KeywordPicker()))) { hot() }
+        // Rung 2 (embedding) only when ONNX Runtime and its model file are on the phone; see embed/EmbedEngine.
+        val embedRung = app.bharosa.embed.EmbedEngine.rung(this)
+        flow = Flow(port, Ladder(listOfNotNull(ModelPicker { modelAnswers[it.trim()] }, embedRung, KeywordPicker()))) { hot() }
         lang = savedLang()
         voices = Voices.create(this, ::line) { p, l -> runOnUiThread { tellVoice(p, l) } }
         app.bharosa.access.BharosaAccess.lang = lang.tag
@@ -149,6 +151,7 @@ class MainActivity : Activity() {
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
         flow.note("Bharosa $version. " + (if (cloud()) "Cloud AI ON: model requests go over the internet to Gemini (turn off on the model screen)." else "Cloud AI off: no internet used by Bharosa.") + " Log: ${log.file.path}")
         flow.note("Voice in (${lang.tag}): ${VoiceClaims.voiceIn(engineKind)}. $engine")
+        flow.note("Embedding rung: ${app.bharosa.embed.EmbedEngine.status}")
         loadModel()
         main.postDelayed({ voiceCheck() }, 1500)   // text to speech needs a moment to start
         listenIfAsked(intent)
@@ -573,9 +576,12 @@ class MainActivity : Activity() {
         override fun finished(summary: Summary) {
             val end = phone.read()
             reading = end; readAt = System.currentTimeMillis()
+            // The model's speed, only when it answered during this request.
+            val rate = model?.lastRate?.takeIf { it.atMillis >= System.currentTimeMillis() - summary.totalMs - 1000 }
             val sample = MeterSample(
                 System.currentTimeMillis(), summary.request, summary.pick?.recipe?.name, summary.ending.name,
                 summary.totalMs, atStart.batteryPct, end.batteryPct, atStart.thermal, end.thermal, atStart.tempC, end.tempC,
+                rate?.perSecond, rate?.estimated ?: false,
             )
             meter.add(sample)
             log.append(sample.toJsonLine())
@@ -616,7 +622,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshHeader() {
-        header.text = Readout.header(reading.thermal, reading.batteryPct, reading.tempC, lastTotalMs, flow.elapsedMs(), ram)
+        header.text = Readout.header(reading.thermal, reading.batteryPct, reading.tempC, lastTotalMs, flow.elapsedMs(), ram, model?.lastRate)
         status.text = VoiceClaims.status(lang.label, engineKind,
             model?.takeIf { it.ready }?.let { if (cloud()) "${ModelEngine.label(it)} (${it.status})" else "${GemmaPrompt.MODEL} on this phone (${it.status})" }, cloud = cloud())
     }
@@ -854,6 +860,7 @@ class MainActivity : Activity() {
                 try {
                     flow.heard(text, source, listenMs, listOfNotNull(detail,
                         "${ModelEngine.label(m)} ${if (raw != null) "replied" else "gave no reply"} in ${"%.0f".format(ms)} ms" +
+                            (if (raw != null) m.lastRate?.label()?.let { ", $it" } ?: "" else "") +
                             (if (m is app.bharosa.model.CloudEngine) " (over the internet)" else "")).joinToString(" · "))
                 } finally { modelAnswers.remove(said) }
             }

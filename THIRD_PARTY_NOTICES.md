@@ -45,6 +45,7 @@ These seven files are byte-for-byte copies (not modified), the same set that ups
 |---|---|---|---|
 | LiteRT-LM Android library, `com.google.ai.edge.litertlm:litertlm-android` | Google's Maven (the build pins `latest.release`; newest GitHub tag read here: v0.21.0) | Apache-2.0, Google LLC | LICENSE in google-ai-edge/LiteRT-LM at da131a9, read 18 Dec 2026. Reproduce it in the about screen when the Gradle APK ships |
 | Gemma 4 E2B instruction-tuned, `gemma-4-E2B-it.litertlm` (2.58 GB, not in the APK; copied to the phone with adb, or downloaded by the person in their browser and picked in the app's "Gemma model" screen) | Hugging Face litert-community/gemma-4-E2B-it-litert-lm (weights from google/gemma-4-E2B) | Apache-2.0 | model card google/gemma-4-E2B, read 18 Dec 2026. Apache-2.0 asks us to keep the licence text and any NOTICE with the weights and to mark changes; we ship the file unchanged |
+| ONNX Runtime for Android, `com.microsoft.onnxruntime:onnxruntime-android:1.32.0` (embedding rung, `embed/OnnxEmbedder.kt`). **compileOnly**: not in any APK yet; shipping it adds `libonnxruntime.so`, about 36 MB for arm64-v8a | Maven Central | MIT, Microsoft Corporation (the AAR carries no licence file; MIT per its POM and microsoft/onnxruntime) | POM read 20 Dec 2026. Reproduce the MIT notice in the about screen if it ships |
 
 ## Native libraries in the no-SDK APK (tools/apk-nosdk/build.sh, 19 Dec 2026)
 

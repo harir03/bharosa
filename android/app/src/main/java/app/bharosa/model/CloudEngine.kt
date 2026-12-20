@@ -15,6 +15,7 @@ class CloudEngine(@Suppress("unused") private val ctx: Context) : ModelEngine {
     @Volatile override var status: String = "cloud AI, not checked yet"; private set
     override val ready: Boolean get() = true
     override val sees: Boolean get() = true
+    @Volatile override var lastRate: app.bharosa.core.model.TokenRate? = null; private set
 
     /** Nothing to load; the first request shows whether the network and the endpoint answer. */
     override fun load(): Boolean { status = "cloud AI on (uses the internet)"; return true }
@@ -42,7 +43,12 @@ class CloudEngine(@Suppress("unused") private val ctx: Context) : ModelEngine {
             val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
             val ms = (System.nanoTime() - t0) / 1e6
             if (code !in 200..299) { status = "cloud AI failed: ${CloudAi.error(code, text)}"; return null }
-            CloudAi.reply(text).also { status = if (it != null) "cloud AI replied in ${"%.0f".format(ms)} ms (internet)" else "cloud AI: empty reply" }
+            CloudAi.reply(text).also {
+                status = if (it != null) "cloud AI replied in ${"%.0f".format(ms)} ms (internet)" else "cloud AI: empty reply"
+                // A count when the endpoint sends one, else the estimate; the time includes the network.
+                lastRate = app.bharosa.core.model.TokenRate.of(it, ms, "${CloudAi.NAME}, includes network time",
+                    app.bharosa.core.model.TokenCount.reported(text), System.currentTimeMillis())
+            }
         } catch (e: Exception) {
             status = "cloud AI: no connection (${e.javaClass.simpleName})"
             null

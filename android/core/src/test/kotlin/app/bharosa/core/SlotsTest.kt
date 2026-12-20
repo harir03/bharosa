@@ -85,9 +85,12 @@ class SlotsTest {
 
 class MakeCallTest {
     @Test fun askingToMakeACallIsNotARingerComplaint() {
-        for (s in listOf("Call my son Ravi", "beta ko call karo", "बेटे को कॉल करो", "మా అబ్బాయికి కాల్ చేయి", "call lagao")) {
-            assertNull(Matcher.match(s), s)
+        // 20 Dec: asking to call someone is CALL_FAMILY (the dialer opens; the person presses call).
+        for (s in listOf("Call my son Ravi", "beta ko call karo", "बेटे को कॉल करो", "మా అబ్బాయికి కాల్ చేయి")) {
+            assertEquals(RecipeId.CALL_FAMILY, Matcher.match(s)?.recipe, s)
         }
+        // Nobody named: still no recipe, and never the ringer check.
+        assertNull(Matcher.match("call lagao"))
         for (s in listOf("calls are not ringing", "nobody can call me, the phone is silent", "కాల్ వస్తే ఫోన్ మోగట్లేదు",
             "my calls don't come")) {
             assertEquals(RecipeId.CALLS_SILENT, Matcher.match(s)?.recipe, s)

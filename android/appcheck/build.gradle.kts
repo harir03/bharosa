@@ -24,9 +24,19 @@ sourceSets {
     main { kotlin.srcDir("../app/src/main/java"); kotlin.srcDir("src/stubs/kotlin") }
 }
 
+val onnxAar: Configuration by configurations.creating { isTransitive = false }
+val onnxClasses by tasks.registering(Copy::class) {
+    from({ zipTree(onnxAar.singleFile) }) { include("classes.jar") }
+    into(layout.buildDirectory.dir("onnx"))
+}
+
 dependencies {
+    onnxAar("com.microsoft.onnxruntime:onnxruntime-android:1.32.0@aar")
     implementation(project(":core"))
     compileOnly("org.robolectric:android-all:16-robolectric-13921718-2") // API 36 (Android 16), matches compileSdk
     // JNA for model/NativeGemmaEngine.kt (LiteRT-LM's C API). Maven Central; the same classes as the Android AAR.
     compileOnly("net.java.dev.jna:jna:5.19.1")
+    // ONNX Runtime for embed/OnnxEmbedder.kt (the embedding rung), compile-only as in the app build.
+    // Maven Central ships it as an AAR, which a JVM compile can't read, so its classes.jar is unpacked first.
+    compileOnly(files(layout.buildDirectory.file("onnx/classes.jar")).builtBy(onnxClasses))
 }
