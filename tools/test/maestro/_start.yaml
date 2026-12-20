@@ -5,11 +5,21 @@ appId: app.bharosa
 - launchApp
 - runFlow:
     when:
-      visible: "(?s).*Bharosa needs these permissions to work\\."   # the first-run intro, at the top of that screen
+      visible: "(?s).*Choose your language.*"
     commands:
       - scrollUntilVisible:
-          element: "ప్రారంభించు · शुरू करें · Start"
-      - tapOn: "ప్రారంభించు · शुरू करें · Start"
+          element: "English"
+      - tapOn: "English"
+      # Five permissions, then language-pack setup. Granted steps show Next.
+      - repeat:
+          times: 6
+          commands:
+            - scrollUntilVisible:
+                element: "Skip|Next"
+            - tapOn: "Skip|Next"
+      - scrollUntilVisible:
+          element: "Start"
+      - tapOn: "Start"
 - tapOn: "(✓ )?English"             # the language row; the chosen one reads "✓ English"
 - scrollUntilVisible:            # the numbers sit in the Details card at the end of the home screen
     element: "Bharosa network calls: 0.*"
