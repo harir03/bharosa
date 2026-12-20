@@ -72,6 +72,8 @@ These Bharosa files contain code adapted (translated to Kotlin where needed, ren
 | android/app/src/main/java/app/bharosa/access/TouchPath.kt | https://github.com/fundotinc/joyride `kernel/service/src/inc/fun/joyride/skydive/SkydiveGesture.kt` | MIT | Copyright (c) 2026 Thomas Dimson and contributors | 27703b048144f9b1b42c33e188bd7b03239a4fcb |
 | android/app/src/main/java/app/bharosa/access/FieldWriter.kt | same repo, `SkydiveEditor.kt` | MIT | same | same |
 | android/app/src/main/java/app/bharosa/access/WindowRules.kt | same repo, `SkydiveWindows.kt` (`target()`, `navigationAllowed`, the system panel check) | MIT | same | same |
+| android/core/src/main/kotlin/app/bharosa/core/access/CursorIdle.kt | same repo, `CursorIdle.kt` (the idle rocking; reduced-motion switch added) | MIT | same | same |
+| android/core/src/main/kotlin/app/bharosa/core/access/InkMarks.kt | same repo, `InkMarks.kt` (caption expiry and overlap rules) | MIT | same | same |
 | android/core/src/main/kotlin/app/bharosa/core/drive/StepPage.kt | https://github.com/StarLight1212/open-skydive-mobile `android/src/org/opensky/Pilot.java` (`Frame`, `sameDecisionPage`) | MIT | Copyright (c) 2026 StarLight1212 | 1dabf65dc62a9d686dec75c1aa9be7a801e71554 |
 | android/core/src/main/kotlin/app/bharosa/core/drive/StepPlanner.kt | same file (`decide`, the local route in `fast`, the step and no-progress limits) | MIT | same | same |
 | android/app/src/main/java/app/bharosa/access/StepRunner.kt | same file (the confirm bar, `plan`, `later`, `listen`, `result`) | MIT | same | same |
