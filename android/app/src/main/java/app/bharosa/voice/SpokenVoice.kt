@@ -25,6 +25,8 @@ object SpokenVoice {
 
     /** The phone's voices for each TextToSpeech, read once (the list is an IPC call). */
     private val cache = WeakHashMap<TextToSpeech, List<Voice>>()
+    /** The chosen name already looked for again in each TextToSpeech's list (once, not on every line). */
+    private val relooked = WeakHashMap<TextToSpeech, String>()
 
     fun saved(ctx: Context): VoiceSaved =
         VoiceSaved.decode(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
@@ -43,7 +45,10 @@ object SpokenVoice {
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) return r
         val s = saved(ctx)
         try {
-            val all = voicesOf(tts)
+            var all = voicesOf(tts)
+            // A voice installed and chosen after this TextToSpeech read its list: read the list again, once.
+            val want = s.voiceFor(locale.toLanguageTag())
+            if (want != null && all.none { it.name == want } && synchronized(cache) { relooked.put(tts, want) != want }) { forget(tts); all = voicesOf(tts) }
             VoiceChoice.usable(s, all.map(::read), locale.toLanguageTag())?.let { name ->
                 all.firstOrNull { it.name == name }?.let { tts.voice = it }
             }

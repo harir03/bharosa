@@ -33,6 +33,9 @@ class VoiceAdapter(private val act: Activity) : VoiceChooser {
     /** Null until TextToSpeech's start-up has answered. */
     private var ready: Boolean? = null
     private var playing: String? = null
+    /** The sample's own utterance id: stopping the last sample to play the next one must not mark the next as ended. */
+    private var utterance: String? = null
+    private var samples = 0
     private var shut = false
 
     private fun fire() = listeners.toList().forEach { it() }
@@ -43,16 +46,16 @@ class VoiceAdapter(private val act: Activity) : VoiceChooser {
             TextToSpeech(act) { st -> main.post { if (!shut) { ready = st == TextToSpeech.SUCCESS; fire() } } }.also {
                 it.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {}
-                    override fun onDone(utteranceId: String?) { ended() }
+                    override fun onDone(utteranceId: String?) { ended(utteranceId) }
                     @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) { ended() }
-                    override fun onStop(utteranceId: String?, interrupted: Boolean) { ended() }
+                    override fun onError(utteranceId: String?) { ended(utteranceId) }
+                    override fun onStop(utteranceId: String?, interrupted: Boolean) { ended(utteranceId) }
                 })
             }
         } catch (_: RuntimeException) { ready = false; null }
     }
 
-    private fun ended() = main.post { if (playing != null) { playing = null; fire() } }
+    private fun ended(id: String?) = main.post { if (id == utterance && playing != null) { playing = null; utterance = null; fire() } }
 
     private fun installVoice() = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
     private fun canGet() = try { act.packageManager.resolveActivity(installVoice(), 0) != null } catch (_: RuntimeException) { false }
@@ -86,8 +89,10 @@ class VoiceAdapter(private val act: Activity) : VoiceChooser {
         val r = SpokenVoice.preview(t, locale(langTag), name?.takeIf { it.isNotBlank() }, SpokenVoice.saved(act).pace)
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) { playing = null; fire(); return }
         playing = name ?: ""
+        val id = "voice-sample-${++samples}"
+        utterance = id
         fire()
-        if (t.speak(VoiceWords.SAMPLE.get(langTag), TextToSpeech.QUEUE_FLUSH, null, "voice-sample") != TextToSpeech.SUCCESS) { playing = null; fire() }
+        if (t.speak(VoiceWords.SAMPLE.get(langTag), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) { playing = null; utterance = null; fire() }
     }
 
     override fun choose(name: String?, langTag: String) {
@@ -116,6 +121,7 @@ class VoiceAdapter(private val act: Activity) : VoiceChooser {
     }
 
     override fun stop() {
+        utterance = null
         if (playing != null) { playing = null; fire() }
         try { tts?.stop() } catch (_: RuntimeException) { }
     }
