@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -122,7 +121,9 @@ fun CapsText(
 ) {
     if (!isLatin(text)) { Text(text, style = style, color = color, maxLines = maxLines, textAlign = textAlign, overflow = overflow, modifier = modifier); return }
     // The capitals are drawn inside; the box around them carries the words as written.
-    Box(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }) {
+    // A centred label in a wider box (a tab's "HOME") sits in the middle, not at the box's left edge.
+    val at = when (textAlign) { TextAlign.Center -> Alignment.TopCenter; TextAlign.End, TextAlign.Right -> Alignment.TopEnd; else -> Alignment.TopStart }
+    Box(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }, contentAlignment = at) {
         Text(text.uppercase(), style = style, color = color, maxLines = maxLines, textAlign = textAlign, overflow = overflow)
     }
 }
@@ -135,7 +136,12 @@ fun CapsText(
 @Composable
 fun Headline(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.displaySmall, color: Color = Ink.Text, live: Boolean = false, heading: Boolean = true) {
     val latin = isLatin(text)
-    val st = if (latin) style else style.copy(letterSpacing = 0.sp, lineHeight = style.fontSize * 1.4f, fontWeight = FontWeight.Bold, fontFamily = LocalFonts.current.sans)
+    // Headlines are already big: past 1.15x they stop growing (as Android 14 scales large text less), so at
+    // 1.3x the Yes and No under a long question stay on the first screen instead of below the fold.
+    val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val k = if (fs > 1.15f) 1.15f / fs else 1f
+    val capped = if (k < 1f) style.copy(fontSize = style.fontSize * k, lineHeight = style.lineHeight * k) else style
+    val st = if (latin) capped else capped.copy(letterSpacing = 0.sp, lineHeight = capped.fontSize * 1.4f, fontWeight = FontWeight.Bold, fontFamily = LocalFonts.current.sans)
     if (!latin) {
         Text(text, style = st, color = color, modifier = modifier.semantics { if (heading) heading(); if (live) liveRegion = LiveRegionMode.Polite })
         return
@@ -343,6 +349,11 @@ private fun SheetButton(
     text: String, onClick: () -> Unit, modifier: Modifier, fill: Color, edge: Color, ink: Color,
     icon: Ico?, arrow: Boolean, enabled: Boolean, minHeight: Dp = Size.Target, big: Boolean = false, helper: String? = null,
 ) {
+    // Not ready yet: paper with a faint edge and muted words, so a black or blue fill always means "press me"
+    // ("CONTINUE WHEN DONE" read as the live button at 45 % ink).
+    val fill = if (enabled) fill else Ink.Page
+    val edge = if (enabled) edge else Ink.Line2
+    val ink = if (enabled) ink else Ink.Muted
     val latin = isLatin(text)
     val base = MaterialTheme.typography.labelLarge
     val st = when {
@@ -354,7 +365,7 @@ private fun SheetButton(
     val divider = if (fill == Ink.Page) edge else ink.copy(alpha = 0.45f)
     Row(
         modifier.fillMaxWidth().heightIn(min = minHeight).height(IntrinsicSize.Min).clip(Radius).background(fill).border(1.dp, edge, Radius)
-            .clickable(enabled = enabled, role = Role.Button) { onClick() }.alpha(if (enabled) 1f else 0.45f),
+            .clickable(enabled = enabled, role = Role.Button) { onClick() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -364,8 +375,9 @@ private fun SheetButton(
             horizontalArrangement = if (arrow) Arrangement.Start else Arrangement.Center,
         ) {
             if (icon != null) { Glyph(icon, ink, if (big) 26.dp else 22.dp); Spacer(Modifier.width(if (arrow) 12.dp else 8.dp)) }
-            Column {
-                CapsText(text, style = st, color = ink)
+            // A half-width button centres its words, also when they wrap ("USE THIS / VOICE").
+            Column(horizontalAlignment = if (arrow) Alignment.Start else Alignment.CenterHorizontally) {
+                CapsText(text, style = st, color = ink, textAlign = if (arrow) null else TextAlign.Center)
                 // 16 sp at 90 %: the English under the chosen language.
                 helper?.let { Text(it, fontSize = 16.sp, color = ink.copy(alpha = 0.9f), fontFamily = LocalFonts.current.sans) }
             }
@@ -495,7 +507,8 @@ fun VerdictBox(v: Verdict, modifier: Modifier = Modifier) {
         for (r in v.reasons) Row {
             Text("•", style = MaterialTheme.typography.bodyLarge, color = c)
             Spacer(Modifier.width(10.dp))
-            Text(r.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
+            // Reasons come from the checks in lower case ("it threatens you…"): each starts with a capital here.
+            Text(r.t().trim().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
         }
     }
 }

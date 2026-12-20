@@ -225,6 +225,12 @@ class OnboardingPlanTest {
         assertEquals(PlanWords.ALLOW, t.view.primary)
     }
 
+    @Test fun dialogStepsReadAsOneSentenceInEnglish() {
+        // Design QA, 20 Dec: the calendar step read "Android will ask; Tap 'Allow'." (a capital after a semicolon).
+        assertEquals("Tap Allow below. When Android asks, tap 'Allow'.", PlanWords.instruction(PlanStep.CALENDAR, false, "Bharosa").en)
+        assertEquals("Tap Allow below. When Android asks, tap 'While using the app'.", PlanWords.instruction(PlanStep.MIC, false, "Bharosa").en)
+    }
+
     @Test fun everyStepHasWordsInAllThreeLanguages() {
         for (s in PlanStep.entries) {
             for (tri in listOf(PlanWords.title(s), PlanWords.why(s), PlanWords.intro(s, true, "Bharosa"), PlanWords.instruction(s, false, "Bharosa"))) {

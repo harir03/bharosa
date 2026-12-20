@@ -190,7 +190,7 @@ fun ResultSheet(s: UiStore, r: ResultCard, a: UiActions) {
             // The verdict is read out as the sheet opens.
             VerdictBox(r.verdict, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Spacer(Modifier.height(12.dp))
-            Text(ScreenWords.NOT_SURE_ASK.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted)
+            Text((if (scam) ScreenWords.NOT_SURE_ASK else ScreenWords.NOT_SURE_ONLY).t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted)
             Spacer(Modifier.height(16.dp))
             val first = s.trusted.firstOrNull()
             if (first != null) {

@@ -96,3 +96,24 @@ language step. Tall frames are taller scenes (`Frame_.height`), so a long screen
 - Trusted people rows keep move/remove on their own line (roomy for Telugu relations, but tall).
 - New lines in Hindi and Telugu (`TAP_TO_INTERRUPT`, `SPEAKING`, `SKIP_REST`, `NOT_FINISHED`,
   `TRY_AGAIN`, `NO_TRUSTED_YET`) are marked "needs native check".
+
+## After the merge to main (20 Dec, paper look, draft 3 and draft 4)
+
+Rendered all 54 app frames (`gradle :composecheck:previews`) and the 16 over-other-apps frames
+(`OverlayCardsTest`) and compared them with `Bharosa_UI_draft_3.png` and `Bharosa_UI_draft_4_overlays.png`.
+Renders: `/mnt/project-files/bharosa-remake/ui-previews-main/` and `ui-previews-overlays/`.
+
+| # | Sev | Where | Finding | Fix |
+|---|---|---|---|---|
+| 20 | P2 | Bottom bar, every tab screen | Icons sat at different heights ("HOME" one line, "ALL / TASKS" two); "SETTINGS" touched the side rule; Latin "HOME" sat at the tab's left edge | Tabs share one height with the icon at the same top (`Mic.kt`); Latin tab labels 13 sp; `CapsText` centres a centred label in its box (`Kit.kt`) |
+| 21 | P2 | Setup permissions, a dialog step (calendar, mic...) | "Android will ask; Tap 'Allow'." | "When Android asks, tap 'Allow'." (`PlanWords.kt`); test `dialogStepsReadAsOneSentenceInEnglish` |
+| 22 | P2 | Ask at 1.3x (English) | The long capital question pushed No below the fold | Headlines stop growing past 1.15x (`Headline`), like Android 14's scaling of large text |
+| 23 | P2 | Setup downloads | Disabled "Continue when done" was a 45 % black fill: read as the live button | Disabled buttons are paper, faint edge, muted words |
+| 24 | P3 | Voice step | "USE THIS / VOICE" left-aligned beside a centred "PLAY" | Half-width buttons centre their words, also when wrapped |
+| 25 | P3 | Scam result (app) | Reasons began in lower case ("it threatens you...") | First letter capital, as the overlay cards do |
+| 26 | P3 | AI-or-not result (app) | "Don't click or reply" under a photo verdict | Photo/recording: "Not sure? Ask someone you trust." (`ScreenWords.NOT_SURE_ONLY`, hi/te need native check) |
+| 27 | P3 | Home while Bharosa speaks | "TAP TO STOP ME AND / SPEAK" wrapped left-aligned | Centred |
+
+Overlay cards match draft 4 (caption box, Again/Skip/Stop, numbered tour, scam/AI/send/reply sheets,
+floating mic); Close and every button have 48 dp hit areas. Left as is: in Hindi and Telugu the
+trusted person's Latin name in a mono button keeps mono spacing beside the Indic words (P3).
