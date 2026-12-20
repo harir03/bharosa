@@ -14,7 +14,9 @@ class UiViewModel : ViewModel() { val store = UiStore() }
 
 /**
  * The launcher in the Gradle build (manifest overlay app/src/compose/AndroidManifest.xml).
- * The old screen, app.bharosa.MainActivity, stays declared and reachable by name.
+ * The old screen, app.bharosa.MainActivity, stays declared and reachable by name;
+ * Bharosa's own ways in open this one (app.bharosa.Entry.home) and their
+ * extras and Share intents arrive as an [EntryRequest] (EntryIntents.kt).
  * Everything a request does goes through [Session], which reuses the same Flow,
  * voices, recipes and meters as MainActivity. Phone-only, untested.
  */
@@ -27,13 +29,14 @@ class ComposeMainActivity : ComponentActivity() {
         session = Session(this, store)
         session.restore(savedInstanceState)
         setContent { AppRoot(store, session) }
-        session.onIntent(intent, first = savedInstanceState == null)
+        // The ways in (EntryIntents.kt): side key, tile, widget, floating mic, assistant sheet, Share.
+        if (savedInstanceState == null) EntryIntents.take(intent)?.let { session.handle(it) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        session.onIntent(intent, first = true)
+        EntryIntents.take(intent)?.let { session.handle(it) }
     }
 
     override fun onResume() { super.onResume(); session.resumed() }
