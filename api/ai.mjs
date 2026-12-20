@@ -1,8 +1,8 @@
 // Bharosa cloud AI (20 Dec, Hari chose "Add cloud, labelled").
 //
 // The Android app sends the same prompt it would give the on-phone model;
-// this function asks Google Gemini with the GEMINI_API_KEY kept in Vercel
-// (production only) and returns the model's text. The key never leaves
+// this function asks Google Gemini with the key(s) kept in Vercel (GEMINI_API_KEY and
+// optional extra keys, see readKeys; production only) and returns the model's text. A key never leaves
 // Vercel and is never in the APK.
 //
 // Guards, because the URL is public: an app header, size caps on every
@@ -27,6 +27,25 @@ const MAX_SCHEMA = 4000;
 const MAX_IMAGE_B64 = 2_000_000; // about 1.5 MB of JPEG
 const MAX_TOKENS = 512;
 const PER_MINUTE = 30;
+
+// 21 Dec: key rotation (Hari: "Build rotation"). Keys come from GEMINI_API_KEY, then
+// GEMINI_API_KEYS (comma-separated), then GEMINI_API_KEY_2 ... GEMINI_API_KEY_9. When a key
+// answers quota or rate limit (429) or is refused (401/403, or a 400 about the key), the same model
+// is asked with the next key. A key that hit its quota for a model is skipped for that model for
+// a minute. Keys are never logged or returned; `tried` names them only as key 1, key 2 and so on.
+function readKeys(env = process.env) {
+  const list = [env.GEMINI_API_KEY, ...String(env.GEMINI_API_KEYS || "").split(",")];
+  for (let i = 2; i <= 9; i++) list.push(env[`GEMINI_API_KEY_${i}`]);
+  return [...new Set(list.map((k) => String(k || "").trim()).filter(Boolean))];
+}
+const COOL_MS = 60_000;
+const cooling = new Map(); // `${keyIndex}|${model}` -> until (ms)
+const keyProblem = (status, msg) => status === 401 || status === 403 || (status === 400 && /api[ _-]?key/i.test(msg));
+function scrub(msg, keys) {
+  let m = String(msg || "");
+  for (const k of keys) if (k) m = m.split(k).join("[key]");
+  return m.replace(/AIza[0-9A-Za-z_-]{20,}/g, "[key]");
+}
 
 const hits = new Map();
 function limited(ip) {
@@ -58,8 +77,8 @@ export default async function handler(req, res) {
   if (req.headers[APP_HEADER] !== APP_VALUE) return res.status(403).json({ error: "not the Bharosa app" });
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
   if (limited(ip)) return res.status(429).json({ error: "too many requests" });
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return res.status(503).json({ error: "cloud AI not set up" });
+  const keys = readKeys();
+  if (!keys.length) return res.status(503).json({ error: "cloud AI not set up" });
 
   let b;
   try { b = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {}; }
@@ -90,24 +109,39 @@ export default async function handler(req, res) {
   const t0 = Date.now();
   let last = null;
   const tried = [];
-  for (const model of MODELS) {
-    if (Date.now() - t0 > TOTAL_MS) break;
-    for (const variant of [body, withoutExtras(body)]) {
-      let r;
-      try { r = await ask(model, variant, key); } catch (e) { last = { status: 504, msg: "timeout" }; break; }
-      if (r.status === 200) {
-        const text = (r.data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
-        if (!text) { last = { status: 502, msg: "empty reply" }; break; }
-        return res.status(200).json({ text, model, ms: Date.now() - t0 });
+  const badKeys = new Set(); // refused keys, skipped for the rest of this request
+  models: for (const model of MODELS) {
+    for (let ki = 0; ki < keys.length; ki++) {
+      if (Date.now() - t0 > TOTAL_MS) break models;
+      if (badKeys.has(ki)) continue;
+      const coolKey = `${ki}|${model}`;
+      if ((cooling.get(coolKey) || 0) > Date.now()) { tried.push(`${model} key ${ki + 1}: skipped, quota hit in the last minute`); continue; }
+      let next = "model"; // after this key: "key" = same model with the next key, "model" = next model
+      last = null;
+      for (const variant of [body, withoutExtras(body)]) {
+        let r;
+        try { r = await ask(model, variant, keys[ki]); } catch (e) { last = { status: 504, msg: "timeout" }; break; }
+        if (r.status === 200) {
+          const text = (r.data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
+          if (!text) { last = { status: 502, msg: "empty reply" }; break; }
+          return res.status(200).json({ text, model, ms: Date.now() - t0 });
+        }
+        last = { status: r.status, msg: scrub(r.data?.error?.message || "error", keys) };
+        if (keyProblem(r.status, last.msg)) break;
+        if (r.status !== 400) break;          // 400: retry once without schema/thinking fields
       }
-      last = { status: r.status, msg: r.data?.error?.message || "error" };
-      if (r.status !== 400) break;          // 400: retry once without schema/thinking fields
+      if (!last) continue;
+      tried.push(`${model} key ${ki + 1} ${last.status}: ${String(last.msg).slice(0, 80)}`);
+      if (last.status === 429) { cooling.set(coolKey, Date.now() + COOL_MS); next = "key"; }
+      else if (keyProblem(last.status, last.msg)) { badKeys.add(ki); next = "key"; }
+      // 404 (model gone), 5xx, timeout or empty reply: the model is the problem, so move to the next model.
+      if (next === "model") continue models;
     }
-    if (last) tried.push(`${model} ${last.status}: ${String(last.msg).slice(0, 80)}`);
-    // A wrong key (401/403) won't get better with another model; anything else (404, 429, 5xx, timeout) tries the next one.
-    if (last && (last.status === 401 || last.status === 403)) break;
+    if (badKeys.size === keys.length) break; // every key refused: another model won't help
   }
-  return res.status(502).json({ error: `cloud AI failed (${last?.status}): ${String(last?.msg).slice(0, 200)}`, tried });
+  if (cooling.size > 500) cooling.clear();
+  if (!last) last = { status: 429, msg: "every key hit its quota in the last minute" };
+  return res.status(502).json({ error: `cloud AI failed (${last.status}): ${String(last.msg).slice(0, 200)}`, tried });
 }
 
 /** Older model names reject thinkingConfig or responseJsonSchema; ask again with the plain JSON mode. */
