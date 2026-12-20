@@ -1,8 +1,9 @@
 // Bharosa cloud AI (20 Dec, Hari chose "Add cloud, labelled").
 //
 // The Android app sends the same prompt it would give the on-phone model;
-// this function asks Google Gemini with the key(s) kept in Vercel (GEMINI_API_KEY and
-// optional extra keys, see readKeys; production only) and returns the model's text. A key never leaves
+// this function asks OpenRouter (if OPENROUTER_API_KEY is set) and then Google Gemini with the
+// key(s) kept in Vercel (GEMINI_API_KEY and optional extra keys, see readKeys; production only)
+// and returns the model's text. A key never leaves
 // Vercel and is never in the APK.
 //
 // Guards, because the URL is public: an app header, size caps on every
@@ -44,7 +45,47 @@ const keyProblem = (status, msg) => status === 401 || status === 403 || (status 
 function scrub(msg, keys) {
   let m = String(msg || "");
   for (const k of keys) if (k) m = m.split(k).join("[key]");
-  return m.replace(/AIza[0-9A-Za-z_-]{20,}/g, "[key]");
+  return m.replace(/AIza[0-9A-Za-z_-]{20,}/g, "[key]").replace(/sk-or-[0-9A-Za-z_-]{10,}/g, "[key]");
+}
+
+// 21 Dec: OpenRouter first (Hari has an OpenRouter key with credit, "sk-or-v1..."). Set
+// OPENROUTER_API_KEY in Vercel; OPENROUTER_MODEL can name another model. If OpenRouter is
+// missing, out of credit, slow or fails, the Gemini keys above are asked as before.
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const OPENROUTER_MODELS = [...new Set([process.env.OPENROUTER_MODEL, "google/gemini-3.8-flash"].filter(Boolean))];
+const OR_TRY_MS = 9_000;
+
+async function askOpenRouter(model, { system, user, image, schema, maxTokens }, key, plain) {
+  const content = image
+    ? [{ type: "text", text: user }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${image}` } }]
+    : user;
+  const body = {
+    model,
+    messages: [...(system ? [{ role: "system", content: system }] : []), { role: "user", content }],
+    max_tokens: maxTokens,
+    temperature: 0.2,
+  };
+  if (!plain) {
+    body.reasoning = { effort: "minimal", exclude: true };
+    if (schema) body.response_format = { type: "json_schema", json_schema: { name: "answer", strict: false, schema } };
+  } else if (schema) {
+    body.response_format = { type: "json_object" };
+  }
+  const r = await fetch(OPENROUTER_URL, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${key}`,
+      "HTTP-Referer": "https://bharosa-site.vercel.app",
+      "X-Title": "Bharosa",
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(OR_TRY_MS),
+  });
+  const data = await r.json().catch(() => ({}));
+  const c = data?.choices?.[0]?.message?.content;
+  const text = (Array.isArray(c) ? c.map((p) => p?.text || "").join("") : String(c || "")).trim();
+  return { status: r.status, text, msg: data?.error?.message || (r.status === 200 && !text ? "empty reply" : "error") };
 }
 
 const hits = new Map();
@@ -78,7 +119,7 @@ export default async function handler(req, res) {
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
   if (limited(ip)) return res.status(429).json({ error: "too many requests" });
   const keys = readKeys();
-  if (!keys.length) return res.status(503).json({ error: "cloud AI not set up" });
+  if (!keys.length && !String(process.env.OPENROUTER_API_KEY || "").trim()) return res.status(503).json({ error: "cloud AI not set up" });
 
   let b;
   try { b = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {}; }
@@ -109,6 +150,22 @@ export default async function handler(req, res) {
   const t0 = Date.now();
   let last = null;
   const tried = [];
+  const keysAll = [...keys, process.env.OPENROUTER_API_KEY || ""];
+
+  const orKey = String(process.env.OPENROUTER_API_KEY || "").trim();
+  if (orKey) {
+    for (const model of OPENROUTER_MODELS) {
+      let r = null;
+      for (const plain of [false, true]) {
+        try { r = await askOpenRouter(model, { system, user, image, schema: parsedSchema, maxTokens }, orKey, plain); }
+        catch (e) { r = { status: 504, text: "", msg: "timeout" }; break; }
+        if (r.status === 200 && r.text) return res.status(200).json({ text: r.text, model: `openrouter:${model}`, ms: Date.now() - t0 });
+        if (r.status !== 400) break;        // 400: ask once more without reasoning and schema fields
+      }
+      tried.push(`openrouter ${model} ${r.status}: ${scrub(r.msg, keysAll).slice(0, 80)}`);
+      if (r.status === 401 || r.status === 402 || r.status === 403 || r.status === 504) break; // key, credit or time: go to Gemini
+    }
+  }
   const badKeys = new Set(); // refused keys, skipped for the rest of this request
   models: for (const model of MODELS) {
     for (let ki = 0; ki < keys.length; ki++) {
@@ -126,7 +183,7 @@ export default async function handler(req, res) {
           if (!text) { last = { status: 502, msg: "empty reply" }; break; }
           return res.status(200).json({ text, model, ms: Date.now() - t0 });
         }
-        last = { status: r.status, msg: scrub(r.data?.error?.message || "error", keys) };
+        last = { status: r.status, msg: scrub(r.data?.error?.message || "error", keysAll) };
         if (keyProblem(r.status, last.msg)) break;
         if (r.status !== 400) break;          // 400: retry once without schema/thinking fields
       }
@@ -140,7 +197,7 @@ export default async function handler(req, res) {
     if (badKeys.size === keys.length) break; // every key refused: another model won't help
   }
   if (cooling.size > 500) cooling.clear();
-  if (!last) last = { status: 429, msg: "every key hit its quota in the last minute" };
+  if (!last) last = keys.length ? { status: 429, msg: "every key hit its quota in the last minute" } : { status: 502, msg: "OpenRouter failed and no Gemini key is set" };
   return res.status(502).json({ error: `cloud AI failed (${last.status}): ${String(last.msg).slice(0, 200)}`, tried });
 }
 
