@@ -43,7 +43,14 @@ import app.bharosa.core.ui.TrustedAsk
 import app.bharosa.ui2.contracts.Channel
 import app.bharosa.ui2.contracts.TrustedPerson
 import app.bharosa.ui2.kit.Avatar
+import app.bharosa.ui2.kit.CapsText
 import app.bharosa.ui2.kit.Eyebrow
+import app.bharosa.ui2.kit.Hairline
+import app.bharosa.ui2.kit.PlusBox
+import app.bharosa.ui2.kit.Ruler
+import app.bharosa.ui2.theme.Size
+import app.bharosa.ui2.theme.paper
+import androidx.compose.ui.draw.drawBehind
 import app.bharosa.ui2.kit.Glyph
 import app.bharosa.ui2.kit.Ico
 import app.bharosa.ui2.kit.IconAction
@@ -67,31 +74,30 @@ private fun Channel.label() = when (this) { Channel.WHATSAPP -> "WhatsApp"; Chan
 fun TrustedScreen(s: UiStore, a: UiActions, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(ScreenWords.TRUSTED_PEOPLE.t(), onBack = onBack)
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp)) { TrustedList(s, a) }
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Size.Pad).padding(bottom = 20.dp)) { TrustedList(s, a) }
     }
 }
 
 /** The list, Add from contacts and a preview of what they get; also the setup step. */
 @Composable
 fun TrustedList(s: UiStore, a: UiActions) {
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(16.dp))
     Text(ScreenWords.TRUSTED_WHY.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted)
     Spacer(Modifier.height(16.dp))
     if (s.trusted.isEmpty()) {
         // Empty: say who to add, so the screen is not a lone button.
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(Radius).border(1.dp, Ink.Line, Radius).padding(16.dp).semantics(mergeDescendants = true) {},
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Glyph(Ico.PEOPLE, Ink.Muted, 28.dp)
-            Spacer(Modifier.width(14.dp))
-            Text(ScreenWords.NO_TRUSTED_YET.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Text, modifier = Modifier.weight(1f))
+        PlusBox(Modifier.padding(bottom = 16.dp).semantics(mergeDescendants = true) {}) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Glyph(Ico.PEOPLE, Ink.Muted, 28.dp)
+                Spacer(Modifier.width(14.dp))
+                Text(ScreenWords.NO_TRUSTED_YET.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Text, modifier = Modifier.weight(1f))
+            }
         }
-    }
+    } else Hairline()
     s.trusted.forEachIndexed { i, p -> PersonRow(p, first = i == 0, last = i == s.trusted.lastIndex, a) }
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(16.dp))
     SecondaryButton(ScreenWords.ADD_FROM_CONTACTS.t(), onClick = { a.addTrusted() }, icon = Ico.ADD_PERSON)
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(26.dp))
     Eyebrow(ScreenWords.THEY_WILL_GET.t())
     Spacer(Modifier.height(8.dp))
     Quote(TrustedAsk.message(TrustedAsk.About.SCAM, s.lang))
@@ -99,7 +105,8 @@ fun TrustedList(s: UiStore, a: UiActions) {
 
 @Composable
 private fun PersonRow(p: TrustedPerson, first: Boolean, last: Boolean, a: UiActions) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(Radius).background(Ink.Raised.copy(alpha = 0.92f)).border(1.dp, Ink.Line, Radius).padding(14.dp)) {
+    // A ruled row: the person, then their buttons on the right under them.
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(top = 12.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(p.name)
             Spacer(Modifier.width(12.dp))
@@ -112,9 +119,10 @@ private fun PersonRow(p: TrustedPerson, first: Boolean, last: Boolean, a: UiActi
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             if (!first) IconAction(Ico.ARROW_UP, "${ScreenWords.MOVE_UP.t()}: ${p.name}", { a.moveTrusted(p.id, true) })
             if (!last) IconAction(Ico.ARROW_DOWN, "${ScreenWords.MOVE_DOWN.t()}: ${p.name}", { a.moveTrusted(p.id, false) })
-            IconAction(Ico.REMOVE, "${ScreenWords.REMOVE.t()}: ${p.name}", { a.removeTrusted(p.id) }, tint = Ink.Muted)
+            IconAction(Ico.REMOVE, "${ScreenWords.REMOVE.t()}: ${p.name}", { a.removeTrusted(p.id) }, tint = Ink.Red)
         }
     }
+    Hairline()
 }
 
 /**
@@ -133,42 +141,48 @@ fun ResultSheet(s: UiStore, r: ResultCard, a: UiActions) {
         else -> ScreenWords.PHOTO_CHECK
     }.t()
     // The dimmed screen behind takes the taps (they went through to Home before), and closes nothing by accident.
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().background(Ink.Text.copy(alpha = 0.45f)).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.BottomCenter) {
+        // A sheet of the same paper, square, with an ink edge on top, the header and its ruler.
         Column(
-            Modifier.fillMaxWidth().heightIn(max = 760.dp).semantics { paneTitle = title }.clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(Ink.Page)
-                .border(1.dp, Ink.Line2, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp),
+            Modifier.fillMaxWidth().heightIn(max = 760.dp).semantics { paneTitle = title }.paper()
+                .drawBehind { drawLine(Ink.Edge, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.5.dp.toPx()) }
+                .verticalScroll(rememberScrollState()).padding(bottom = 20.dp),
         ) {
             Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.width(40.dp).height(4.dp).clip(CircleShape).background(Ink.Line2))
+                Box(Modifier.width(40.dp).height(4.dp).background(Ink.Line2))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                app.bharosa.ui2.kit.Mark()
-                Spacer(Modifier.width(10.dp))
-                Text(title, style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.weight(1f).semantics { heading() })
-                Tag(if (r.fromScreen) "FROM SCREEN" else "SHARED")
+            Column(Modifier.padding(horizontal = Size.Rail)) {
+                Row(Modifier.heightIn(min = 56.dp).padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    app.bharosa.ui2.kit.Mark()
+                    Spacer(Modifier.width(10.dp))
+                    CapsText(title, style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.weight(1f).semantics { heading() })
+                    Tag(if (r.fromScreen) "FROM SCREEN" else "SHARED")
+                }
+                Ruler()
             }
-            Spacer(Modifier.height(14.dp))
+            Column(Modifier.padding(horizontal = Size.Pad)) {
+            Spacer(Modifier.height(16.dp))
             if (rec != null) {
                 // A recording can't be shown here: a plain block says what it is (20 Dec).
-                Row(Modifier.fillMaxWidth().clip(Radius).background(Ink.Raised.copy(alpha = 0.92f)).border(1.dp, Ink.Line2, Radius).padding(16.dp)
-                    .semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                    Glyph(if (rec == app.bharosa.core.check.MediaKind.VIDEO) Ico.IMAGE else Ico.MIC, Ink.Text, 28.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text)
+                PlusBox(Modifier.semantics(mergeDescendants = true) {}) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Glyph(if (rec == app.bharosa.core.check.MediaKind.VIDEO) Ico.IMAGE else Ico.MIC, Ink.Text, 28.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text)
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
             }
             if (r.quoted != null) {
-                Eyebrow((if (rec != null) app.bharosa.core.check.RecordingCheck.CAPTION_HEAD else ScreenWords.MESSAGE_ON_SCREEN).t())
-                Spacer(Modifier.height(6.dp))
+                Eyebrow((if (rec != null) app.bharosa.core.check.RecordingCheck.CAPTION_HEAD else ScreenWords.MESSAGE_ON_SCREEN).t(), num = 1)
+                Spacer(Modifier.height(8.dp))
                 Quote(r.quoted.take(400))
                 Spacer(Modifier.height(14.dp))
             }
             if (!scam && rec == null) {
                 val photo = r.photo
                 val photoLabel = ScreenWords.PHOTO_CHECK.t()
-                val m = Modifier.fillMaxWidth().height(220.dp).clip(Radius).border(1.dp, Ink.Line2, Radius)
+                val m = Modifier.fillMaxWidth().height(220.dp).border(1.dp, Ink.Edge)
                 if (photo != null) Image(photo, contentDescription = photoLabel, contentScale = ContentScale.Crop, modifier = m)
                 else Box(m.background(Brush.linearGradient(listOf(Color(0xFFD9A46B), Color(0xFF7A5C8E), Color(0xFF2F4A6E)))).semantics { contentDescription = photoLabel })
                 Spacer(Modifier.height(14.dp))
@@ -189,9 +203,10 @@ fun ResultSheet(s: UiStore, r: ResultCard, a: UiActions) {
             Spacer(Modifier.height(10.dp))
             SecondaryButton(ScreenWords.READ_TO_ME.t(), onClick = { a.readResult() }, icon = Ico.SPEAKER)
             Spacer(Modifier.height(10.dp))
-            SecondaryButton(ScreenWords.CLOSE.t(), onClick = { a.closeResult() }, color = Ink.Muted)
-            Spacer(Modifier.height(8.dp))
+            SecondaryButton(ScreenWords.CLOSE.t(), onClick = { a.closeResult() }, color = Ink.Muted, arrow = false)
+            Spacer(Modifier.height(10.dp))
             Text(ScreenWords.SEND_NOTE.t(), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+            }
         }
     }
 }

@@ -83,7 +83,7 @@ fun AppRoot(s: UiStore, a: UiActions) {
     // A request on screen is the home tab's; a new one shows there.
     LaunchedEffect(s.phase) { if (s.phase != Phase.IDLE && route != Routes.HOME && route != Routes.SETUP && route != null) nav.toTab(Routes.HOME) }
     CompositionLocalProvider(LocalIcons provides LucideIcons) {
-        BharosaTheme(GeistFonts) {
+        BharosaTheme(PaperFonts) {
             Frame(s, a, Routes.tab(route), { nav.toTab(Routes.of(it)) }, showBar = route != Routes.SETUP) {
                 NavHost(nav, startDestination = start) {
                     composable(Routes.HOME) { HomeTab(s, a) }

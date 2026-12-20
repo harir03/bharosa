@@ -18,10 +18,10 @@ import app.bharosa.ui2.screens.MicCaption
 import app.bharosa.ui2.screens.ResultSheet
 import app.bharosa.ui2.state.UiActions
 import app.bharosa.ui2.state.UiStore
-import app.bharosa.ui2.theme.blueprint
+import app.bharosa.ui2.theme.paper
 
 /**
- * Every screen sits in this frame: the blueprint page, the screen itself, and
+ * Every screen sits in this frame: the dotted paper with its two side rules, the screen itself, and
  * (outside setup) the bottom bar with the mic in its middle. On Home the line
  * "Tap to speak" and the language sit just above the bar, beside the mic.
  * A scam-check or AI-or-not result opens as a sheet over whatever is showing.
@@ -29,7 +29,7 @@ import app.bharosa.ui2.theme.blueprint
 @Composable
 fun Frame(s: UiStore, a: UiActions, tab: Tab?, onTab: (Tab) -> Unit, showBar: Boolean, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalLang provides s.lang) {
-        Box(Modifier.fillMaxSize().blueprint()) {
+        Box(Modifier.fillMaxSize().paper()) {
             // While a result sheet is up, TalkBack reads only the sheet (the screen behind is dimmed and can't be pressed).
             val behind = if (s.result != null) Modifier.clearAndSetSemantics { } else Modifier
             Column(Modifier.fillMaxSize().safeDrawingPadding().then(behind)) {

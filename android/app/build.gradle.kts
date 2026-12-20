@@ -37,7 +37,7 @@ android {
     // The new Compose UI (package app.bharosa.ui2) lives in its own folder so the no-SDK APK
     // script (tools/apk-nosdk), which compiles src/main only and has no Compose, is unaffected.
     sourceSets["main"].java.srcDir("src/compose/java")
-    sourceSets["main"].res.srcDir("src/compose/res")          // Geist fonts (OFL-1.1)
+    sourceSets["main"].res.srcDir("src/compose/res")          // Inter Tight, Inter, JetBrains Mono (OFL-1.1); light theme
     sourceSets["main"].assets.srcDir("src/compose/assets")    // the fonts' licence text
     // src/main has one manifest per source set, so the overlay that makes the Compose screen the
     // launcher sits in the build types' source sets (both point at the same file); the merger

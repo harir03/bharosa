@@ -41,6 +41,12 @@ import app.bharosa.core.flow.Words
 import app.bharosa.core.ui.ScreenWords
 import app.bharosa.ui2.contracts.FeedEntry
 import app.bharosa.ui2.kit.Eyebrow
+import app.bharosa.ui2.kit.PlusBox
+import app.bharosa.ui2.kit.Segmented
+import app.bharosa.ui2.kit.StatStrip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import app.bharosa.ui2.kit.Hairline
 import app.bharosa.ui2.kit.Ico
 import app.bharosa.ui2.kit.LANGS
@@ -63,27 +69,30 @@ import java.util.Locale
 private fun Page(title: String, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(title, onBack)
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp), content = content)
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Size.Pad).padding(bottom = 20.dp), content = content)
     }
 }
 
+/** A section's mono label, numbered as the website's ("[02] AI"); [ruled] puts the list's first rule under it. */
 @Composable
-private fun Section(w: Words) {
-    Spacer(Modifier.height(20.dp))
-    Eyebrow(w.t(), modifier = Modifier.semantics { heading() })
+private fun Section(w: Words, num: Int? = null, ruled: Boolean = true) {
+    Spacer(Modifier.height(22.dp))
+    Eyebrow(w.t(), modifier = Modifier.semantics { heading() }, num = num)
     Spacer(Modifier.height(8.dp))
+    if (ruled) Hairline()
 }
 
 /**
- * All tasks: the no-voice way in. Big buttons in three groups, the chosen
+ * All tasks: the no-voice way in. Ruled rows in three groups, the chosen
  * language large and English under it (Recipes.labels and the checks).
  */
 @Composable
 fun TasksTab(s: UiStore, a: UiActions) = Page(ScreenWords.ALL_TASKS.t()) {
+    var n = 0
     for ((group, title) in listOf(TaskGroup.FIX to ScreenWords.FIX_MY_PHONE, TaskGroup.EVERYDAY to ScreenWords.EVERYDAY, TaskGroup.CHECK to ScreenWords.CHECK_MY_SCREEN)) {
         val items = s.tasks.filter { it.group == group }
         if (items.isEmpty()) continue
-        Section(title)
+        Section(title, num = ++n)
         for (t in items) TaskButton(t) { a.task(t.key) }
     }
 }
@@ -91,23 +100,33 @@ fun TasksTab(s: UiStore, a: UiActions) = Page(ScreenWords.ALL_TASKS.t()) {
 @Composable
 private fun TaskButton(t: TaskItem, onClick: () -> Unit) {
     val icon = when (t.group) { TaskGroup.FIX -> Ico.PHONE; TaskGroup.EVERYDAY -> Ico.LIST; TaskGroup.CHECK -> if (t.key == "AI_CHECK") Ico.IMAGE else Ico.SHIELD }
-    RowCard(t.label.t(), sub = t.label.helper(), lead = icon, onClick = onClick, modifier = Modifier.padding(bottom = 8.dp))
+    RowCard(t.label.t(), sub = t.label.helper(), lead = icon, onClick = onClick)
 }
 
-/** What I did: newest first, with Undo on the last change and Open where there is a page to go back to. */
+/**
+ * What I did: a strip of three numbers (asked, changed, no change), then the ruled
+ * list, newest first, with Undo on the last change and Open where there is a page to go back to.
+ */
 @Composable
 fun DidTab(s: UiStore, a: UiActions) = Page(ScreenWords.WHAT_I_DID.t()) {
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(16.dp))
     if (s.feed.isEmpty()) {
-        // Empty: a quiet card that says what will appear here, and the way to start.
-        Spacer(Modifier.height(16.dp))
-        Column(Modifier.fillMaxWidth().clip(Radius).border(1.dp, Ink.Line, Radius).padding(20.dp).semantics(mergeDescendants = true) {}) {
+        // Empty: a quiet box that says what will appear here, and the way to start.
+        Spacer(Modifier.height(8.dp))
+        PlusBox(Modifier.semantics(mergeDescendants = true) {}, pad = 20.dp) {
             Glyph(Ico.HISTORY, Ink.Muted, 28.dp)
             Spacer(Modifier.height(12.dp))
             Text(ScreenWords.NOTHING_YET.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
             Spacer(Modifier.height(6.dp))
             Text(ScreenWords.PRESS_MIC.t(), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
         }
+    } else {
+        val changed = s.feed.count { it.changed }
+        StatStrip(listOf(
+            s.feed.size to ScreenWords.STAT_ASKED.t(),
+            changed to ScreenWords.STAT_CHANGED.t(),
+            (s.feed.size - changed) to ScreenWords.STAT_NO_CHANGE.t(),
+        ))
     }
     val clock = SimpleDateFormat("d MMM, HH:mm", Locale.US)
     for (e in s.feed) FeedRow(e, clock.format(Date(e.atMillis)), a)
@@ -115,79 +134,72 @@ fun DidTab(s: UiStore, a: UiActions) = Page(ScreenWords.WHAT_I_DID.t()) {
 
 @Composable
 private fun FeedRow(e: FeedEntry, time: String, a: UiActions) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(top = 12.dp)) {
         // Title, time, result and what was heard read as one item; Undo and Open stay their own buttons.
         Column(Modifier.semantics(mergeDescendants = true) {}) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(e.title.t(), style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.weight(1f))
-            Eyebrow(time)
-        }
-        Text(e.status.t(), style = MaterialTheme.typography.bodyMedium, color = if (e.changed) Ink.Green else Ink.Muted)
-        e.heard?.let { Text("\u201C$it\u201D", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted) }
+            Row(verticalAlignment = Alignment.Top) {
+                Text(e.title.t(), style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                Eyebrow(time, modifier = Modifier.padding(top = 4.dp))
+            }
+            Text(e.status.t(), style = MaterialTheme.typography.bodyMedium, color = if (e.changed) Ink.Green else Ink.Muted)
+            e.heard?.let { Text("\u201C$it\u201D", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted) }
         }
         if (e.canUndo || e.canOpen) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Row {
-                if (e.canUndo) SecondaryButton(ScreenWords.UNDO.t(), onClick = { a.feedUndo(e.id) }, icon = Ico.UNDO, modifier = Modifier.weight(1f))
+                // Undo outlined in blue, as the draft: the one thing to do here while it can still be undone.
+                if (e.canUndo) SecondaryButton(ScreenWords.UNDO.t(), onClick = { a.feedUndo(e.id) }, icon = Ico.UNDO, modifier = Modifier.weight(1f), color = Ink.Blue, edge = Ink.Blue, arrow = false)
                 if (e.canUndo && e.canOpen) Spacer(Modifier.width(10.dp))
-                if (e.canOpen) SecondaryButton(ScreenWords.OPEN.t(), onClick = { a.feedOpen(e.id) }, icon = Ico.OPEN, modifier = Modifier.weight(1f))
+                if (e.canOpen) SecondaryButton(ScreenWords.OPEN.t(), onClick = { a.feedOpen(e.id) }, icon = Ico.OPEN, modifier = Modifier.weight(1f), arrow = false)
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Hairline()
+        Spacer(Modifier.height(12.dp))
     }
+    Hairline()
 }
 
 /** Settings: language, cloud AI, the Gemma model, voice, reading aloud, trusted people, ways to open, setup again, details. */
 @Composable
 fun SettingsTab(s: UiStore, a: UiActions, openTrusted: () -> Unit) = Page(ScreenWords.SETTINGS.t()) {
-    Section(ScreenWords.LANGUAGE)
-    Row {
-        LANGS.forEachIndexed { i, (tag, label) ->
-            if (i > 0) Spacer(Modifier.width(8.dp))
-            LangButton(label, tag == s.lang, Modifier.weight(1f)) { a.chooseLang(tag) }
-        }
-    }
-    Section(Words("AI", "AI", "AI"))
+    Section(ScreenWords.LANGUAGE, num = 1, ruled = false)
+    // The three languages, each in its own script, as one segmented strip: the chosen one filled ink.
+    Segmented(LANGS.map { it.second }, LANGS.indexOfFirst { it.first == s.lang }, { a.chooseLang(LANGS[it].first) })
+    Section(Words("AI", "AI", "AI"), num = 2)
     SwitchRow(ScreenWords.CLOUD_AI.t(), s.settings.cloud, { a.setCloud(it) }, sub = ScreenWords.CLOUD_AI_WHY.t(), lead = Ico.CLOUD)
-    Spacer(Modifier.height(8.dp))
     RowCard(ScreenWords.GEMMA_MODEL.t(), sub = s.settings.modelLine.takeIf { it.isNotBlank() }, lead = Ico.CHIP, trail = null)
-    Spacer(Modifier.height(8.dp))
-    SecondaryButton(ScreenWords.GET_MODEL.t(), onClick = { a.getModel() }, icon = Ico.DOWNLOAD)
-    Spacer(Modifier.height(8.dp))
-    SecondaryButton(ScreenWords.PICK_FILE.t(), onClick = { a.pickModel() }, icon = Ico.OPEN)
     Spacer(Modifier.height(12.dp))
+    SecondaryButton(ScreenWords.GET_MODEL.t(), onClick = { a.getModel() }, icon = Ico.DOWNLOAD)
+    Spacer(Modifier.height(10.dp))
+    SecondaryButton(ScreenWords.PICK_FILE.t(), onClick = { a.pickModel() }, icon = Ico.OPEN)
+    Spacer(Modifier.height(20.dp))
     Hairline()
-    Spacer(Modifier.height(8.dp))
     // The voice Bharosa speaks in and its speed (the setup's voice step, on its own page).
-    RowCard(app.bharosa.core.voice.VoiceWords.VOICE.t(), sub = voiceSummary(s), lead = Ico.SPEAKER, onClick = { a.openVoice() }, modifier = Modifier.padding(bottom = 8.dp))
+    RowCard(app.bharosa.core.voice.VoiceWords.VOICE.t(), sub = voiceSummary(s), lead = Ico.SPEAKER, onClick = { a.openVoice() })
     SwitchRow(ScreenWords.READ_ALOUD.t(), s.settings.readAloud, { a.setReadAloud(it) }, lead = Ico.SPEAKER)
-    RowCard(ScreenWords.TRUSTED_PEOPLE.t(), sub = s.trusted.joinToString(", ") { it.name }.takeIf { it.isNotBlank() }, lead = Ico.PEOPLE, onClick = openTrusted, modifier = Modifier.padding(vertical = 8.dp))
+    RowCard(ScreenWords.TRUSTED_PEOPLE.t(), sub = s.trusted.joinToString(", ") { it.name }.takeIf { it.isNotBlank() }, lead = Ico.PEOPLE, onClick = openTrusted)
     var ways by rememberSaveable { mutableStateOf(false) }
     RowCard(ScreenWords.WAYS_TO_OPEN.t(), lead = Ico.MIC, trail = if (ways) Ico.UP else Ico.DOWN, onClick = { ways = !ways },
         modifier = Modifier.semantics { if (ways) collapse { ways = false; true } else expand { ways = true; true } })
-    if (ways) Column(Modifier.padding(start = 12.dp, top = 8.dp)) {
-        RowCard(ScreenWords.WAY_SIDE_KEY.t(), onClick = { a.openAssistantSettings() }, trail = Ico.OPEN, modifier = Modifier.padding(bottom = 8.dp))
-        RowCard(ScreenWords.WAY_TILE.t(), onClick = { a.openTileHelp() }, trail = Ico.OPEN, modifier = Modifier.padding(bottom = 8.dp))
-        RowCard(ScreenWords.WAY_WIDGET.t(), onClick = { a.pinWidget() }, trail = Ico.OPEN, modifier = Modifier.padding(bottom = 8.dp))
+    if (ways) Column(Modifier.padding(start = 40.dp)) {
+        RowCard(ScreenWords.WAY_SIDE_KEY.t(), onClick = { a.openAssistantSettings() }, trail = Ico.OPEN)
+        RowCard(ScreenWords.WAY_TILE.t(), onClick = { a.openTileHelp() }, trail = Ico.OPEN)
+        RowCard(ScreenWords.WAY_WIDGET.t(), onClick = { a.pinWidget() }, trail = Ico.OPEN)
         RowCard(ScreenWords.WAY_BUBBLE.t(), onClick = { a.openBubbleSettings() }, trail = Ico.OPEN)
     }
-    RowCard(ScreenWords.PERMISSIONS.t(), lead = Ico.SETTINGS, onClick = { a.rerunSetup() }, modifier = Modifier.padding(vertical = 8.dp))
+    RowCard(ScreenWords.PERMISSIONS.t(), lead = Ico.SETTINGS, onClick = { a.rerunSetup() })
     SwitchRow(ScreenWords.SHOW_DETAILS.t(), s.settings.showDetails, { a.setShowDetails(it) }, lead = Ico.LIST)
 }
 
-/** One of three language choices: white when chosen. */
+/** One of a few stacked choices (the language at setup): ink-filled with a tick when chosen, else paper with an ink edge. */
 @Composable
 fun LangButton(label: String, chosen: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    // Chosen: a white outline and a tick, so the screen's one white button stays its main action.
-    OutlinedButton(
-        onClick = onClick, shape = Radius,
-        modifier = modifier.fillMaxWidth().heightIn(min = Size.Target).semantics { selected = chosen },
-        border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) Ink.White else Ink.Edge),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = if (chosen) Ink.Raised2 else Color.Transparent, contentColor = Ink.Text),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+    Row(
+        modifier.fillMaxWidth().heightIn(min = Size.Target).background(if (chosen) Ink.Text else Ink.Page).border(1.dp, Ink.Edge)
+            .clickable(role = Role.RadioButton) { onClick() }.semantics { selected = chosen }.padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (chosen) { Glyph(Ico.CHECK, Ink.White, 20.dp); Spacer(Modifier.width(8.dp)) }
-        Text(label, style = MaterialTheme.typography.labelLarge, color = if (chosen) Ink.White else Ink.Text, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.titleLarge.copy(fontFamily = MaterialTheme.typography.titleMedium.fontFamily), color = if (chosen) Ink.Page else Ink.Text, maxLines = 1, modifier = Modifier.weight(1f))
+        if (chosen) Glyph(Ico.CHECK, Ink.Page, 24.dp)
     }
 }

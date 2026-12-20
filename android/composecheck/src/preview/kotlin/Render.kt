@@ -1,6 +1,6 @@
 // Renders every ui2 screen to PNG with desktop Compose (Skia), so the new UI can be
 // looked at on a machine with no Android SDK. Same composables as the phone; sample
-// state here. Fonts: Geist from app/src/compose/res/font; Telugu and Devanagari come
+// state here. Fonts: Inter Tight, Inter and JetBrains Mono from app/src/compose/res/font; Telugu and Devanagari come
 // from the system font fallback (install Noto Sans Telugu and Devanagari).
 // Icons: the Lucide vector XML from the icons-lucide-android AAR (path in -Dlucide.aar).
 import androidx.compose.runtime.Composable
@@ -76,12 +76,16 @@ import java.util.zip.ZipFile
 
 private val fontDir = File("../app/src/compose/res/font")
 private val fonts = Fonts(
-    FontFamily(
-        Font(File(fontDir, "geist_regular.ttf"), FontWeight.Normal),
-        Font(File(fontDir, "geist_medium.ttf"), FontWeight.Medium),
-        Font(File(fontDir, "geist_semibold.ttf"), FontWeight.SemiBold),
+    display = FontFamily(
+        Font(File(fontDir, "inter_tight_bold.ttf"), FontWeight.Bold),
+        Font(File(fontDir, "inter_tight_extrabold.ttf"), FontWeight.ExtraBold),
     ),
-    FontFamily(Font(File(fontDir, "geist_mono_regular.ttf"), FontWeight.Normal)),
+    sans = FontFamily(
+        Font(File(fontDir, "inter_regular.ttf"), FontWeight.Normal),
+        Font(File(fontDir, "inter_medium.ttf"), FontWeight.Medium),
+        Font(File(fontDir, "inter_semibold.ttf"), FontWeight.SemiBold),
+    ),
+    mono = FontFamily(Font(File(fontDir, "jetbrains_mono_medium.ttf"), FontWeight.Medium)),
 )
 
 private val aar = ZipFile(System.getProperty("lucide.aar"))
@@ -320,14 +324,14 @@ private fun contactSheet(dir: File) {
     val rowY = rowH.runningFold(0) { a, b -> a + b }
     val sheet = java.awt.image.BufferedImage(cols * cw, rowY.last(), java.awt.image.BufferedImage.TYPE_INT_RGB)
     val g = sheet.createGraphics()
-    g.color = java.awt.Color(10, 10, 10); g.fillRect(0, 0, sheet.width, sheet.height)
+    g.color = java.awt.Color(0xE6, 0xE3, 0xDB); g.fillRect(0, 0, sheet.width, sheet.height)
     g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC)
     g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-    g.font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, File("../app/src/compose/res/font/geist_mono_regular.ttf")).deriveFont(20f)
+    g.font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, File("../app/src/compose/res/font/jetbrains_mono_medium.ttf")).deriveFont(20f)
     files.forEachIndexed { i, f ->
         val x = (i % cols) * cw + 24; val y = rowY[i / cols] + top
         g.drawImage(images[i], x, y, tw, heights[i], null)
-        g.color = java.awt.Color(160, 160, 160)
+        g.color = java.awt.Color(0x4D, 0x4A, 0x44)
         g.drawString(f.nameWithoutExtension.uppercase(), x, y - 14)
     }
     g.dispose()
