@@ -14,6 +14,10 @@
 // 20 Dec 23:25: Google retired gemini-2.0-flash and its 404 names gemini-3.8-flash as the current one, so that goes first.
 const MODELS = [...new Set([process.env.GEMINI_MODEL, "gemini-3.8-flash", "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"].filter(Boolean))];
 const TRY_MS = 8_000;
+// 20 Dec 23:40: gemini-3.8-flash timed out at 8 s on every live try. Gemini 3 models ignore
+// thinkingBudget and think by default, so they get thinkingLevel "minimal" and 10 s (the app waits 12 s).
+const TRY_MS_G3 = 10_000;
+const isG3 = (m) => /^gemini-3/.test(m);
 const TOTAL_MS = 24_000;
 const APP_HEADER = "x-bharosa-app";
 const APP_VALUE = "bharosa-android-1";
@@ -35,12 +39,14 @@ function limited(ip) {
 }
 
 async function ask(model, body, key) {
+  if (isG3(model) && body.generationConfig?.thinkingConfig)
+    body = { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: "minimal" } } };
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const r = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TRY_MS),
+    signal: AbortSignal.timeout(isG3(model) ? TRY_MS_G3 : TRY_MS),
   });
   const data = await r.json().catch(() => ({}));
   return { status: r.status, data };
