@@ -51,6 +51,17 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
     @Volatile private var vision = false
     override val sees get() = engine != null && vision
 
+    /** LiteRT-LM's Kotlin API hands back the reply text only, so the token count is TokenCount's estimate. */
+    @Volatile override var lastRate: app.bharosa.core.model.TokenRate? = null; private set
+
+    private fun timed(reply: () -> String): String {
+        val t0 = System.nanoTime()
+        val out = reply()
+        lastRate = app.bharosa.core.model.TokenRate.of(out, (System.nanoTime() - t0) / 1e6,
+            "${GemmaPrompt.MODEL} (on phone)", atMillis = System.currentTimeMillis())
+        return out
+    }
+
     override fun load(): Boolean {
         if (engine != null) return true
         val f = file
@@ -89,7 +100,7 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
                 maxOutputToken = GemmaPrompt.MAX_OUTPUT_TOKENS,
                 enableResponseFormat = true,
             )).use { c ->
-                c.sendMessage(Contents.of(text), responseFormat = ResponseFormat.json(GemmaPrompt.SCHEMA)).toString()
+                timed { c.sendMessage(Contents.of(text), responseFormat = ResponseFormat.json(GemmaPrompt.SCHEMA)).toString() }
             }
         } catch (t: Throwable) {
             status = "ask failed: ${t.javaClass.simpleName}"
@@ -105,7 +116,7 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
                 samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0, seed = 1),
                 maxOutputToken = maxTokens,
                 enableResponseFormat = true,
-            )).use { c -> c.sendMessage(Contents.of(user), responseFormat = ResponseFormat.json(schema)).toString() }
+            )).use { c -> timed { c.sendMessage(Contents.of(user), responseFormat = ResponseFormat.json(schema)).toString() } }
         } catch (t: Throwable) {
             status = "step ask failed: ${t.javaClass.simpleName}"
             null
@@ -127,7 +138,7 @@ class GemmaEngine(private val ctx: Context) : ModelEngine {
                 systemInstruction = Contents.of(system),
                 samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0, seed = 1),
                 maxOutputToken = maxTokens,
-            )).use { c -> c.sendMessage(Contents.of(Content.ImageBytes(jpeg), Content.Text(user)), maxOutputToken = maxTokens).toString() }
+            )).use { c -> timed { c.sendMessage(Contents.of(Content.ImageBytes(jpeg), Content.Text(user)), maxOutputToken = maxTokens).toString() } }
         } catch (t: Throwable) {
             status = "photo ask failed: ${t.javaClass.simpleName}"
             null

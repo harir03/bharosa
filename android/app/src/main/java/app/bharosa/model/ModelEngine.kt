@@ -38,6 +38,12 @@ interface ModelEngine {
 
     fun close()
 
+    /**
+     * How fast the last reply came: output tokens per second (core/model/TokenRate),
+     * estimated from the reply text where the engine reports no count. Null before any reply.
+     */
+    val lastRate: app.bharosa.core.model.TokenRate? get() = null
+
     companion object {
         /** The engine MainActivity loaded, shared with the accessibility service (same process). */
         @Volatile var shared: ModelEngine? = null

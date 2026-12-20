@@ -21,6 +21,10 @@ data class MeterSample(
     val thermalEnd: Int?,
     val tempCStart: Double?,
     val tempCEnd: Double?,
+    /** The model's output tokens per second in this request, when a model answered (core/model/TokenRate). */
+    val tokensPerSec: Double? = null,
+    /** [tokensPerSec] counts estimated tokens (TokenCount.estimate), not ones the engine reported. */
+    val tokensEstimated: Boolean = false,
 ) {
     fun toJsonLine(): String = buildString {
         append("{\"t\":").append(atMillis)
@@ -35,6 +39,7 @@ data class MeterSample(
         append(",\"thermalEnd\":").append(thermalEnd ?: "null")
         append(",\"tempCStart\":").append(tempCStart?.let { fmt(it) } ?: "null")
         append(",\"tempCEnd\":").append(tempCEnd?.let { fmt(it) } ?: "null")
+        if (tokensPerSec != null) append(",\"tokPerSec\":").append(fmt(tokensPerSec)).append(",\"tokEstimate\":").append(tokensEstimated)
         append(",\"cloudCalls\":0")
         append('}')
     }
@@ -60,6 +65,13 @@ class Meter {
     fun peakThermal(): Int? = samples.flatMap { listOfNotNull(it.thermalStart, it.thermalEnd) }.maxOrNull()
     fun peakTempC(): Double? = samples.flatMap { listOfNotNull(it.tempCStart, it.tempCEnd) }.maxOrNull()
 
+    /** Average model speed over the requests a model answered, and whether any figure was an estimate; null when none. */
+    fun averageTokensPerSec(): Pair<Double, Boolean>? {
+        val rated = samples.filter { it.tokensPerSec != null }
+        if (rated.isEmpty()) return null
+        return rated.sumOf { it.tokensPerSec!! } / rated.size to rated.any { it.tokensEstimated }
+    }
+
     /** Average request time in ms over the samples. */
     fun averageMs(): Double? = if (samples.isEmpty()) null else samples.sumOf { it.totalMs } / samples.size
 
@@ -70,6 +82,9 @@ class Meter {
         append("  ·  peak heat ").append(peakThermal()?.let { thermalName(it) } ?: "?")
         peakTempC()?.let { append(String.format(Locale.US, " (%.1f °C)", it)) }
         averageMs()?.let { append("  ·  average ").append(Readout.millis(it)) }
+        averageTokensPerSec()?.let { (r, est) ->
+            append(String.format(Locale.US, "  ·  model %.1f tok/s", r)).append(if (est) " (estimate)" else "")
+        }
     }
 
     companion object {

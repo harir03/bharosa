@@ -38,6 +38,8 @@ object Readout {
         lastTotalMs: Double?,
         liveMs: Double?,
         ram: Ram? = null,
+        /** The model's last reply speed, when a model answered (TokenRate.label: "18.4 tok/s (estimate)"). */
+        rate: app.bharosa.core.model.TokenRate? = null,
     ): String = buildString {
         append(VoiceClaims.NETWORK)
         append("  ·  Heat: ").append(thermalStatus?.let { Meter.thermalName(it) } ?: "?")
@@ -46,6 +48,7 @@ object Readout {
         append("  ·  Last request: ").append(lastTotalMs?.let { millis(it) } ?: "—")
         if (liveMs != null) append("  ·  Now: ").append(millis(liveMs))
         ram?.let { append("  ·  ").append(ram(it)) }
+        rate?.label()?.let { append("  ·  Model: ").append(it) }
     }
 
     /**
