@@ -138,7 +138,7 @@ private fun FeedRow(e: FeedEntry, time: String, a: UiActions) {
     }
 }
 
-/** Settings: language, cloud AI, the Gemma model, reading aloud, trusted people, ways to open, setup again, details. */
+/** Settings: language, cloud AI, the Gemma model, voice, reading aloud, trusted people, ways to open, setup again, details. */
 @Composable
 fun SettingsTab(s: UiStore, a: UiActions, openTrusted: () -> Unit) = Page(ScreenWords.SETTINGS.t()) {
     Section(ScreenWords.LANGUAGE)
@@ -159,6 +159,8 @@ fun SettingsTab(s: UiStore, a: UiActions, openTrusted: () -> Unit) = Page(Screen
     Spacer(Modifier.height(12.dp))
     Hairline()
     Spacer(Modifier.height(8.dp))
+    // The voice Bharosa speaks in and its speed (the setup's voice step, on its own page).
+    RowCard(app.bharosa.core.voice.VoiceWords.VOICE.t(), sub = voiceSummary(s), lead = Ico.SPEAKER, onClick = { a.openVoice() }, modifier = Modifier.padding(bottom = 8.dp))
     SwitchRow(ScreenWords.READ_ALOUD.t(), s.settings.readAloud, { a.setReadAloud(it) }, lead = Ico.SPEAKER)
     RowCard(ScreenWords.TRUSTED_PEOPLE.t(), sub = s.trusted.joinToString(", ") { it.name }.takeIf { it.isNotBlank() }, lead = Ico.PEOPLE, onClick = openTrusted, modifier = Modifier.padding(vertical = 8.dp))
     var ways by rememberSaveable { mutableStateOf(false) }

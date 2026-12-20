@@ -126,6 +126,9 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     private val setup = GuidedSetup(act, { line -> tell(line) }) { f -> onModelFile(f) }
     private val people = TrustedAdapter(act) { lang.tag }.also { it.onAsked = { r -> showAsk(r) } }
     private val check = CheckAdapter(act, { lang.tag }, ::scamOpinion) { line -> note(line) }
+    /** "Choose your voice": its own TextToSpeech, made the first time the step or the page shows. */
+    private val voicePick = VoiceAdapter(act)
+    private var voiceOpened = false
     private val subs = mutableListOf<Unsubscribe>()
     /** A wired or Bluetooth headset's button starts and stops listening while this screen is in front (as MainActivity). */
     private val headset = app.bharosa.entry.HeadsetButton(act) { start -> onHeadset(start) }
@@ -146,6 +149,8 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         subs += feed.observe { s.feed = feed.entries() }
         subs += setup.observe { onSetupChanged() }
         subs += people.observe { s.trusted = people.list() }
+        subs += voicePick.observe { if (voiceOpened) s.voice = voicePick.state(lang.tag) }
+        voiceFromSaved()
         feed.refresh()
         s.trusted = people.list()
         refreshSetup()
@@ -191,6 +196,8 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         engineKind = voices.input.choice(lang).engine
         setup.resume()
         refreshSetup()
+        // Back from the voice app's install page: read the phone's voices again.
+        if (voiceOpened) voicePick.refresh()
         feed.refresh()
         s.settings = s.settings.copy(readAloud = app.bharosa.notify.MessageReader.enabled(act))
         headset.on()
@@ -221,6 +228,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         subs.forEach { it.close() }
         stopReg()
         setup.destroy()
+        voicePick.destroy()
         reader.release(); earcons.release()
         modelThread.execute { model?.close() }
         modelThread.shutdown()
@@ -368,6 +376,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
 
     /** Barge-in: stop Bharosa's speech and pause reading aloud (the place is kept). */
     override fun hush() {
+        voicePick.stop()
         if (voices.output.speaking) voices.output.stop()
         if (reader.playing) reader.pause()
         s.speaking = false
@@ -391,6 +400,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         s.lang = l.tag
         s.trusted = people.list()
         refreshSetup()
+        if (voiceOpened) refreshVoice() else voiceFromSaved()   // the voices of the new language
         app.bharosa.entry.BharosaWidget.refresh(act)   // the home-screen widget's words follow the language
         flow.note("Language: ${l.tag}. Voice in: ${VoiceClaims.voiceIn(engineKind)}. ${voices.input.engineFor(l)}")
         voiceCheck()
@@ -984,11 +994,13 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
 
     override fun setupGo(step: SetupStep) {
         s.setupStep = step
+        if (step == SetupStep.VOICE) refreshVoice()
         // The guide says the permissions and downloads steps itself (one voice at a time).
         setup.enter(step, lang.tag)
         refreshSetup()
         val say = when (step) {
             SetupStep.LANGUAGE -> ScreenWords.CHOOSE_LANGUAGE
+            SetupStep.VOICE -> app.bharosa.core.voice.VoiceWords.TITLE
             SetupStep.PERMISSIONS, SetupStep.DOWNLOADS -> null
             SetupStep.TRUSTED -> ScreenWords.TRUSTED_WHY
             SetupStep.DONE -> ScreenWords.READY_WHY
@@ -1004,6 +1016,48 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         s.route = Routes.HOME
         voiceCheck()
     }
+
+    // ---- choose your voice ------------------------------------------------------------
+
+    /** Until the voice step shows, the Settings row reads the saved choice without asking the phone for its voices. */
+    private fun voiceFromSaved() {
+        val v = app.bharosa.voice.SpokenVoice.saved(act)
+        s.voice = app.bharosa.ui2.contracts.VoiceStep(chosen = v.voiceFor(lang.tag), pace = v.pace)
+    }
+
+    private fun refreshVoice() {
+        voiceOpened = true
+        s.voice = voicePick.state(lang.tag)
+    }
+
+    override fun openVoice() {
+        refreshVoice()
+        s.route = Routes.VOICE
+        tell(app.bharosa.core.voice.VoiceWords.TITLE.now())
+    }
+
+    /** Play: Bharosa stops talking first, so the sample is the one voice heard. */
+    override fun playVoice(name: String?) {
+        if (voices.output.speaking) voices.output.stop()
+        if (reader.playing) reader.pause()
+        voicePick.play(name, lang.tag)
+    }
+
+    /** Saved at once; Bharosa then says so in the voice just chosen (its own voice now uses it). */
+    override fun chooseVoice(name: String?) {
+        voicePick.choose(name, lang.tag)
+        flow.note("Voice for ${lang.tag}: " + (name?.takeIf { it.isNotBlank() } ?: "the phone's usual voice"))
+        tell(app.bharosa.core.voice.VoiceWords.SAVED.now())
+    }
+
+    override fun choosePace(p: app.bharosa.core.voice.SpeechPace) {
+        if (voices.output.speaking) voices.output.stop()
+        voicePick.pace(p, lang.tag)
+        flow.note("Speaking speed: ${p.name} (${p.rate})")
+    }
+
+    override fun getVoice() = voicePick.getVoice()
+    override fun leaveVoice() = voicePick.stop()
 
     override fun addTrusted() = people.addFromContacts()
     override fun moveTrusted(id: String, up: Boolean) = people.move(id, up)

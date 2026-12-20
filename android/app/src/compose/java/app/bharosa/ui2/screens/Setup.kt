@@ -53,7 +53,7 @@ private val GUIDE_AGAIN = app.bharosa.core.setup.PlanWords.AGAIN.words()
 private val GUIDE_SKIP = app.bharosa.core.setup.PlanWords.SKIP.words()
 
 /**
- * Guided setup: language, then the permissions (each opens its page with the
+ * Guided setup: language, then the voice Bharosa speaks in, then the permissions (each opens its page with the
  * pointer), then the downloads checklist, then trusted people, then done.
  * Every step can be gone back to; optional permissions can be skipped.
  */
@@ -68,6 +68,7 @@ fun SetupScreen(s: UiStore, a: UiActions) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             when (step) {
                 SetupStep.LANGUAGE -> LanguageStep(s, a)
+                SetupStep.VOICE -> VoiceStep(s, a)
                 SetupStep.PERMISSIONS -> PermissionsStep(s, a)
                 SetupStep.DOWNLOADS -> DownloadsStep(s, a)
                 SetupStep.TRUSTED -> TrustedList(s, a)
@@ -122,6 +123,15 @@ private fun ColumnScope.LanguageStep(s: UiStore, a: UiActions) {
         LangButton(label, tag == s.lang, Modifier.fillMaxWidth()) { a.chooseLang(tag) }
         Spacer(Modifier.height(10.dp))
     }
+}
+
+/** Step 2: which of the phone's voices Bharosa speaks in, and how fast (Hari, 20 Dec). */
+@Composable
+private fun ColumnScope.VoiceStep(s: UiStore, a: UiActions) {
+    Heading(app.bharosa.core.voice.VoiceWords.TITLE.t(), app.bharosa.core.voice.VoiceWords.TITLE.helper(),
+        if (s.voice.state == app.bharosa.ui2.contracts.VoiceListState.READY) app.bharosa.core.voice.VoiceWords.WHY.t() else "")
+    VoiceChoices(s, a)
+    Spacer(Modifier.height(12.dp))
 }
 
 @Composable

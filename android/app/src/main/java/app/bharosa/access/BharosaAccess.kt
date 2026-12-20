@@ -462,7 +462,8 @@ class BharosaAccess : AccessibilityService() {
     private fun say(text: String) {
         val t = tts
         if (t == null || !ttsReady) { pendingSay = text; return }
-        t.language = when (lang.take(2)) { "hi" -> Locale("hi", "IN"); "te" -> Locale("te", "IN"); else -> Locale("en", "IN") }
+        // The language, then the voice and speed the person chose (setup's voice step).
+        app.bharosa.voice.SpokenVoice.apply(this, t, when (lang.take(2)) { "hi" -> Locale("hi", "IN"); "te" -> Locale("te", "IN"); else -> Locale("en", "IN") })
         t.speak(text, TextToSpeech.QUEUE_ADD, null, "bharosa-guide")
     }
 

@@ -91,8 +91,8 @@ class TextReader(
         val t = tts
         when (d) {
             is ReaderState.Do.Speak -> if (t != null && ready) {
-                t.setLanguage(lang.locale)
-                t.setSpeechRate(d.rate)
+                // The chosen voice; the reader's own speed on top of the person's chosen speed.
+                app.bharosa.voice.SpokenVoice.apply(ctx, t, lang.locale, d.rate)
                 if (t.speak(d.text, TextToSpeech.QUEUE_FLUSH, null, PREFIX + d.ticket) != TextToSpeech.SUCCESS) {
                     state?.let { s -> main.post { apply(s.done(d.ticket, failed = true)) } }
                 }

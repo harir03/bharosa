@@ -43,6 +43,12 @@ import app.bharosa.ui2.contracts.DownloadState
 import app.bharosa.ui2.contracts.FeedEntry
 import app.bharosa.ui2.contracts.PermissionItem
 import app.bharosa.ui2.contracts.SetupStep
+import app.bharosa.ui2.contracts.VoiceListState
+import app.bharosa.ui2.contracts.VoiceStep
+import app.bharosa.core.voice.SpeechPace
+import app.bharosa.core.voice.VoiceGender
+import app.bharosa.core.voice.VoiceOption
+import app.bharosa.ui2.screens.VoiceScreen
 import app.bharosa.ui2.contracts.TrustedPerson
 import app.bharosa.ui2.kit.Ico
 import app.bharosa.ui2.kit.IconSource
@@ -188,6 +194,20 @@ private fun UiStore.downloadsFailed() {
     )
 }
 
+/** The voice step with three of the phone's voices: the first chosen, one that says it is a woman's, one that needs internet. */
+private fun UiStore.voiceStep() {
+    setupStep = SetupStep.VOICE
+    voice = VoiceStep(
+        VoiceListState.READY,
+        listOf(
+            VoiceOption("a-local", 1, null, needsInternet = false, otherAccent = false),
+            VoiceOption("b_female", 2, VoiceGender.FEMALE, needsInternet = false, otherAccent = false),
+            VoiceOption("c-network", 3, null, needsInternet = true, otherAccent = false),
+        ),
+        chosen = "a-local", pace = SpeechPace.NORMAL, canGetVoice = true, playing = "b_female",
+    )
+}
+
 private fun UiStore.scam() {
     val msg = "Your KYC expires today. Click bit.ly/kyc-upd or your account will be blocked."
     result = ResultCard(TrustedAsk.About.SCAM, msg, null, true,
@@ -261,6 +281,14 @@ private val frames = listOf(
     Frame_("41-trusted-big-text", "te-IN", null, { s -> TrustedScreen(s, noop) {} }, fontScale = 1.3f, height = 1200),
     Frame_("42-ask-big-text-en", "en-IN", Tab.HOME, home, fontScale = 1.3f) { asking() },
     Frame_("43-all-tasks-big-text-hi", "hi-IN", Tab.TASKS, { s -> TasksTab(s, noop) }, fontScale = 1.3f),
+    // ---- choose your voice (20 Dec): step 2 of setup, and Settings > Voice ----
+    Frame_("44-setup-voice-en", "en-IN", null, { s -> SetupScreen(s, noop) }, height = 1240) { voiceStep() },
+    Frame_("45-setup-voice-te", "te-IN", null, { s -> SetupScreen(s, noop) }, height = 1300) { voiceStep() },
+    Frame_("46-setup-voice-none-te", "te-IN", null, { s -> SetupScreen(s, noop) }) {
+        setupStep = SetupStep.VOICE; voice = VoiceStep(VoiceListState.NONE_INSTALLED, canGetVoice = true)
+    },
+    Frame_("47-settings-voice-en", "en-IN", Tab.SETTINGS, { s -> VoiceScreen(s, noop) {} }, height = 1240) { voiceStep(); voice = voice.copy(chosen = "b_female", pace = SpeechPace.SLOWER, playing = null) },
+    Frame_("48-setup-voice-big-text-hi", "hi-IN", null, { s -> SetupScreen(s, noop) }, fontScale = 1.3f, height = 1500) { voiceStep() },
 )
 
 fun main(args: Array<String>) {
