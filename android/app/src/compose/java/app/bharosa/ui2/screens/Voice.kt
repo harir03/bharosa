@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -90,11 +92,12 @@ private fun VoiceCard(o: VoiceOption, chosen: Boolean, playing: Boolean, a: UiAc
         }
         o.note?.let { Text(it.t(), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted) }
         Spacer(Modifier.height(10.dp))
-        Row {
-            SecondaryButton(VoiceWords.PLAY.t(), onClick = { a.playVoice(o.name) }, modifier = Modifier.weight(1f), icon = Ico.SPEAKER)
+        // One height for both: "Use this voice" takes two lines and Play stood shorter beside it.
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            SecondaryButton(VoiceWords.PLAY.t(), onClick = { a.playVoice(o.name) }, modifier = Modifier.weight(1f).fillMaxHeight(), icon = Ico.SPEAKER)
             if (!chosen) {
                 Spacer(Modifier.width(10.dp))
-                SecondaryButton(VoiceWords.USE.t(), onClick = { a.chooseVoice(o.name) }, modifier = Modifier.weight(1f))
+                SecondaryButton(VoiceWords.USE.t(), onClick = { a.chooseVoice(o.name) }, modifier = Modifier.weight(1f).fillMaxHeight())
             }
         }
     }

@@ -69,8 +69,8 @@ class VoiceAdapter(private val act: Activity) : VoiceChooser {
         if (ready == null && t != null) return VoiceStep(VoiceListState.LOADING, pace = saved.pace, canGetVoice = canGet())
         if (ready != true || t == null) return VoiceStep(VoiceListState.NO_ENGINE, pace = saved.pace, canGetVoice = canGet())
         val all = SpokenVoice.voices(t)
-        var options = VoiceChoice.options(all, langTag)
         var chosen = VoiceChoice.usable(saved, all, langTag)
+        var options = VoiceChoice.options(all, langTag, chosen = chosen)
         if (options.isEmpty()) {
             // Some engines list no voices but still speak the language: one choice, the engine's usual voice ("").
             val code = try { t.isLanguageAvailable(locale(langTag)) } catch (_: RuntimeException) { TextToSpeech.LANG_NOT_SUPPORTED }
@@ -123,6 +123,7 @@ class VoiceAdapter(private val act: Activity) : VoiceChooser {
     }
 
     override fun stop() {
+        sampleId = null
         if (playing != null) { playing = null; fire() }
         try { tts?.stop() } catch (_: RuntimeException) { }
     }

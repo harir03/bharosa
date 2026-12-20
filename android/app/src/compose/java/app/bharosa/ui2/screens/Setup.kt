@@ -111,8 +111,8 @@ private fun Heading(title: String, sub: String?, why: String) {
     Spacer(Modifier.height(16.dp))
     Text(title, style = MaterialTheme.typography.displaySmall, color = Ink.Text, modifier = Modifier.semantics { heading() })
     sub?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted) }
-    Spacer(Modifier.height(8.dp))
-    Text(why, style = MaterialTheme.typography.bodyLarge, color = Ink.Muted)
+    // No line under the title (the voice step with no voice): no empty gap either.
+    if (why.isNotBlank()) { Spacer(Modifier.height(8.dp)); Text(why, style = MaterialTheme.typography.bodyLarge, color = Ink.Muted) }
     Spacer(Modifier.height(20.dp))
 }
 

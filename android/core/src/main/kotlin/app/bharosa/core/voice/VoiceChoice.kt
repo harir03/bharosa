@@ -115,7 +115,13 @@ object VoiceChoice {
     const val FEATURE_NOT_INSTALLED = "notInstalled"
 
     private fun norm(tag: String) = tag.trim().replace('_', '-').lowercase()
-    private fun lang(tag: String) = norm(tag).substringBefore('-')
+    /** Some engines name locales the old three-letter way (Locale("hin", "IND") reads back as "hin"). */
+    private val ISO3 = mapOf("eng" to "en", "hin" to "hi", "tel" to "te")
+    private fun lang(tag: String) = norm(tag).substringBefore('-').let { ISO3[it] ?: it }
+    /** The country: the second part when it is one ("en-IN-x-lvariant-f00" is India), else null. */
+    private fun region(tag: String) = norm(tag).split('-').getOrNull(1)?.takeIf { it.length == 2 || (it.length == 3 && it.all(Char::isDigit)) }
+    /** 0: the country asked for (or none asked), 1: the voice names no country, 2: another country. */
+    private fun accent(v: TtsVoice, want: String?) = when (region(v.localeTag)) { want -> 0; null -> 1; else -> if (want == null) 0 else 2 }
 
     /** Google lists one voice twice ("…-local" and "…-network"): the same voice, so it is shown once. */
     private fun sameVoice(name: String) = name.lowercase().removeSuffix("-local").removeSuffix("-network")
@@ -125,19 +131,22 @@ object VoiceChoice {
      * internet before those that need it, then the voices for India before other
      * countries' ("en-US" for English), then Android's quality, then by name, so the
      * numbers stay the same each time. Voices whose data is not on the phone are
-     * left out. At most [max].
+     * left out. At most [max]; the [chosen] voice, when the phone has it, is always
+     * on the list. A voice that names no country ranks between India's and others'.
      */
-    fun options(all: List<TtsVoice>, langTag: String, max: Int = MAX): List<VoiceOption> {
-        val want = norm(langTag)
+    fun options(all: List<TtsVoice>, langTag: String, max: Int = MAX, chosen: String? = null): List<VoiceOption> {
+        val want = region(langTag)
         val l = lang(langTag)
-        val picked = all.asSequence()
+        val ranked = all.asSequence()
             .filter { it.name.isNotBlank() && !it.notInstalled && FEATURE_NOT_INSTALLED !in it.features && lang(it.localeTag) == l }
-            .sortedWith(compareBy<TtsVoice>({ it.networkRequired }, { norm(it.localeTag) != want }, { -it.quality }, { it.name }))
+            .sortedWith(compareBy<TtsVoice>({ it.networkRequired }, { accent(it, want) }, { -it.quality }, { it.name }))
             .distinctBy { sameVoice(it.name) }
-            .take(max)
             .toList()
+        var picked = ranked.take(max.coerceAtLeast(0))
+        // The chosen voice stays on the list even when newer voices rank above it (it takes the last place).
+        ranked.firstOrNull { it.name == chosen }?.let { c -> if (c !in picked && picked.isNotEmpty()) picked = picked.dropLast(1) + c }
         return picked.mapIndexed { i, v ->
-            VoiceOption(v.name, i + 1, gender(v), v.networkRequired, norm(v.localeTag) != want && want.contains('-'))
+            VoiceOption(v.name, i + 1, gender(v), v.networkRequired, accent(v, want) == 2)
         }
     }
 

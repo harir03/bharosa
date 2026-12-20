@@ -25,6 +25,8 @@ object SpokenVoice {
 
     /** The phone's voices for each TextToSpeech, read once (the list is an IPC call). */
     private val cache = WeakHashMap<TextToSpeech, List<Voice>>()
+    /** The chosen name already looked for again in each TextToSpeech's list (once, not on every line). */
+    private val relooked = WeakHashMap<TextToSpeech, String>()
 
     fun saved(ctx: Context): VoiceSaved =
         VoiceSaved.decode(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
@@ -48,7 +50,7 @@ object SpokenVoice {
             var all = voicesOf(tts)
             // Review (20 Dec): each engine keeps its list from its first line; a voice installed since
             // (Get voice, the downloads step) and then chosen was never found by Mouth or the guide. Read again.
-            if (all.none { it.name == want }) { forget(tts); all = voicesOf(tts) }
+            if (all.none { it.name == want } && synchronized(cache) { relooked.put(tts, want) != want }) { forget(tts); all = voicesOf(tts) }
             VoiceChoice.usable(s, all.map(::read), locale.toLanguageTag())?.let { name ->
                 all.firstOrNull { it.name == name }?.let { tts.voice = it }
             }
