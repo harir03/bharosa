@@ -156,6 +156,19 @@ object ReadWords {
         return WORDS.any { n.contains(" $it ") }
     }
 
+    /**
+     * Why "read this" won't read the app behind Bharosa (security review, 20 Dec),
+     * or null when it may: a payment or bank app, or a screen with card,
+     * account, Aadhaar, balance or password details ([ReadAloud.screenMayBeRead]).
+     * The same lines the screen tour says for those screens.
+     */
+    fun screenRefusal(text: String?, moneyApp: Boolean): Words? = when {
+        moneyApp -> app.bharosa.core.explain.ExplainWords.MONEY_APP.let { Words(it.en, it.hi, it.te) }
+        text != null && !app.bharosa.core.notify.ReadAloud.screenMayBeRead(text, moneyApp = false) ->
+            app.bharosa.core.explain.ExplainWords.PRIVATE.let { Words(it.en, it.hi, it.te) }
+        else -> null
+    }
+
     val NOTHING_TO_READ = Words(
         "To have something read aloud, share the text to Bharosa and pick Read aloud.",
         "कुछ पढ़वाने के लिए उस लेख को भरोसा पर शेयर कीजिए और 'पढ़कर सुनाओ' चुनिए।",          // needs native check
