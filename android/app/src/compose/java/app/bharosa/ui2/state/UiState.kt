@@ -74,6 +74,10 @@ class UiStore {
     var setupStep by mutableStateOf(SetupStep.LANGUAGE)
     var permissions by mutableStateOf<List<PermissionItem>>(emptyList())
     var downloads by mutableStateOf<List<DownloadItem>>(emptyList())
+    /** The guided step on screen (said, captioned, with its own buttons); null when no guide runs. */
+    var guide by mutableStateOf<app.bharosa.ui2.contracts.GuideCard?>(null)
+    /** "Download everything" was pressed on the downloads step. */
+    var downloadsStarted by mutableStateOf(false)
     /** The app opens on setup until it is finished once. */
     var setupDone by mutableStateOf(false)
     /** A screen the session wants shown (a route name); the navigation clears it once shown. */
@@ -83,7 +87,12 @@ class UiStore {
 /** What the screens can ask for. The session does the work; nothing here changes the phone without a yes. */
 interface UiActions {
     fun micStart() {}
+    /** End listening now and keep what was heard (hold released, or a tap while listening). */
     fun micFinish() {}
+    /** Barge-in: the mic was pressed while Bharosa talks or reads; stop talking first. */
+    fun hush() {}
+    /** The mic press now counts as a hold (true) or ended (false). */
+    fun holding(on: Boolean) {}
     fun chooseLang(tag: String) {}
     fun yes() {}
     fun no() {}
@@ -100,9 +109,14 @@ interface UiActions {
     fun openAssistantSettings() {}
     fun openTileHelp() {}
     fun openBubbleSettings() {}
+    fun pinWidget() {}
     fun rerunSetup() {}
     fun guide(key: String) {}
     fun startDownload(key: String) {}
+    /** The guided step's own buttons. */
+    fun guidePrimary() {}
+    fun guideAgain() {}
+    fun guideSkip() {}
     fun setupGo(step: app.bharosa.ui2.contracts.SetupStep) {}
     fun finishSetup() {}
     fun addTrusted() {}

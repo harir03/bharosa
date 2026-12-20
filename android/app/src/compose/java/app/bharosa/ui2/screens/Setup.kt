@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import app.bharosa.core.ui.ScreenWords
 import app.bharosa.ui2.contracts.DownloadItem
 import app.bharosa.ui2.contracts.DownloadState
+import app.bharosa.ui2.contracts.GuideCard
 import app.bharosa.ui2.contracts.PermissionItem
 import app.bharosa.ui2.contracts.SetupStep
 import app.bharosa.ui2.kit.Eyebrow
@@ -72,6 +73,11 @@ fun SetupScreen(s: UiStore, a: UiActions) {
             val next = ORDER.getOrNull(step.ordinal + 1)
             when {
                 step == SetupStep.DONE -> PrimaryButton(ScreenWords.START.t(), onClick = { a.finishSetup() })
+                step == SetupStep.DOWNLOADS && !s.downloadsStarted -> {
+                    // "Download everything": each item by the phone's own service, the voices one page at a time.
+                    PrimaryButton((s.guide?.primary ?: ScreenWords.DOWNLOAD).t(), onClick = { a.startDownload("") }, icon = Ico.DOWNLOAD)
+                    SecondaryButton(ScreenWords.SKIP.t(), onClick = { a.setupGo(next!!) })
+                }
                 step == SetupStep.DOWNLOADS -> {
                     val ready = s.downloads.none { it.state == DownloadState.RUNNING || it.state == DownloadState.WAITING }
                     PrimaryButton((if (ready) ScreenWords.NEXT else ScreenWords.CONTINUE_WHEN_DONE).t(), onClick = { a.setupGo(next!!) }, enabled = ready)
@@ -79,8 +85,13 @@ fun SetupScreen(s: UiStore, a: UiActions) {
                 }
                 step == SetupStep.PERMISSIONS -> {
                     val needed = s.permissions.filter { !it.optional }.all { it.granted }
-                    PrimaryButton(ScreenWords.NEXT.t(), onClick = { a.setupGo(next!!) }, enabled = needed)
-                    if (!needed) SecondaryButton(ScreenWords.SKIP.t(), onClick = { a.setupGo(next!!) })
+                    val guiding = s.guide?.let { g -> s.permissions.any { it.key == g.key } } == true
+                    // While the guide shows a step, its button is the screen's one white button.
+                    if (guiding) SecondaryButton((if (needed) ScreenWords.NEXT else ScreenWords.SKIP).t(), onClick = { a.setupGo(next!!) })
+                    else {
+                        PrimaryButton(ScreenWords.NEXT.t(), onClick = { a.setupGo(next!!) }, enabled = needed)
+                        if (!needed) SecondaryButton(ScreenWords.SKIP.t(), onClick = { a.setupGo(next!!) })
+                    }
                 }
                 next != null -> PrimaryButton(ScreenWords.NEXT.t(), onClick = { a.setupGo(next) })
             }
@@ -110,7 +121,36 @@ private fun ColumnScope.LanguageStep(s: UiStore, a: UiActions) {
 @Composable
 private fun PermissionsStep(s: UiStore, a: UiActions) {
     Heading(ScreenWords.ALLOW_TITLE.t(), ScreenWords.ALLOW_TITLE.helper(), ScreenWords.ALLOW_WHY.t())
+    s.guide?.takeIf { g -> s.permissions.any { it.key == g.key } }?.let { GuidePanel(it, a) }
     for (p in s.permissions) PermissionRow(p) { a.guide(p.key) }
+}
+
+/**
+ * The permission the guide is on now: what it is, the line Bharosa said (the
+ * picture guide for accessibility), its one big button, Again and Skip. Once
+ * Android reports it on, the guide moves to the next by itself.
+ */
+@Composable
+private fun GuidePanel(g: GuideCard, a: UiActions) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(Radius).background(Ink.Raised2).border(2.dp, Ink.Line2, Radius).padding(16.dp)) {
+        Text(g.title.t(), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(6.dp))
+        Text(g.caption.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
+        g.picture.forEachIndexed { i, line ->
+            Spacer(Modifier.height(6.dp))
+            Text("${i + 1}. ${line.t()}", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+        }
+        Spacer(Modifier.height(12.dp))
+        g.primary?.let { PrimaryButton(it.t(), onClick = { a.guidePrimary() }, icon = Ico.RIGHT) }
+        if (g.again || g.skip) {
+            Spacer(Modifier.height(8.dp))
+            Row {
+                if (g.again) SecondaryButton(ScreenWords.AGAIN.t(), onClick = { a.guideAgain() }, modifier = Modifier.weight(1f))
+                if (g.again && g.skip) Spacer(Modifier.width(10.dp))
+                if (g.skip) SecondaryButton(ScreenWords.SKIP.t(), onClick = { a.guideSkip() }, modifier = Modifier.weight(1f), color = Ink.Muted)
+            }
+        }
+    }
 }
 
 @Composable
@@ -145,6 +185,7 @@ fun DownloadRow(d: DownloadItem, onStart: () -> Unit) {
             }
             Eyebrow(label, color = c)
         }
+        d.note?.let { Text(it.t(), style = MaterialTheme.typography.bodyMedium, color = if (d.state == DownloadState.FAILED) Ink.Red else Ink.Muted) }
         when (d.state) {
             DownloadState.RUNNING -> { Spacer(Modifier.height(10.dp)); ProgressLine(d.progress ?: 0.05f) }
             DownloadState.DONE -> { Spacer(Modifier.height(10.dp)); ProgressLine(1f) }

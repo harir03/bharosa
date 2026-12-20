@@ -9,7 +9,7 @@
 // are compiled against small stubs in src/stubs with the same signatures. NOT an APK.
 //
 //   gradle :composecheck:compileKotlin      type-check app + ui2
-//   gradle :composecheck:previews           render every ui2 screen to build/previews/*.png
+//   gradle :composecheck:previews           render every ui2 screen to build/previews/*.png (and 00-all-screens.png)
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {

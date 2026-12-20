@@ -43,7 +43,6 @@ import app.bharosa.core.model.ModelPicker
 import app.bharosa.core.ui.Phase
 import app.bharosa.core.ui.ScreenWords
 import app.bharosa.core.ui.TaskDetails
-import app.bharosa.core.ui.TrustedAsk
 import app.bharosa.core.voice.Engine
 import app.bharosa.core.voice.VoiceHelp
 import app.bharosa.core.voice.VoiceProblem
@@ -55,13 +54,9 @@ import app.bharosa.ui.PhoneMeter
 import app.bharosa.ui.RecipeBridge
 import app.bharosa.ui.StepLog
 import app.bharosa.ui.words
-import app.bharosa.ui2.contracts.ActivityFeed
 import app.bharosa.ui2.contracts.CheckOutcome
 import app.bharosa.ui2.contracts.Checked
-import app.bharosa.ui2.contracts.OnboardingController
-import app.bharosa.ui2.contracts.ScreenCheck
 import app.bharosa.ui2.contracts.SetupStep
-import app.bharosa.ui2.contracts.TrustedPeople
 import app.bharosa.ui2.contracts.Unsubscribe
 import app.bharosa.ui2.state.AskCard
 import app.bharosa.ui2.state.CheckKeys
@@ -100,8 +95,10 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     private val modelAnswers = ConcurrentHashMap<String, String>()
     private val modelThread = Executors.newSingleThreadExecutor()
     @Volatile private var modelLoading = false
+    // Rung 2 (embedding) only when ONNX Runtime and its model file are on the phone; see embed/EmbedEngine.
+    private val embedRung = app.bharosa.embed.EmbedEngine.rung(act)
     // Before the voices: their start-up lines go to flow.note (as in MainActivity, where the Flow is made first).
-    private val flow: Flow = Flow(port(), Ladder(listOf(ModelPicker { modelAnswers[it.trim()] }, KeywordPicker()))) { hot() }
+    private val flow: Flow = Flow(port(), Ladder(listOfNotNull(ModelPicker { modelAnswers[it.trim()] }, embedRung, KeywordPicker()))) { hot() }
     private val cam = app.bharosa.explain.CameraExplain(act) { lang.tag }
     private val voices: VoiceSet = Voices.create(act, ::note) { p, l -> act.runOnUiThread { tellVoice(p, l) } }
     private var engineKind = Engine.ANDROID
@@ -112,13 +109,22 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     private var lastSaid = ""
     /** Requests that went over the internet for the request now running (the cloud AI). */
     private var netCalls = 0
+    /** The last scam or AI check, for the sheet's Ask buttons and a spoken "ask my son" (fresh for AskTrusted.FRESH_MS). */
     private var lastResult: CheckOutcome? = null
+    /** The last text shared to Bharosa, for "read this". */
+    private var lastText: String? = null
+    private val earcons = app.bharosa.voice.Earcons(act)
+    private val reader = app.bharosa.read.TextReader(act)
+    /** The mic is open for a request (not for a yes): its closing chime is still owed. */
+    private var micOpen = false
+    /** "Stop" anywhere (StopBus) stops this screen's speech, mic, question and request. */
+    private val stopReg = app.bharosa.voice.StopBus.register("screen") { src -> stopHere(src) }
 
-    // The parts other workers build, through the contracts in ui2/contracts (see Adapters.kt).
-    private val feed: ActivityFeed = StepLogFeed(act, log.file) { flow.canUndo }.also { it.onUndo = { flow.undo("tap") } }
-    private val setup: OnboardingController = BasicSetup(act, { voices.output.hasVoice(it) })
-    private val people: TrustedPeople = ContactsTrusted(act)
-    private val check: ScreenCheck = BasicCheck(act, ::scamOpinion)
+    // The full parts, through the contracts in ui2/contracts (see Adapters.kt).
+    private val feed = FeedAdapter(log.file, { flow.canUndo }, { flow.undo("list") }) { id -> rerun(id) }
+    private val setup = GuidedSetup(act, { line -> tell(line) }) { f -> onModelFile(f) }
+    private val people = TrustedAdapter(act) { lang.tag }.also { it.onAsked = { r -> showAsk(r) } }
+    private val check = CheckAdapter(act, { lang.tag }, ::scamOpinion) { line -> note(line) }
     private val subs = mutableListOf<Unsubscribe>()
 
     init {
@@ -130,17 +136,18 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         s.lang = lang.tag
         s.setupDone = setup.finished
         s.tasks = taskList(Recipes.labels.mapValues { it.value.words() })
-        s.settings = s.settings.copy(showDetails = prefs().getBoolean("details_open", true), readAloud = prefs().getBoolean("read_aloud", false))
+        s.settings = s.settings.copy(showDetails = prefs().getBoolean("details_open", true), readAloud = app.bharosa.notify.MessageReader.enabled(act))
         subs += feed.observe { s.feed = feed.entries() }
-        subs += setup.observe { refreshSetup() }
+        subs += setup.observe { onSetupChanged() }
         subs += people.observe { s.trusted = people.list() }
-        s.feed = feed.entries()
+        feed.refresh()
         s.trusted = people.list()
         refreshSetup()
         refreshCloud()
         val version = runCatching { act.packageManager.getPackageInfo(act.packageName, 0).versionName }.getOrNull() ?: "?"
         flow.note("Bharosa $version (new screens). " + (if (cloud()) "Cloud AI ON: model requests go over the internet to Gemini." else "Cloud AI off: no internet used by Bharosa.") + " Log: ${log.file.path}")
         flow.note("Voice in (${lang.tag}): ${VoiceClaims.voiceIn(engineKind)}. ${voices.input.engineFor(lang)}")
+        flow.note("Embedding rung: ${app.bharosa.embed.EmbedEngine.status}")
         LiveSpeech.onPartial = { t -> if (s.phase == Phase.LISTENING) s.live = t }
         LiveSpeech.onLevel = { l -> s.level = l }
         loadModel()
@@ -173,8 +180,10 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     fun resumed() {
         flow.back()
         engineKind = voices.input.choice(lang).engine
+        setup.resume()
         refreshSetup()
-        s.feed = feed.entries()
+        feed.refresh()
+        s.settings = s.settings.copy(readAloud = app.bharosa.notify.MessageReader.enabled(act))
     }
 
     fun paused() = flow.left()
@@ -185,6 +194,9 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         awaiting = null
         LiveSpeech.onPartial = null; LiveSpeech.onLevel = null
         subs.forEach { it.close() }
+        stopReg()
+        setup.destroy()
+        reader.release(); earcons.release()
         modelThread.execute { model?.close() }
         modelThread.shutdown()
         voices.release(); log.close()
@@ -203,6 +215,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     }
 
     fun onPermission(requestCode: Int) {
+        setup.permissionResult(requestCode)
         refreshSetup()
         if (requestCode == REQ_MIC) { if (hasMic()) micStart() else tellVoice(VoiceProblem.MIC_REFUSED, lang) }
     }
@@ -220,7 +233,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
                 if (resultCode == Activity.RESULT_OK && !text.isNullOrBlank()) hear(text, "voice", null, "the phone's voice-typing screen")
                 else { s.phase = Phase.IDLE; flow.note("Voice-typing screen closed with no text") }
             }
-            REQ_CONTACT -> (people as? ContactsTrusted)?.onPicked(if (resultCode == Activity.RESULT_OK) data?.data else null)
+            app.bharosa.trusted.ContactPick.REQ -> people.onPicked(if (resultCode == Activity.RESULT_OK) data else null)
         }
     }
 
@@ -272,12 +285,17 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         if (awaiting != null) return
         val ear = voices.input
         if (!ear.available) { if (!speechApp()) tellVoice(VoiceProblem.NO_RECOGNIZER, lang); return }
+        // Barge-in: pressing the mic while Bharosa talks or reads stops the talking first.
+        hush()
         s.phase = Phase.LISTENING; s.live = ""; s.liveEnglish = null; s.level = 0f; s.hint = null; s.done = null
         val t0 = System.nanoTime()
         val before = ear.lastTiming
         val chosen = ear.choice(lang).engine
+        micOpen = true
+        earcons.play(app.bharosa.core.voice.Earcon.Kind.START)
         ear.listen(lang) { text ->
             if (destroyed) return@listen
+            if (micOpen) { micOpen = false; earcons.play(app.bharosa.core.voice.Earcon.Kind.STOP) }
             val t = ear.lastTiming?.takeIf { it !== before }
             val ms = t?.afterSpeechMs?.toDouble() ?: t?.totalMs?.toDouble() ?: ((System.nanoTime() - t0) / 1e6)
             engineKind = t?.engine ?: chosen
@@ -288,8 +306,22 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         }
     }
 
-    /** Push-to-talk released, or Stop pressed: end listening and keep what was heard. */
-    override fun micFinish() { LiveSpeech.finish() }
+    /** Hold released, or a tap while listening: end listening now and keep what was heard. */
+    override fun micFinish() { voices.input.finish(); LiveSpeech.finish() }
+
+    /** Barge-in: stop Bharosa's speech and pause reading aloud (the place is kept). */
+    override fun hush() {
+        if (voices.output.speaking) voices.output.stop()
+        if (reader.playing) reader.pause()
+    }
+
+    override fun holding(on: Boolean) { if (on && s.phase == Phase.LISTENING) s.caption = ScreenWords.LET_GO.now() }
+
+    /** Close the mic (stop anywhere): nothing heard is used. */
+    private fun micStop() {
+        if (micOpen) { micOpen = false; earcons.play(app.bharosa.core.voice.Earcon.Kind.STOP) }
+        voices.input.stop()
+    }
 
     override fun chooseLang(tag: String) {
         val l = Lang.entries.firstOrNull { it.tag == tag } ?: return
@@ -299,7 +331,9 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         voices.input.prepare(l)
         engineKind = voices.input.choice(l).engine
         s.lang = l.tag
+        s.trusted = people.list()
         refreshSetup()
+        app.bharosa.entry.BharosaWidget.refresh(act)   // the home-screen widget's words follow the language
         flow.note("Language: ${l.tag}. Voice in: ${VoiceClaims.voiceIn(engineKind)}. ${voices.input.engineFor(l)}")
         voiceCheck()
     }
@@ -307,20 +341,25 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     // ---- a request -----------------------------------------------------------------
 
     /**
-     * As MainActivity.hear: the screen checks and the explain and app-step
-     * requests first; then the model (when loaded and the phone is not hot)
+     * As MainActivity.hear: "stop" stops everything; then a sentence no task
+     * fits may be "ask my son" (about the last check), "read this", "is this
+     * real?" (the screen check), "what is on this screen?" or a task in
+     * another app; else the model (when loaded and the phone is not hot)
      * reads the sentence before the Flow picks, and keywords still decide on
      * disagreement.
      */
     private fun hear(text: String?, source: String, listenMs: Double? = null, detail: String? = null) {
         val m = model
         val said = text?.trim().orEmpty()
+        if (app.bharosa.core.voice.StopWords.isStop(said)) { stopAll(source, said); return }
         s.live = said
         s.phase = Phase.THINKING
         netCalls = 0
         val kw = if (said.isEmpty()) null else Matcher.read(said)
         if (said.isNotEmpty()) app.bharosa.access.BharosaAccess.stopExplain()
         val plain = kw != null && kw.matches.isEmpty() && kw.refused.isEmpty()
+        if (plain && onTrustedAsk(said)) return
+        if (plain && onReadAsk(said)) return
         if (plain && onCheckAsk(said)) return
         if (plain && onExplain(said)) return
         if (plain && onScreenTask(said, source)) return
@@ -340,6 +379,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
                 try {
                     flow.heard(text, source, listenMs, listOfNotNull(detail,
                         "${ModelEngine.label(m)} ${if (raw != null) "replied" else "gave no reply"} in ${"%.0f".format(ms)} ms" +
+                            (if (raw != null) m.lastRate?.label()?.let { ", $it" } ?: "" else "") +
                             (if (m is CloudEngine) " (over the internet)" else "")).joinToString(" · "))
                 } finally { modelAnswers.remove(said) }
             }
@@ -375,8 +415,14 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
             if (hasMic() && voices.input.available) {
                 engineKind = voices.input.choice(lang).engine
                 flow.note(VoiceClaims.listeningForYes(engineKind))
+                micOpen = false
+                earcons.play(app.bharosa.core.voice.Earcon.Kind.START)
                 voices.input.listen(lang) { text ->
-                    if (awaiting == null) return@listen
+                    if (destroyed) return@listen
+                    earcons.play(app.bharosa.core.voice.Earcon.Kind.STOP)
+                    if (awaiting == null) return@listen          // already answered by a tap
+                    // "Stop" while asking stops everything; it is a no as well, so nothing changes.
+                    if (app.bharosa.core.voice.StopWords.isStop(text)) { stopAll("voice", text.orEmpty()); return@listen }
                     if (text.isNullOrBlank()) { flow.note("No spoken answer; waiting for a tap on Yes or No"); return@listen }
                     deliver(Reply.Spoken(text))
                 }
@@ -403,9 +449,12 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
 
         override fun finished(summary: Summary) {
             val end = phone.read()
+            // The model's speed, only when it answered during this request.
+            val rate = model?.lastRate?.takeIf { it.atMillis >= System.currentTimeMillis() - summary.totalMs - 1000 }
             val sample = MeterSample(
                 System.currentTimeMillis(), summary.request, summary.pick?.recipe?.name, summary.ending.name,
                 summary.totalMs, atStart.batteryPct, end.batteryPct, atStart.thermal, end.thermal, atStart.tempC, end.tempC,
+                rate?.perSecond, rate?.estimated ?: false,
             )
             meter.add(sample)
             log.append(sample.toJsonLine())
@@ -416,16 +465,16 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
             else {
                 val changed = e == Ending.FIXED || e == Ending.DONE || e == Ending.MIXED || e == Ending.UNDONE
                 s.done = DoneCard(lastSaid, ok = changed || e == Ending.NO_FAULT || e == Ending.OPENED_PAGE || e == Ending.ANSWERED,
-                    canUndo = flow.canUndo && changed && e != Ending.UNDONE, details = details(summary, end))
+                    canUndo = flow.canUndo && changed && e != Ending.UNDONE, details = details(summary, end, rate))
                 s.phase = Phase.DONE
             }
             current = null
             // StepLog writes on its own thread; read the feed once the meter line is on disk.
-            main.postDelayed({ if (!destroyed) s.feed = feed.entries() }, 400)
+            main.postDelayed({ if (!destroyed) feed.refresh() }, 400)
         }
     }
 
-    private fun details(summary: Summary, end: PhoneMeter.Reading): List<TaskDetails.Row> {
+    private fun details(summary: Summary, end: PhoneMeter.Reading, rate: app.bharosa.core.model.TokenRate?): List<TaskDetails.Row> {
         val m = model
         val by = when (summary.pick?.rung) {
             Rung.MODEL -> if (m is CloudEngine) "${ModelEngine.label(m)} (cloud AI, internet)" else "${GemmaPrompt.MODEL} on this phone"
@@ -435,7 +484,7 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
             null -> if (summary.ending == Ending.ANSWERED && m != null) ModelEngine.label(m) else "—"
         }
         return TaskDetails.rows(TaskDetails.Inputs(summary.steps, summary.totalMs, atStart.batteryPct, end.batteryPct,
-            atStart.tempC, end.tempC, phone.ram(), netCalls, by, null))
+            atStart.tempC, end.tempC, phone.ram(), netCalls, by, rate?.perSecond, rate?.estimated ?: false))
     }
 
     private fun deliver(reply: Reply) {
@@ -456,27 +505,42 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
     override fun task(key: String) {
         s.route = Routes.HOME
         when (key) {
-            CheckKeys.SCAM -> check.checkScreen(::showResult)
+            CheckKeys.SCAM -> screenCheck(app.bharosa.core.check.ScreenAsk.SCAM)
             CheckKeys.AI -> pickPhoto()
             CheckKeys.EXPLAIN -> { s.live = ScreenWords.EXPLAIN_SCREEN.now(); onExplain(null) }
             CheckKeys.CAMERA -> camera()
-            else -> {
-                val id = runCatching { RecipeId.valueOf(key) }.getOrNull() ?: return
-                s.live = Recipes.labels[id]?.words()?.now().orEmpty()
-                flow.tapped(id, BigButtons.slots(id))
-            }
+            else -> runCatching { RecipeId.valueOf(key) }.getOrNull()?.let(::rerun)
         }
+    }
+
+    /** A big button, or Open on a "What I did" row: the recipe runs again and asks its yes. */
+    private fun rerun(id: RecipeId) {
+        s.route = Routes.HOME
+        s.live = Recipes.labels[id]?.words()?.now().orEmpty()
+        flow.tapped(id, BigButtons.slots(id))
     }
 
     // ---- checks, explain, steps in other apps (as MainActivity) ---------------------
 
-    /** "Is this a scam?" reads the screen behind; "is this made by AI?" picks a photo. False when neither. */
+    /** "Is this a scam?", "is this real?", "is this photo made by AI?" (core ScreenJudge.ask): the screen check. False when none. */
     private fun onCheckAsk(said: String): Boolean {
-        if (AiCheck.isAsk(said)) { flow.note("Heard: \"$said\" · AI-or-not: pick a photo"); pickPhoto(); return true }
-        if (!app.bharosa.core.check.ScamCheck.isAsk(said)) return false
-        flow.note("Heard: \"$said\" · scam check of the screen behind Bharosa")
-        check.checkScreen(::showResult)
+        val ask = app.bharosa.core.check.ScreenJudge.ask(said) ?: return false
+        flow.note("Heard: \"$said\" · screen check ($ask) of the app behind Bharosa")
+        screenCheck(ask)
         return true
+    }
+
+    /**
+     * The app behind Bharosa, through the accessibility service (its words and,
+     * with Gemma on the phone, one screenshot). With the service off: a photo
+     * is picked for "made by AI?", and otherwise the sheet says how to share
+     * the message or turn the service on.
+     */
+    private fun screenCheck(ask: app.bharosa.core.check.ScreenAsk) {
+        s.phase = Phase.IDLE
+        if (check.checkScreen(ask, ::showResult)) { s.caption = app.bharosa.core.check.ScreenJudge.CHECKING.now(); return }
+        flow.note("Screen check: the accessibility service is off" + if (ask == app.bharosa.core.check.ScreenAsk.AI_IMAGE) "; pick a photo instead" else "")
+        if (ask == app.bharosa.core.check.ScreenAsk.AI_IMAGE) pickPhoto() else showResult(check.needsAccess(ask))
     }
 
     private fun showResult(o: CheckOutcome) {
@@ -523,6 +587,9 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         if (type.startsWith("text/")) {
             val text = i.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return
             i.action = null
+            lastText = text
+            // Share > "Read aloud with Bharosa" (the .ReadAloud alias) reads it instead of checking it.
+            if (i.component?.className?.endsWith(".ReadAloud") == true) { readAloud(text, "a shared text"); return }
             check.checkText(text.takeLast(app.bharosa.core.check.ScamCheck.MAX_TEXT), fromScreen = false, done = ::showResult)
         } else if (type.startsWith("image/")) {
             @Suppress("DEPRECATION") val uri = i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) ?: return
@@ -587,18 +654,76 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
 
     // ---- the result sheet ------------------------------------------------------------
 
+    /** "Ask Ravi (son)": WhatsApp (with the photo) or SMS opens with the message ready; the person presses Send. */
     override fun askTrusted(id: String) {
         val o = lastResult ?: return
         val p = people.list().firstOrNull { it.id == id } ?: return
-        if (!people.prepareAsk(p, o.about, TrustedAsk.message(o.about, lang.tag))) askSomeoneElse()
+        showAsk(people.ask(o, p, null, lang.tag))
     }
 
-    /** The phone's share sheet with the question ready; the person picks who and presses Send. */
+    /** The next person after the one asked last, else the contact picker (the person picked is asked). */
     override fun askSomeoneElse() {
         val o = lastResult ?: return
-        val text = TrustedAsk.message(o.about, lang.tag) + ((o.checked as? Checked.Message)?.text?.let { "\n\n\u201C${it.take(500)}\u201D" } ?: "")
-        try { act.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) }
-        catch (_: ActivityNotFoundException) { }
+        showAsk(people.ask(o, null, null, lang.tag))
+    }
+
+    private fun showAsk(r: app.bharosa.ui2.contracts.AskResult) {
+        if (destroyed) return
+        if (r is app.bharosa.ui2.contracts.AskResult.Opened) flow.note(r.log)
+        if (r is app.bharosa.ui2.contracts.AskResult.PickContact) flow.note("Trusted list: nobody fits; the contact picker opened")
+        tell(r.say)
+    }
+
+    private fun freshCheck(): CheckOutcome? = lastResult?.takeIf { System.currentTimeMillis() - it.atMillis < app.bharosa.trusted.AskTrusted.FRESH_MS }
+
+    /** "Ask my son", "beta se poocho", "maa abbayini adugu" after a check. False when it is not such a sentence. */
+    private fun onTrustedAsk(said: String): Boolean {
+        val o = freshCheck() ?: return false
+        if (!people.isAsk(said)) return false
+        flow.note("Heard: \"$said\" · ask a trusted person about the last check")
+        s.phase = Phase.IDLE
+        showAsk(people.ask(o, null, said, lang.tag))
+        return true
+    }
+
+    // ---- stop anywhere and read aloud ---------------------------------------------------
+
+    /** StopBus: this screen's speech, mic and yes question, the flow, and the service's jobs. Changes nothing on the phone. */
+    private fun stopHere(source: String) {
+        if (destroyed) return
+        voices.output.stop()
+        micStop()
+        if (awaiting != null) { awaiting = null; s.ask = null }
+        flow.stop(source)
+        app.bharosa.access.BharosaAccess.stopEverything()
+        if (s.phase != Phase.DONE) s.phase = Phase.IDLE
+    }
+
+    /** "Stop", "ruko", "ఆపు": stops everything that runs (StopBus), then shows that it stopped. */
+    private fun stopAll(source: String, said: String) {
+        app.bharosa.voice.StopBus.stop(source)
+        flow.note("Heard ($source): \"$said\" · stop: speech, listening and any task stopped; nothing more changed")
+        s.caption = ScreenWords.STOPPED.now()
+    }
+
+    /** "Read this": the last shared text, else the words on the app behind Bharosa (never a password screen). */
+    private fun onReadAsk(said: String): Boolean {
+        if (!app.bharosa.core.read.ReadWords.isReadAsk(said)) return false
+        val front = app.bharosa.access.BharosaAccess.frontWords()?.takeIf { !it.privateScreen }
+        val text = lastText ?: front?.text
+        flow.note("Heard: \"$said\" · read aloud: " + when { lastText != null -> "the last shared text"; text != null -> "the screen of ${front?.pkg}"; else -> "nothing to read" })
+        s.phase = Phase.IDLE
+        if (text == null) { tell(app.bharosa.core.read.ReadWords.NOTHING_TO_READ.now()); return true }
+        readAloud(text, null)
+        return true
+    }
+
+    /** Reads [text] aloud part by part (read/TextReader). Codes in it are said as "a code", never read out. */
+    private fun readAloud(text: String, from: String?) {
+        val safe = app.bharosa.core.notify.ReadAloud.hideCodes(text, ScreenWords.CODE_HIDDEN.now())
+        if (from != null) flow.note("Read aloud: $from, ${safe.length} characters, read on this phone")
+        if (!reader.start(safe, lang)) { tell(app.bharosa.core.read.ReadWords.NOTHING_TO_READ.now()); return }
+        s.caption = ScreenWords.READING.now()
     }
 
     override fun readResult() { lastResult?.let { tell(it.spoken.now()) } }
@@ -634,6 +759,12 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
             app.bharosa.core.model.ModelFile.Verdict.TOO_SMALL -> refreshCloud(app.bharosa.ui.UiWords.MODEL_TOO_SMALL.get(lang))
             app.bharosa.core.model.ModelFile.Verdict.OK -> { flow.note("Model: picked ${picked.name}"); switchEngine() }
         }
+    }
+
+    /** Setup's download of the Gemma file finished: load the on-phone model from it. */
+    private fun onModelFile(f: File) {
+        flow.note("Model: the Gemma file finished downloading (${f.length() / (1024 * 1024)} MB); loading it")
+        if (!CloudEngine.enabled(act)) switchEngine()
     }
 
     private fun switchEngine() {
@@ -679,10 +810,28 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         s.settings = s.settings.copy(cloud = CloudEngine.enabled(act), modelLine = line)
     }
 
+    /**
+     * "Read my messages aloud" (notify/MessageReader): off by default; on needs
+     * Android's notification access too, which opens with the guide (pointer on
+     * Bharosa's switch, once the accessibility service is on).
+     */
     override fun setReadAloud(on: Boolean) {
-        // Stored for the message reader another part builds (key "read_aloud" in the "ui" preferences).
-        prefs().edit().putBoolean("read_aloud", on).apply()
+        val mr = app.bharosa.notify.MessageReader
+        mr.setEnabled(act, on)
         s.settings = s.settings.copy(readAloud = on)
+        if (!on) {
+            app.bharosa.voice.StopBus.stop("settings")
+            flow.note("Read messages aloud: turned off")
+            tell(ScreenWords.READ_MESSAGES_STOPPED.now())
+            return
+        }
+        val access = mr.hasAccess(act)
+        flow.note("Read messages aloud: turned on" + if (access) "" else "; asking for notification access")
+        if (access) { tell(app.bharosa.core.notify.ReadAloud.TURNED_ON.now()); return }
+        tell(ScreenWords.READ_MESSAGES_ACCESS.now())
+        val step = app.bharosa.core.setup.PlanStep.NOTIFICATION_LISTENER
+        if (step.perm !in app.bharosa.setup.PhoneProbe.unavailable(act)) setup.guideOne(step.name, lang.tag)
+        else if (!open(mr.accessSettings(act))) open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     }
 
     override fun setShowDetails(on: Boolean) {
@@ -695,8 +844,15 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         return false
     }
 
+    /** The side key opens the default digital assistant: Android's "Assist & voice input" page, else Default apps. */
     override fun openAssistantSettings() {
-        open(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS), Intent(Settings.ACTION_VOICE_INPUT_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+        open(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS), Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+    }
+
+    /** The launcher's own "add widget" confirm; launchers that can't get the steps said and shown. */
+    override fun pinWidget() {
+        if (app.bharosa.entry.BharosaWidget.pin(act)) flow.note("Widget: asked the launcher to add Ask Bharosa to the home screen")
+        else tell(ScreenWords.WIDGET_HELP.now())
     }
 
     /** Android 13+ asks to add the Ask Bharosa tile in one tap; older phones get the steps said and shown. */
@@ -712,34 +868,55 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         tell(ScreenWords.TILE_HELP.now())
     }
 
-    override fun openBubbleSettings() { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+    /** The floating mic lives in the accessibility service: guided on when it is off, else its Settings page. */
+    override fun openBubbleSettings() {
+        val step = app.bharosa.core.setup.PlanStep.ACCESSIBILITY
+        if (!app.bharosa.access.BharosaAccess.enabledInSettings(act)) setup.guideOne(step.name, lang.tag)
+        else open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
 
-    override fun rerunSetup() { s.setupStep = SetupStep.PERMISSIONS; refreshSetup(); s.route = Routes.SETUP }
+    override fun rerunSetup() { s.route = Routes.SETUP; setupGo(SetupStep.PERMISSIONS) }
 
     // ---- setup and trusted people ---------------------------------------------------------
 
     private fun refreshSetup() {
         s.permissions = setup.permissions()
         s.downloads = setup.downloads(lang.tag)
+        s.guide = setup.current()
+        s.downloadsStarted = setup.downloadsStarted
+    }
+
+    /** The guide moved on by itself (a permission came on, the downloads settled): the screen follows one step on. */
+    private fun onSetupChanged() {
+        refreshSetup()
+        val g = setup.step() ?: return
+        val on = s.setupStep
+        if ((on == SetupStep.PERMISSIONS || on == SetupStep.DOWNLOADS) && g.ordinal == on.ordinal + 1) { s.setupStep = g; refreshSetup() }
     }
 
     override fun guide(key: String) = setup.guide(key)
     override fun startDownload(key: String) = setup.startDownload(key)
+    override fun guidePrimary() = setup.primary()
+    override fun guideAgain() = setup.again()
+    override fun guideSkip() = setup.skip()
+
     override fun setupGo(step: SetupStep) {
         s.setupStep = step
+        // The guide says the permissions and downloads steps itself (one voice at a time).
+        setup.enter(step, lang.tag)
         refreshSetup()
         val say = when (step) {
             SetupStep.LANGUAGE -> ScreenWords.CHOOSE_LANGUAGE
-            SetupStep.PERMISSIONS -> ScreenWords.ALLOW_WHY
-            SetupStep.DOWNLOADS -> ScreenWords.DOWNLOADS_WHY
+            SetupStep.PERMISSIONS, SetupStep.DOWNLOADS -> null
             SetupStep.TRUSTED -> ScreenWords.TRUSTED_WHY
             SetupStep.DONE -> ScreenWords.READY_WHY
         }
-        tell(say.now())
+        say?.let { tell(it.now()) }
     }
 
     override fun finishSetup() {
         setup.finish()
+        flow.note("Setup finished")
         FirstRun.markDone(act)    // the old screen skips its own first run too
         s.setupDone = true
         s.route = Routes.HOME
@@ -759,6 +936,5 @@ class Session(private val act: Activity, private val s: UiStore) : UiActions {
         const val REQ_SPEECH_APP = 102
         const val REQ_PICK_MODEL = 141
         const val REQ_PICK_PHOTO = 142
-        const val REQ_CONTACT = 143
     }
 }
