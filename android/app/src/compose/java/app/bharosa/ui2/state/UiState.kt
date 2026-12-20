@@ -41,6 +41,8 @@ data class ResultCard(
     val photo: ImageBitmap?,
     val fromScreen: Boolean,
     val verdict: Verdict,
+    /** A shared recording (voice note, call recording or video); [quoted] is then the words that came with it. */
+    val recording: app.bharosa.core.check.MediaKind? = null,
 )
 
 /**

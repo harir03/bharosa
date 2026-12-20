@@ -373,10 +373,16 @@ class TrustedAdapter(private val act: Activity, private val langTag: () -> Strin
 
     /** What the message is about: the words checked, or the picture (sent along on WhatsApp). Null when nothing was read. */
     private fun what(c: CheckOutcome): AskTrusted.What? = when (val k = c.checked) {
-        is Checked.Message -> AskTrusted.What.Text(k.text, c.scam, c.atMillis)
+        // A screen check's screenshot goes along where core ScreenPicture allowed it (c.screenshot).
+        is Checked.Message -> AskTrusted.What.Text(k.text, c.scam, c.atMillis, c.screenshot)
         // A picture goes along up to 8 MB (it is saved once for WhatsApp to read); a bigger one is described instead.
         is Checked.Photo -> AskTrusted.What.Photo(k.bytes?.takeIf { it.size <= MAX_ASK_PHOTO_BYTES }, c.photo, c.atMillis)
-        Checked.Nothing -> if (c.about == TrustedAsk.About.AI_PHOTO && c.photo != null) AskTrusted.What.Photo(null, c.photo, c.atMillis) else null
+        // The recording's own copy goes along (up to 64 MB); else the words go and Bharosa says why.
+        is Checked.Recording -> c.recording?.let { AskTrusted.What.Recording(k.kind, it, k.file, c.atMillis) }
+        Checked.Nothing -> when {
+            c.about == TrustedAsk.About.AI_PHOTO && (c.photo != null || c.screenshot != null) -> AskTrusted.What.Photo(null, c.photo, c.atMillis, c.screenshot)
+            else -> null
+        }
     }
 
     override fun observe(onChange: () -> Unit): Unsubscribe = listeners.add(onChange)
@@ -413,7 +419,28 @@ class CheckAdapter(
         about = if (v.ask == ScreenAsk.AI_IMAGE) TrustedAsk.About.AI_PHOTO else TrustedAsk.About.SCAM,
         checked = v.text?.let { Checked.Message(it, fromScreen = true) } ?: Checked.Nothing,
         verdict = CheckVerdict.of(v), spoken = v.say, scam = v.scam, photo = v.labels,
+        // In memory only, for 15 minutes (ScreenPicture.Kept), and only from a screen ScreenPicture allowed.
+        screenshot = v.picture?.let { app.bharosa.core.trusted.ScreenPicture.Kept(it, System.currentTimeMillis()) },
     )
+
+    /**
+     * A shared voice note, call recording or video (20 Dec): copied into Bharosa's cache
+     * and checked off the main thread (trusted/SharedMedia); [done] on the main thread.
+     * Null result: the address could not be opened.
+     */
+    fun checkRecording(uri: android.net.Uri, mime: String, kind: app.bharosa.core.check.MediaKind, caption: String?, done: (CheckOutcome?) -> Unit) {
+        Thread {
+            val read = try { app.bharosa.trusted.SharedMedia.read(act, uri, mime, kind, caption) } catch (_: Exception) { null }
+            main.post {
+                if (act.isDestroyed) return@post
+                if (read == null) { note("Recording check: could not open the shared recording"); done(null); return@post }
+                note(read.result.readout + " · read on this phone")
+                val r = read.result
+                done(CheckOutcome(TrustedAsk.About.RECORDING, Checked.Recording(kind, r.caption, read.file, mime), CheckVerdict.of(r),
+                    app.bharosa.core.check.RecordingCheck.words(r), scam = r.scam, recording = r, atMillis = read.atMillis))
+            }
+        }.start()
+    }
 
     override fun checkText(text: String, fromScreen: Boolean, done: (CheckOutcome) -> Unit) {
         val rules = ScamCheck.check(text)
