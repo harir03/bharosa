@@ -293,6 +293,18 @@ private val frames = listOf(
     },
     Frame_("47-settings-voice-en", "en-IN", Tab.SETTINGS, { s -> VoiceScreen(s, noop) {} }, height = 1240) { voiceStep(); voice = voice.copy(chosen = "b_female", pace = SpeechPace.SLOWER, playing = null) },
     Frame_("48-setup-voice-big-text-hi", "hi-IN", null, { s -> SetupScreen(s, noop) }, fontScale = 1.3f, height = 1500) { voiceStep() },
+    // ---- English set for the UI document (20 Dec) ----
+    Frame_("49-listening-en", "en-IN", Tab.HOME, home) { phase = Phase.LISTENING; live = "My phone is not ringing"; level = 0.7f },
+    Frame_("50-setup-permissions-en", "en-IN", null, { s -> SetupScreen(s, noop) }) { permissionsCalendar() },
+    Frame_("51-setup-downloads-en", "en-IN", null, { s -> SetupScreen(s, noop) }) { downloadsRunning() },
+    Frame_("52-ai-result-en", "en-IN", Tab.HOME, home) {
+        result = ResultCard(TrustedAsk.About.AI_PHOTO, null, null, true, CheckVerdict.of(AiCheck.Result(AiCheck.Verdict.MADE_BY_AI, null, listOf("trainedAlgorithmicMedia"))))
+    },
+    Frame_("53-working-en", "en-IN", Tab.HOME, home) {
+        phase = Phase.WORKING; live = "My phone is not ringing"
+        caption = "Looking at sound settings…"; speaking = true
+    },
+    Frame_("54-settings-en", "en-IN", Tab.SETTINGS, { s -> SettingsTab(s, noop) {} }),
 )
 
 fun main(args: Array<String>) {
