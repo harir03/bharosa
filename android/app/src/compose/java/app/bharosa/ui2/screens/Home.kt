@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -79,7 +81,10 @@ fun HomeTab(s: UiStore, a: UiActions) {
 fun MicCaption(s: UiStore, a: UiActions) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         val listening = s.phase == Phase.LISTENING
-        Text((if (listening) ScreenWords.TAP_TO_STOP else ScreenWords.TAP_TO_SPEAK).t(), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+        // While Bharosa talks or reads, the mic stops it first: say so, in white so it is seen.
+        val line = when { listening -> ScreenWords.TAP_TO_STOP; s.speaking -> ScreenWords.TAP_TO_INTERRUPT; else -> ScreenWords.TAP_TO_SPEAK }
+        Text(line.t(), style = MaterialTheme.typography.bodyMedium, color = if (s.speaking && !listening) Ink.Text else Ink.Muted,
+            modifier = Modifier.weight(1f, fill = false))
         Spacer(Modifier.width(8.dp))
         LanguageChip(s.lang) { a.chooseLang(it) }
     }
@@ -102,7 +107,7 @@ private fun IdleBody(s: UiStore, a: UiActions) = Body {
     s.hint?.let { Spacer(Modifier.height(12.dp)); HintBox(it) }
     if (s.caption.isNotBlank() && s.hint == null) {
         Spacer(Modifier.height(12.dp))
-        Text(s.caption, style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        SaidLine(s.caption, s.speaking)
     }
     Spacer(Modifier.height(24.dp))
     Eyebrow(ScreenWords.OFTEN_ASKED.t())
@@ -110,6 +115,28 @@ private fun IdleBody(s: UiStore, a: UiActions) = Body {
     Often(ScreenWords.OFTEN_CALLS, ScreenWords.FIX_MY_PHONE) { a.task("CALLS_SILENT") }
     Often(ScreenWords.OFTEN_SCAM, ScreenWords.CHECK_MY_SCREEN) { a.task("SCAM_CHECK") }
     Often(ScreenWords.OFTEN_AI, ScreenWords.CHECK_MY_SCREEN) { a.task("AI_CHECK") }
+}
+
+/**
+ * The line Bharosa said last. While it is being said (or read aloud), a speaker
+ * and "Bharosa is speaking" sit over it, so it is clear the mic will stop it.
+ */
+@Composable
+private fun SaidLine(text: String, speaking: Boolean) {
+    Column(
+        Modifier.fillMaxWidth().clip(Radius).background(Ink.Raised.copy(alpha = 0.92f)).border(1.dp, if (speaking) Ink.Edge else Ink.Line, Radius).padding(14.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    ) {
+        if (speaking) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Glyph(Ico.SPEAKER, Ink.Text, 20.dp)
+                Spacer(Modifier.width(8.dp))
+                Eyebrow(ScreenWords.SPEAKING.t(), color = Ink.Text)
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+        Text(text, style = MaterialTheme.typography.titleMedium, color = Ink.Text)
+    }
 }
 
 @Composable
@@ -143,7 +170,10 @@ private fun ListeningBody(s: UiStore) {
         s.liveEnglish?.takeIf { !s.lang.startsWith("en") }?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Muted) }
         if (s.caption.isNotBlank() && s.phase != Phase.LISTENING) {
             Spacer(Modifier.height(28.dp))
-            Eyebrow("Bharosa")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (s.speaking) { Glyph(Ico.SPEAKER, Ink.Text, 20.dp); Spacer(Modifier.width(8.dp)) }
+                Eyebrow(if (s.speaking) ScreenWords.SPEAKING.t() else "Bharosa", color = if (s.speaking) Ink.Text else Ink.Muted)
+            }
             Spacer(Modifier.height(8.dp))
             Text(s.caption, style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
@@ -164,13 +194,14 @@ private fun AskBody(ask: AskCard, a: UiActions) = Body {
             Modifier.fillMaxWidth().clip(Radius).background(Ink.Raised.copy(alpha = 0.92f)).border(1.dp, Ink.Line, Radius).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Eyebrow(ScreenWords.WILL_CHANGE.t(), modifier = Modifier.width(110.dp))
-            Text(change, style = MaterialTheme.typography.titleMedium, color = Ink.Text)
+            Eyebrow(ScreenWords.WILL_CHANGE.t(), modifier = Modifier.width(120.dp))
+            Text(change, style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Glyph(Ico.UNDO, Ink.Muted, 20.dp)
+    Row(verticalAlignment = Alignment.Top) {
+        // Top-aligned: with big text the note wraps, and the icon stays by its first line.
+        Glyph(Ico.UNDO, Ink.Muted, 20.dp, Modifier.padding(top = 3.dp))
         Spacer(Modifier.width(10.dp))
         Text((if (ask.canUndo) ScreenWords.UNDO_NOTE else ScreenWords.NO_UNDO_NOTE).t(), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
     }
@@ -179,7 +210,8 @@ private fun AskBody(ask: AskCard, a: UiActions) = Body {
     Spacer(Modifier.height(12.dp))
     ToneButton(ScreenWords.NO_LEAVE_IT, Tone.BAD, Ico.CLOSE, onClick = { a.no() })
     Spacer(Modifier.height(12.dp))
-    Text(ScreenWords.SAY_YES.t(), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+    // "You can also say yes or no": body size, it is how most people will answer.
+    Text(ScreenWords.SAY_YES.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted)
 }
 
 @Composable
@@ -198,6 +230,8 @@ private fun DoneBody(d: DoneCard, showDetails: Boolean, a: UiActions) = Body {
         val label = ScreenWords.DETAILS.t()
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(Radius).clickable(role = Role.Button) { open = !open }
+                // TalkBack says "expanded" / "collapsed".
+                .semantics { if (open) collapse { open = false; true } else expand { open = true; true } }
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -212,9 +246,9 @@ private fun DoneBody(d: DoneCard, showDetails: Boolean, a: UiActions) = Body {
 @Composable
 fun Readout(rows: List<app.bharosa.core.ui.TaskDetails.Row>) {
     Column(Modifier.fillMaxWidth().clip(Radius).background(Ink.Raised).border(1.dp, Ink.Line, Radius).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (r in rows) Row(verticalAlignment = Alignment.CenterVertically) {
+        for (r in rows) Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
             Eyebrow(r.label, modifier = Modifier.width(132.dp))
-            Text(r.value, style = MaterialTheme.typography.bodyMedium, color = Ink.Text)
+            Text(r.value, style = MaterialTheme.typography.bodyMedium, color = Ink.Text, modifier = Modifier.weight(1f))
         }
     }
 }

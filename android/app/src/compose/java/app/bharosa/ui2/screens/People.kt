@@ -28,7 +28,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.bharosa.core.flow.Words
@@ -71,6 +77,17 @@ fun TrustedList(s: UiStore, a: UiActions) {
     Spacer(Modifier.height(12.dp))
     Text(ScreenWords.TRUSTED_WHY.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted)
     Spacer(Modifier.height(16.dp))
+    if (s.trusted.isEmpty()) {
+        // Empty: say who to add, so the screen is not a lone button.
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(Radius).border(1.dp, Ink.Line, Radius).padding(16.dp).semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Glyph(Ico.PEOPLE, Ink.Muted, 28.dp)
+            Spacer(Modifier.width(14.dp))
+            Text(ScreenWords.NO_TRUSTED_YET.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Text, modifier = Modifier.weight(1f))
+        }
+    }
     s.trusted.forEachIndexed { i, p -> PersonRow(p, first = i == 0, last = i == s.trusted.lastIndex, a) }
     Spacer(Modifier.height(6.dp))
     SecondaryButton(ScreenWords.ADD_FROM_CONTACTS.t(), onClick = { a.addTrusted() }, icon = Ico.ADD_PERSON)
@@ -86,7 +103,7 @@ private fun PersonRow(p: TrustedPerson, first: Boolean, last: Boolean, a: UiActi
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(p.name)
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
                 Text(p.name, style = MaterialTheme.typography.titleMedium, color = Ink.Text)
                 Text(listOfNotNull(p.relation, p.channel.label()).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
             }
@@ -107,20 +124,22 @@ private fun PersonRow(p: TrustedPerson, first: Boolean, last: Boolean, a: UiActi
  */
 @Composable
 fun ResultSheet(s: UiStore, r: ResultCard, a: UiActions) {
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.BottomCenter) {
+    val scam = r.about == TrustedAsk.About.SCAM
+    val title = (if (scam) ScreenWords.SCAM_CHECK else ScreenWords.PHOTO_CHECK).t()
+    // The dimmed screen behind takes the taps (they went through to Home before), and closes nothing by accident.
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.BottomCenter) {
         Column(
-            Modifier.fillMaxWidth().heightIn(max = 760.dp).clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(Ink.Page)
+            Modifier.fillMaxWidth().heightIn(max = 760.dp).semantics { paneTitle = title }.clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(Ink.Page)
                 .border(1.dp, Ink.Line2, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp),
         ) {
             Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.width(40.dp).height(4.dp).clip(CircleShape).background(Ink.Line2))
             }
-            val scam = r.about == TrustedAsk.About.SCAM
             Row(verticalAlignment = Alignment.CenterVertically) {
                 app.bharosa.ui2.kit.Mark()
                 Spacer(Modifier.width(10.dp))
-                Text((if (scam) ScreenWords.SCAM_CHECK else ScreenWords.PHOTO_CHECK).t(), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.weight(1f))
+                Text(title, style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.weight(1f).semantics { heading() })
                 Tag(if (r.fromScreen) "FROM SCREEN" else "SHARED")
             }
             Spacer(Modifier.height(14.dp))
@@ -138,7 +157,8 @@ fun ResultSheet(s: UiStore, r: ResultCard, a: UiActions) {
                 else Box(m.background(Brush.linearGradient(listOf(Color(0xFFD9A46B), Color(0xFF7A5C8E), Color(0xFF2F4A6E)))).semantics { contentDescription = photoLabel })
                 Spacer(Modifier.height(14.dp))
             }
-            VerdictBox(r.verdict)
+            // The verdict is read out as the sheet opens.
+            VerdictBox(r.verdict, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Spacer(Modifier.height(12.dp))
             Text(ScreenWords.NOT_SURE_ASK.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted)
             Spacer(Modifier.height(16.dp))

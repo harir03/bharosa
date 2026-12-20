@@ -29,6 +29,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -95,8 +99,15 @@ private fun TaskButton(t: TaskItem, onClick: () -> Unit) {
 fun DidTab(s: UiStore, a: UiActions) = Page(ScreenWords.WHAT_I_DID.t()) {
     Spacer(Modifier.height(8.dp))
     if (s.feed.isEmpty()) {
-        Spacer(Modifier.height(24.dp))
-        Text(ScreenWords.NOTHING_YET.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted)
+        // Empty: a quiet card that says what will appear here, and the way to start.
+        Spacer(Modifier.height(16.dp))
+        Column(Modifier.fillMaxWidth().clip(Radius).border(1.dp, Ink.Line, Radius).padding(20.dp).semantics(mergeDescendants = true) {}) {
+            Glyph(Ico.HISTORY, Ink.Muted, 28.dp)
+            Spacer(Modifier.height(12.dp))
+            Text(ScreenWords.NOTHING_YET.t(), style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
+            Spacer(Modifier.height(6.dp))
+            Text(ScreenWords.PRESS_MIC.t(), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+        }
     }
     val clock = SimpleDateFormat("d MMM, HH:mm", Locale.US)
     for (e in s.feed) FeedRow(e, clock.format(Date(e.atMillis)), a)
@@ -105,12 +116,15 @@ fun DidTab(s: UiStore, a: UiActions) = Page(ScreenWords.WHAT_I_DID.t()) {
 @Composable
 private fun FeedRow(e: FeedEntry, time: String, a: UiActions) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        // Title, time, result and what was heard read as one item; Undo and Open stay their own buttons.
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(e.title.t(), style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.weight(1f))
             Eyebrow(time)
         }
         Text(e.status.t(), style = MaterialTheme.typography.bodyMedium, color = if (e.changed) Ink.Green else Ink.Muted)
         e.heard?.let { Text("\u201C$it\u201D", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted) }
+        }
         if (e.canUndo || e.canOpen) {
             Spacer(Modifier.height(8.dp))
             Row {
@@ -148,7 +162,8 @@ fun SettingsTab(s: UiStore, a: UiActions, openTrusted: () -> Unit) = Page(Screen
     SwitchRow(ScreenWords.READ_ALOUD.t(), s.settings.readAloud, { a.setReadAloud(it) }, lead = Ico.SPEAKER)
     RowCard(ScreenWords.TRUSTED_PEOPLE.t(), sub = s.trusted.joinToString(", ") { it.name }.takeIf { it.isNotBlank() }, lead = Ico.PEOPLE, onClick = openTrusted, modifier = Modifier.padding(vertical = 8.dp))
     var ways by rememberSaveable { mutableStateOf(false) }
-    RowCard(ScreenWords.WAYS_TO_OPEN.t(), lead = Ico.MIC, trail = if (ways) Ico.UP else Ico.DOWN, onClick = { ways = !ways })
+    RowCard(ScreenWords.WAYS_TO_OPEN.t(), lead = Ico.MIC, trail = if (ways) Ico.UP else Ico.DOWN, onClick = { ways = !ways },
+        modifier = Modifier.semantics { if (ways) collapse { ways = false; true } else expand { ways = true; true } })
     if (ways) Column(Modifier.padding(start = 12.dp, top = 8.dp)) {
         RowCard(ScreenWords.WAY_SIDE_KEY.t(), onClick = { a.openAssistantSettings() }, trail = Ico.OPEN, modifier = Modifier.padding(bottom = 8.dp))
         RowCard(ScreenWords.WAY_TILE.t(), onClick = { a.openTileHelp() }, trail = Ico.OPEN, modifier = Modifier.padding(bottom = 8.dp))
@@ -166,7 +181,7 @@ fun LangButton(label: String, chosen: Boolean, modifier: Modifier = Modifier, on
     OutlinedButton(
         onClick = onClick, shape = Radius,
         modifier = modifier.fillMaxWidth().heightIn(min = Size.Target).semantics { selected = chosen },
-        border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) Ink.White else Ink.Line2),
+        border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) Ink.White else Ink.Edge),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = if (chosen) Ink.Raised2 else Color.Transparent, contentColor = Ink.Text),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
     ) {
