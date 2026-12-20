@@ -1,5 +1,44 @@
 # Bharosa test report
 
+## 20 Dec APK (`remake/apktest` on `build/remake` `ca45487`), first real-SDK test pass
+
+Android SDK 36 / build-tools 36.0.0 present, no emulator (no KVM). Everything below was run here; nothing ran on a phone.
+
+### Commands and results
+- `gradle :core:test :app:assembleDebug :app:testDebugUnitTest -ProbolectricDir=<dir>`: passes. core 878 tests (4 skipped), app Robolectric 22 tests, 0 failures.
+- `-ProbolectricDir` (new, test-only, in `app/build.gradle.kts`): this machine's proxy refuses the redirect Maven Central uses for its large files, so the instrumented `android-all` jar and `nativeruntime-dist-compat` cannot be downloaded. With the property, Robolectric runs offline from a folder holding `android-all-16-robolectric-13921718-2.jar` (already in the Gradle cache), instruments it itself, uses legacy SQLite, and the native-runtime jar is left off the test classpath. Without the property (a laptop with normal internet) nothing changes. `:app:lintDebug` also resolves the test classpath, so it needs the same property here.
+- `:app:lintDebug`: 6 errors before, **0 errors** after; 88 warnings and 1 hint remain (list below).
+
+### Robolectric: first run ever of app/src/test
+- 16 existing tests: 15 passed at once. `UiTest.typedRequestRunsTheFlowAndWritesTheLog` failed: cloud AI is on by default since 20 Dec, so the typed "torch" request went to the cloud engine (and tried the network) instead of the keyword path, and the yes row never showed. **Outdated test**, updated to the intended behaviour: the UI tests turn cloud AI off in `@Before`, as the model screen would, and no unit test uses the internet.
+- All tests moved from `sdk = [35]` to `[36]` (the target SDK, and the only runtime available offline here).
+- New `SmokeTest` (6 tests, all pass): ComposeMainActivity reaches RESUMED on first run and after it, with a side-key ASSIST intent and with shared text; MainActivity resumes; BharosaAccess and MessageReader services create and destroy without a crash. Robolectric has no TTS engine, mic or system binding, so this proves start-up only.
+
+### Lint errors fixed (main code)
+| Where | Problem | Fix |
+|---|---|---|
+| access/FieldWriter.kt | `ACTION_IME_ENTER` is API 30; minSdk is 29, so on Android 10 a search-box fill would crash with NoSuchFieldError (**real bug**) | press it only on API 30+; on Android 10 the text is filled and the person presses search |
+| voice/SherpaSpeechIn.kt | AudioRecord opened without a permission check | check RECORD_AUDIO first; the caller already logs and answers "nothing recorded" |
+| src/compose/AndroidManifest.xml | overlay's MainActivity element had no `exported` (merged value was already true) | states `android:exported="true"` |
+| ui2/app/ComposeMainActivity.kt | RestrictedApi on `super.dispatchKeyEvent` (androidx.core marks it library-internal) | false alarm for an override; suppressed with a note |
+
+### Lint warnings left (not fixed, judged harmless or by design)
+UseKtx 42, DrawAllocation 8 (overlay/bubble/sheet `onDraw`; small objects, worth tidying), GradleDependency 7 (newer androidx needs compileSdk 37 / AGP 9.1, see build file), Recycle 6 (all are Kotlin `?.use {}` or a started animator; lint false alarms), ObsoleteSdkInt 6, UnusedAttribute 4 (widget and accessibility attributes for API 30/31, ignored on 29), DiscouragedApi 3 + LockedOrientationActivity 2 (portrait lock is deliberate; `getIdentifier` in the widget), UnusedResources 2 (colors `blueprint`, `cyan`), SelectedPhotoAccess 1 (Android 14 partial photo access not handled; READ_MEDIA_VIDEO only counts old videos), DataExtractionRules 1 (allowBackup is false, so moot), BatteryLife 1 (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: a Play Store policy question, fine for a sideloaded APK), ExifInterface 1, ApplySharedPref 1, WrongCommentType 1 (vendored speech code), UseCompoundDrawables 1, ModifierParameter 1, AutoboxingStateCreation 1.
+Lint cannot read the LiteRT-LM classes (Java 25 class files, "Unsupported class file major version 69"); it skips them, not an error.
+
+### APK audit (`app-debug.apk`, 94.3 MB, debug-signed)
+- `aapt2 dump badging`: package app.bharosa 0.1-round2, **minSdk 29, targetSdk 36**, exactly **one launcher**: `app.bharosa.ui2.app.ComposeMainActivity`.
+- Merged manifest: ASSIST, VOICE_COMMAND and both SEND filters (text/plain, image/*) are on ComposeMainActivity; the ReadAloud alias targets it; MainActivity is exported with no filters (reachable by name only; its extras need Bharosa's token).
+- Every activity, alias target, service, receiver and provider (11) has its class in the dex (dexdump over 28 dex files, 22,340 classes), as do the voice-interaction session and recognition services named in `voice_interaction_service.xml` and the three androidx startup initializers.
+- Exported components and their guards: MessageReader BIND_NOTIFICATION_LISTENER_SERVICE, AskTile BIND_QUICK_SETTINGS_TILE, BharosaAssist and BharosaSessionService BIND_VOICE_INTERACTION, BharosaAccess BIND_ACCESSIBILITY_SERVICE, profile receiver DUMP. Without a permission: the widget receiver (only the protected APPWIDGET_UPDATE broadcast) and BharosaRecognition (a RecognitionService must be open to other apps; it only forwards to the phone's own recognizer, and Android checks the caller's RECORD_AUDIO).
+- Permissions: 18 declared plus androidx's own DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION; INTERNET is present (cloud AI, labelled).
+- Fonts: Geist regular, medium, semibold and mono in res/font; licence texts in assets/licences. Lucide: all 32 icons the UI names (looked up by name) exist; the library ships all 3,330 drawables (0.8 MB).
+- Size (compressed): dex 39.2 MB (debug, not minified: Compose about 10k classes, Kotlin 4.6k, Bharosa 1.5k), lib/x86_64 29.6 MB, lib/arm64-v8a 23.3 MB, Lucide 0.8 MB, resources 0.7 MB, fonts 0.25 MB. Native libraries are LiteRT-LM (`liblitertlm_jni`, `libLiteRt`, `libLiteRtClGlAccelerator`, `liblitert_jni`), JNA `libjnidispatch` and androidx graphics path. **x86_64 is only for the emulator**: dropping it from a phone build saves about 30 MB; R8 with resource shrinking would cut most of the dex and unused Lucide drawables. No sherpa-onnx `.so` is in this APK (they come from the git-ignored models fetch), so on-phone sherpa speech reports "not available" in this build.
+
+### Open (not fixed here)
+- `:app:testDebugUnitTest` without `-ProbolectricDir` cannot download two large jars on this machine (proxy); on a normal laptop it should work as before.
+- Phone-only and untested: everything the smoke test cannot reach (TTS, mic, accessibility actions, notification reading, assistant sheet, widget, tile).
+
 ## Tester round 5 (2026-12-20), `remake/ttest` on `build/remake` `ba8854e`
 
 Scope: everything added since `edefbba` (the new fixes and tasks, trusted people, read aloud, the reader, side key / headset / shortcuts, onboarding plan and downloads, the screen check, core/ui). Run on the cloud computer: no device, no Android SDK, Google's Maven blocked. Nothing here ran on a phone.
