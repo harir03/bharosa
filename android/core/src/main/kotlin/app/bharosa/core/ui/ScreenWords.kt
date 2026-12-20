@@ -1,0 +1,162 @@
+package app.bharosa.core.ui
+
+import app.bharosa.core.flow.Words
+
+/**
+ * Every word on the new screens (app/src/compose, package app.bharosa.ui2), in
+ * English, Hindi and Telugu. Kept in core so a JVM test checks that no line is
+ * missing a language. Words(en, hi, te). Every Hindi and Telugu line: needs native check.
+ */
+object ScreenWords {
+    // Home
+    val GREETING = Words("Namaste", "नमस्ते", "నమస్తే")
+    val WHATS_WRONG = Words("What's wrong with your phone?", "आपके फ़ोन में क्या दिक्कत है?", "మీ ఫోన్‌లో ఏం సమస్య?")       // needs native check
+    val PRESS_MIC = Words(
+        "Press the mic and say it in your language.",
+        "माइक दबाइए और अपनी भाषा में बोलिए।",                                         // needs native check
+        "మైక్ నొక్కి మీ భాషలో చెప్పండి.")                                              // needs native check
+    val OFTEN_ASKED = Words("Often asked", "अक्सर पूछा गया", "తరచుగా అడిగేవి")                 // needs native check
+    val OFTEN_CALLS = Words("Calls are not ringing", "कॉल की घंटी नहीं बज रही", "కాల్ మోగట్లేదు")
+    val OFTEN_SCAM = Words("Is this message a scam?", "क्या यह मैसेज धोखा है?", "ఈ మెసేజ్ మోసమా?")                  // needs native check
+    val OFTEN_AI = Words("Is this photo real or AI?", "यह फ़ोटो असली है या AI?", "ఈ ఫోటో నిజమా, AI నా?")                // needs native check
+    val FIX_MY_PHONE = Words("Fix my phone", "मेरा फ़ोन ठीक करो", "నా ఫోన్ సరిచేయి")                            // needs native check
+    val EVERYDAY = Words("Everyday", "रोज़ के काम", "రోజువారీ పనులు")                                    // needs native check
+    val CHECK_MY_SCREEN = Words("Check my screen", "मेरी स्क्रीन जाँचो", "నా స్క్రీన్ చూడు")                    // needs native check
+    val TAP_TO_SPEAK = Words("Tap to speak", "बोलने के लिए दबाइए", "మాట్లాడటానికి నొక్కండి")                     // needs native check
+    val TAP_TO_STOP = Words("Tap to stop", "रोकने के लिए दबाइए", "ఆపడానికి నొక్కండి")                         // needs native check
+    val HOLD_TO_TALK = Words("Or hold while you talk", "या बोलते समय दबाए रखिए", "లేదా మాట్లాడేటప్పుడు నొక్కి ఉంచండి")  // needs native check
+    val MIC = Words("Speak to Bharosa", "भरोसा से बोलिए", "భరోసాతో మాట్లాడండి")                            // needs native check
+    val STOP = Words("Stop listening", "सुनना बंद करो", "వినడం ఆపు")                                     // needs native check
+    val LANGUAGE = Words("Language", "भाषा", "భాష")
+
+    // Bottom bar
+    val HOME = Words("Home", "होम", "హోమ్")
+    val ALL_TASKS = Words("All tasks", "सभी काम", "అన్ని పనులు")                                       // needs native check
+    val WHAT_I_DID = Words("What I did", "मैंने क्या किया", "నేను చేసినవి")                                // needs native check
+    val SETTINGS = Words("Settings", "सेटिंग", "సెట్టింగ్స్")
+
+    // Listening
+    val YOU_SAID = Words("You said", "आपने कहा", "మీరు చెప్పింది")                                     // needs native check
+    val LISTENING = Words("Listening…", "सुन रहा हूँ…", "వింటున్నాను…")                                // needs native check
+    val THINKING = Words("One moment…", "एक पल…", "ఒక్క క్షణం…")
+
+    // Ask before acting
+    val FOUND = Words("What I found", "मुझे क्या मिला", "నాకు దొరికింది")                                 // needs native check
+    val WILL_CHANGE = Words("Will change", "बदलेगा", "మారుతుంది")                                       // needs native check
+    val UNDO_NOTE = Words(
+        "You can undo this for 30 minutes.",
+        "आप इसे 30 मिनट तक वापस कर सकते हैं।",                                         // needs native check
+        "దీన్ని 30 నిమిషాల వరకు వెనక్కి తీసుకోవచ్చు.")                                     // needs native check
+    val NO_UNDO_NOTE = Words(
+        "This one cannot be undone by me.",
+        "इसे मैं वापस नहीं कर सकता।",                                                  // needs native check
+        "దీన్ని నేను వెనక్కి తీసుకోలేను.")                                                   // needs native check
+    val SAY_YES = Words(
+        "You can also say yes or no.",
+        "आप हाँ या नहीं बोल भी सकते हैं।",                                                // needs native check
+        "అవును లేదా వద్దు అని చెప్పవచ్చు కూడా.")                                              // needs native check
+    val YES_DO_IT = Words("Yes, do it", "हाँ, करो", "అవును, చెయ్యి")                                   // needs native check
+    val NO_LEAVE_IT = Words("No, leave it", "नहीं, रहने दो", "వద్దు, వదిలేయ్")                            // needs native check
+
+    // Done
+    val UNDO = Words("Undo", "वापस करो", "వెనక్కి")                                                 // needs native check
+    val DETAILS = Words("Details", "जानकारी", "వివరాలు")                                             // needs native check
+    val ANYTHING_ELSE = Words("Ask something else", "कुछ और पूछिए", "ఇంకేదైనా అడగండి")                     // needs native check
+
+    // What I did
+    val NOTHING_YET = Words(
+        "Nothing yet. What I change shows here.",
+        "अभी कुछ नहीं। मैं जो बदलूँगा वह यहाँ दिखेगा।",                                     // needs native check
+        "ఇంకా ఏమీ లేదు. నేను మార్చేది ఇక్కడ కనిపిస్తుంది.")                                    // needs native check
+    val OPEN = Words("Open", "खोलो", "తెరువు")
+
+    // Settings
+    val CLOUD_AI = Words("Cloud AI (uses internet)", "क्लाउड AI (इंटरनेट)", "క్లౌడ్ AI (ఇంటర్నెట్)")             // needs native check
+    val CLOUD_AI_WHY = Words(
+        "Google Gemini over the internet when there is no model on the phone. The scam check never uses it.",
+        "फ़ोन पर मॉडल न हो तो इंटरनेट से Google Gemini। धोखे की जाँच इसे कभी इस्तेमाल नहीं करती।",       // needs native check
+        "ఫోన్‌లో మోడల్ లేకపోతే ఇంటర్నెట్ ద్వారా Google Gemini. మోసం తనిఖీ దాన్ని ఎప్పుడూ వాడదు.")         // needs native check
+    val GEMMA_MODEL = Words("Gemma model on this phone", "इस फ़ोन पर जेम्मा मॉडल", "ఈ ఫోన్‌లో జెమ్మా మోడల్")        // needs native check
+    val GET_MODEL = Words("Get the model", "मॉडल लाइए", "మోడల్ తెచ్చుకోండి")                             // needs native check
+    val PICK_FILE = Words("Pick the file", "फ़ाइल चुनिए", "ఫైల్ ఎంచుకోండి")                               // needs native check
+    val READ_ALOUD = Words("Read my messages aloud", "मेरे मैसेज पढ़कर सुनाओ", "నా మెసేజులు చదివి వినిపించు")      // needs native check
+    val TRUSTED_PEOPLE = Words("Trusted people", "भरोसेमंद लोग", "నమ్మకమైన వాళ్ళు")                        // needs native check
+    val WAYS_TO_OPEN = Words("Ways to open Bharosa", "भरोसा खोलने के तरीके", "భరోసా తెరిచే మార్గాలు")          // needs native check
+    val WAY_SIDE_KEY = Words("Side key: make Bharosa the assistant", "साइड बटन: भरोसा को असिस्टेंट बनाइए", "సైడ్ బటన్: భరోసాను అసిస్టెంట్ చేయండి")  // needs native check
+    val WAY_TILE = Words("Quick Settings tile: Ask Bharosa", "क्विक सेटिंग टाइल: भरोसा से पूछो", "క్విక్ సెట్టింగ్స్ టైల్: భరోసాను అడుగు")     // needs native check
+    val WAY_BUBBLE = Words("Floating mic over other apps", "दूसरे ऐप पर तैरता माइक", "ఇతర యాప్‌లపై తేలే మైక్")          // needs native check
+    val PERMISSIONS = Words("Permissions: run setup again", "अनुमतियाँ: सेटअप फिर से", "అనుమతులు: సెటప్ మళ్ళీ")        // needs native check
+    val SHOW_DETAILS = Words("Show details after each task", "हर काम के बाद जानकारी दिखाओ", "ప్రతి పని తర్వాత వివరాలు చూపించు")  // needs native check
+    val SET_UP = Words("Set up", "सेट करो", "సెట్ చేయి")                                                // needs native check
+
+    // Setup
+    val SETUP = Words("Setup", "सेटअप", "సెటప్")
+    val CHOOSE_LANGUAGE = Words("Which language do you speak?", "आप कौन सी भाषा बोलते हैं?", "మీరు ఏ భాష మాట్లాడతారు?")   // needs native check
+    val ALLOW_TITLE = Words("Let Bharosa help", "भरोसा को मदद करने दीजिए", "భరోసాను సహాయం చేయనివ్వండి")           // needs native check
+    val ALLOW_WHY = Words(
+        "Each switch opens the right page. A pointer shows what to tap.",
+        "हर बटन सही पेज खोलता है। एक तीर दिखाता है कि क्या दबाना है।",                        // needs native check
+        "ప్రతి బటన్ సరైన పేజీ తెరుస్తుంది. ఏది నొక్కాలో ఒక గుర్తు చూపిస్తుంది.")                   // needs native check
+    val SHOW_ME = Words("Show me", "दिखाओ", "చూపించు")
+    val ALLOWED = Words("Allowed", "मिल गई", "ఇచ్చారు")                                              // needs native check
+    val OPTIONAL = Words("Optional", "ज़रूरी नहीं", "తప్పనిసరి కాదు")                                     // needs native check
+    val DOWNLOADS_TITLE = Words("Getting everything ready", "सब कुछ तैयार कर रहा हूँ", "అన్నీ సిద్ధం చేస్తున్నాను")    // needs native check
+    val DOWNLOADS_WHY = Words(
+        "Downloads once, so Bharosa works without waiting later.",
+        "एक बार डाउनलोड होता है, ताकि बाद में भरोसा बिना रुके चले।",                            // needs native check
+        "ఒక్కసారే డౌన్‌లోడ్ అవుతుంది, తర్వాత భరోసా ఆగకుండా పని చేస్తుంది.")                        // needs native check
+    val DOWNLOAD = Words("Download", "डाउनलोड", "డౌన్‌లోడ్")
+    val DONE_LABEL = Words("Done", "हो गया", "అయిపోయింది")
+    val TRUSTED_WHY = Words(
+        "Who should Bharosa ask when you're not sure something is real?",
+        "जब आपको किसी चीज़ पर शक हो, तो भरोसा किससे पूछे?",                                   // needs native check
+        "ఏదైనా నిజమో కాదో తెలియనప్పుడు భరోసా ఎవరిని అడగాలి?")                                   // needs native check
+    val ADD_FROM_CONTACTS = Words("Add from contacts", "कॉन्टैक्ट से जोड़ो", "కాంటాక్ట్స్ నుండి చేర్చు")          // needs native check
+    val THEY_WILL_GET = Words("They will get", "उन्हें यह मिलेगा", "వాళ్ళకు ఇది వస్తుంది")                      // needs native check
+    val FIRST = Words("First", "पहले", "మొదట")
+    val MOVE_UP = Words("Move up", "ऊपर करो", "పైకి జరుపు")                                           // needs native check
+    val MOVE_DOWN = Words("Move down", "नीचे करो", "కిందికి జరుపు")                                     // needs native check
+    val REMOVE = Words("Remove", "हटाओ", "తీసేయ్")                                                  // needs native check
+    val READY_TITLE = Words("All set", "सब तैयार है", "అంతా సిద్ధం")                                    // needs native check
+    val READY_WHY = Words(
+        "Press the mic and tell me what's wrong. I always ask before I change anything.",
+        "माइक दबाइए और बताइए क्या दिक्कत है। कुछ भी बदलने से पहले मैं हमेशा पूछता हूँ।",           // needs native check
+        "మైక్ నొక్కి సమస్య చెప్పండి. ఏదైనా మార్చే ముందు నేను ఎప్పుడూ అడుగుతాను.")                 // needs native check
+    val NEXT = Words("Next", "आगे", "తర్వాత")
+    val BACK = Words("Back", "पीछे", "వెనక్కి")
+    val SKIP = Words("Skip", "छोड़ो", "వదిలేయ్")
+    val START = Words("Start", "शुरू करो", "మొదలుపెట్టు")
+    val CONTINUE_WHEN_DONE = Words("Continue when done", "पूरा होने पर आगे", "అయ్యాక కొనసాగించు")             // needs native check
+    val STEP_OF = Words("Step %1\$d of %2\$d", "चरण %1\$d / %2\$d", "అడుగు %1\$d / %2\$d")                       // needs native check
+
+    // Result sheet
+    val SCAM_CHECK = Words("Scam check", "धोखे की जाँच", "మోసం తనిఖీ")                                   // needs native check
+    val PHOTO_CHECK = Words("Is this photo real?", "क्या यह फ़ोटो असली है?", "ఈ ఫోటో నిజమేనా?")                // needs native check
+    val MESSAGE_ON_SCREEN = Words("Message on your screen", "आपकी स्क्रीन पर मैसेज", "మీ స్క్రీన్ మీద మెసేజ్")      // needs native check
+    val LOOKS_LIKE_SCAM = Words("Looks like a scam", "धोखा लगता है", "మోసంలా ఉంది")                         // needs native check
+    val BE_CAREFUL = Words("Be careful", "सावधान रहिए", "జాగ్రత్తగా ఉండండి")                                // needs native check
+    val NO_SIGNS = Words("No scam signs found", "धोखे के निशान नहीं मिले", "మోసం గుర్తులు కనిపించలేదు")          // needs native check
+    val PROBABLY_AI = Words("Probably made by AI", "शायद AI से बना", "బహుశా AI తో చేసింది")                     // needs native check
+    val EDITED_AI = Words("Changed with AI", "AI से बदला गया", "AI తో మార్చారు")                               // needs native check
+    val NO_AI_LABEL = Words("No AI label found", "AI का निशान नहीं मिला", "AI గుర్తు కనిపించలేదు")               // needs native check
+    val CANT_CHECK = Words("I can't check this", "मैं इसे नहीं जाँच सकता", "దీన్ని నేను చూడలేను")                  // needs native check
+    val NOT_SURE_ASK = Words(
+        "Don't click or reply. Not sure? Ask someone you trust.",
+        "क्लिक या जवाब मत दीजिए। शक हो तो किसी भरोसेमंद से पूछिए।",                              // needs native check
+        "క్లిక్ చేయకండి, జవాబు ఇవ్వకండి. అనుమానం ఉంటే నమ్మకమైన వారిని అడగండి.")                     // needs native check
+    val STILL_ASK = Words(
+        "I can be wrong. If you have any doubt, ask someone you trust.",
+        "मुझसे गलती हो सकती है। ज़रा भी शक हो तो किसी भरोसेमंद से पूछिए।",                        // needs native check
+        "నేను తప్పు కావచ్చు. ఏ మాత్రం అనుమానం ఉన్నా నమ్మకమైన వారిని అడగండి.")                       // needs native check
+    val ASK_SOMEONE_ELSE = Words("Ask someone else", "किसी और से पूछो", "ఇంకెవరినైనా అడుగు")                   // needs native check
+    val ASK_SOMEONE = Words("Ask someone you trust", "किसी भरोसेमंद से पूछो", "నమ్మకమైన వారిని అడుగు")           // needs native check
+    val READ_TO_ME = Words("Read it to me", "पढ़कर सुनाओ", "చదివి వినిపించు")                                // needs native check
+    val CLOSE = Words("Close", "बंद करो", "మూసేయ్")
+    val SEND_NOTE = Words(
+        "I'll open the chat with the message ready. You press Send.",
+        "मैं मैसेज तैयार करके चैट खोलूँगा। भेजें आप दबाइए।",                                    // needs native check
+        "మెసేజ్ సిద్ధం చేసి చాట్ తెరుస్తాను. పంపు మీరే నొక్కండి.")                                 // needs native check
+
+    /** "Ask Ravi (son)", or "Ask Ravi" when no relation is saved. */
+    val ASK_NAMED = Words("Ask %s", "%s से पूछो", "%sని అడుగు")                                         // needs native check
+}
