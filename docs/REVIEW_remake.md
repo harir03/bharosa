@@ -112,3 +112,162 @@ Check after the fixes: `gradle -q :core:test :appcheck:compileKotlin :composeche
   read again on resume after Get voice; Setup's step order uses `entries`, and VOICE is never persisted by ordinal.
 - Saved choice: one local SharedPreferences line, escaped; bad input decodes to the defaults. Nothing new leaves the
   phone except as V5. Hindi and Telugu lines are marked "needs native check"; this review added none.
+
+## First SDK build: APK, lint, ca45487
+
+Reviewed 20 Dec by the review worker (remake/sreview), the first review with the Android SDK on the cloud computer
+(platform 36, build-tools 36.0.0). Scope: commit ca45487, the debug APK built from build/remake HEAD (ca45487),
+`:app:lintDebug`, and the open findings above against current code.
+
+**Verdict: PASS WITH FIXES.** ca45487 is correct and changes no behaviour a phone would see on Android 12 and older;
+on Android 13+ it opens the same page as before (see below). But the APK has one crash on Android 10 that lint now
+shows (N1), the accessibility step says the wrong thing on Android 13+ (N2), `:app:lint` is red (N3), and the
+"no INTERNET" claims and CI gate no longer match the APK (N4). None blocks a demo on an Android 13+ phone.
+
+Checks run here:
+
+```
+cd android && ./gradlew --no-daemon --max-workers=2 :core:test
+  BUILD SUCCESSFUL: 878 tests, 0 failures, 0 errors, 4 skipped
+./gradlew --no-daemon --max-workers=2 -I <init script: android.lint.ignoreTestSources = true> :app:lintDebug
+  Lint found errors: 6 errors, 88 warnings, 1 hint (app/src/main + app/src/compose; test sources not analysed)
+aapt2 dump badging / xmltree, apkanalyzer apk summary / download-size / dex packages, unzip -lv on the APK
+  bharosa-remake-debug.apk, 94,256,259 bytes, SHA-256 01869ee066fef9c8732c75e57972610db064e356c385b2d7ac59ebf79c03a4d3
+```
+
+Plain `:app:lintDebug` stops before lint here: `generateDebugUnitTestLintModel` needs Robolectric's
+`nativeruntime-dist-compat-1.0.20.jar`, which Maven Central redirects to gcp.mirrors.maven.org, a host this computer
+may not reach. Hence the init script; on the laptop plain `./gradlew :app:lint` analyses the tests too.
+Nothing was run on a phone; everything marked phone-only stays untested.
+
+### ca45487
+
+- **Compose pins.** The APK's META-INF versions confirm what resolved: compose ui/foundation 1.11.4, material3 1.4.0,
+  lifecycle 2.10.0, lifecycle-viewmodel-compose 2.10.0, navigation-compose 2.9.8, activity-compose 1.10.1,
+  androidx.core 1.16.0, kotlinx-coroutines 1.11.0. No API the screens use is missing (the build compiles). The
+  composecheck previews render with JetBrains Compose for desktop 1.5.12, so the real 1.11 / Material 3 1.4 look is
+  first seen on a phone.
+- **`onRequestPermissionsResult(…, Array<String>, …)`** matches ComponentActivity's Kotlin declaration. Correct.
+- **Accessibility page.** The commit is right that `Settings.ACTION_ACCESSIBILITY_DETAILS_SETTINGS` is not public:
+  `javap` on platforms/android-36/android.jar lists only `ACTION_ACCESSIBILITY_SETTINGS`, and
+  `Manifest.permission` has no `OPEN_ACCESSIBILITY_DETAILS_SETTINGS` (it compiled before only because android-all
+  holds hidden APIs). On a phone the old intent threw SecurityException, which `PermissionPages.open` caught before
+  falling back to `ACTION_ACCESSIBILITY_SETTINGS`. So the page that opens on Android 13+ is the same list as before;
+  the commit adds the AOSP highlight extras (`:settings:fragment_args_key` and the `:settings:show_fragment_args`
+  bundle, keyed by the service's flattened ComponentName, which is the key AOSP gives each service row). Phones whose
+  Settings ignore the extras just show the list. Phone-only, untested; the KDoc should say so (FACTORY rule 4).
+- **What is now untrue.** The core plan still treats Android 13+ as "Bharosa's own page" (N2): the picture guide, the
+  spoken line and the hint over Settings tell the person to turn on "Use Bharosa" at the top of the next page, which
+  is the list. The KDocs at OnboardingPlan.kt:14 and :128, OnboardingController.kt:44-45 and the message at
+  OnboardingPlanTest.kt:36 say the same. docs/FEATURE_CHECKLIST.md makes no such claim (rows 228 and 229 only say
+  "opens each page").
+
+### The APK
+
+| | |
+|---|---|
+| Package | app.bharosa 0.1-round2 (versionCode 1), minSdk 29, targetSdk 36, compileSdk 36 |
+| Flags | debuggable=true (debug build), allowBackup=false, dataExtractionRules excludes root, file, database, sharedpref and external from cloud backup and device transfer (aapt2 compiled it, so the "not checked by aapt" note in data_extraction_rules.xml can go), extractNativeLibs=false |
+| Permissions (19) | INTERNET, RECORD_AUDIO, ACCESS_NOTIFICATION_POLICY, MODIFY_AUDIO_SETTINGS, ACCESS_NETWORK_STATE, READ_MEDIA_VIDEO, READ_EXTERNAL_STORAGE (max 32), READ_CALENDAR, SET_ALARM, ACCESS_WIFI_STATE, BLUETOOTH_CONNECT, BLUETOOTH (max 30), READ_CONTACTS (once), VIBRATE, WRITE_SETTINGS, POST_NOTIFICATIONS, SYSTEM_ALERT_WINDOW, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, and androidx's signature-level DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION. All come from src/main; no library added one |
+| Exported | ComposeMainActivity (MAIN/LAUNCHER, ASSIST, VOICE_COMMAND, SEND text/plain and image/*), the ReadAloud alias (SEND text/plain, now on ComposeMainActivity), MainActivity (no filters, security O6), MessageReader (BIND_NOTIFICATION_LISTENER_SERVICE), AskTile (BIND_QUICK_SETTINGS_TILE), BharosaAssist and BharosaSessionService (BIND_VOICE_INTERACTION), BharosaAccess (BIND_ACCESSIBILITY_SERVICE), BharosaRecognition (no permission, as the assistant role needs), BharosaWidget (APPWIDGET_UPDATE, no permission: any app can make it redraw, nothing more; updateAppWidget is wrapped), androidx ProfileInstallReceiver (DUMP). InitializationProvider is not exported |
+| Queries | RecognitionService, TTS_SERVICE, MAIN/LAUNCHER, RECOGNIZE_SPEECH, IMAGE_CAPTURE; packages com.whatsapp, com.whatsapp.w4b, com.phonepe.app, com.google.android.youtube, org.telegram.messenger, com.google.android.apps.maps |
+| From LiteRT | about 30 `uses-native-library` vendor NPU and OpenCL libraries and `uses-feature android.hardware.npu`, all required=false, so no phone is excluded |
+
+**INTERNET claims** (Hari's "Add cloud, labelled"). They hold in code: CloudEngine is the only networking code
+(HttpURLConnection to the https endpoint in core CloudAi; no OkHttp, sockets or other java.net use in app or core);
+it is named "cloud AI, uses the internet" on the status line, the model screen and the readout, and counted
+(`netCalls`); the model screen turns it off (`CloudEngine.setEnabled`, Session.kt:832, MainActivity.kt:452); the scam
+check skips the model when it is the cloud (Session.kt:687, MainActivity.kt:817; ScreenCheck.kt:71, :85-86, and every
+caller passes `allowCloudImage = false`). Two things to know: it is on by default (CloudEngine.kt `enabled` defaults
+to true), and step tasks and the screen tour still send other apps' screen words to it (security O1, still open:
+StepRunner.kt:90, ExplainRunner.kt:67). The docs and CI that say "no INTERNET" are N4.
+
+**Native libraries per ABI** (stored uncompressed, page-aligned):
+
+| ABI | libLiteRt | libLiteRtClGlAccelerator | liblitertlm_jni | liblitert_jni | libjnidispatch (JNA) | libandroidx.graphics.path | Total |
+|---|---|---|---|---|---|---|---|
+| arm64-v8a | 8.66 MB | 4.22 MB | 10.01 MB | 0.24 MB | 0.18 MB | 0.01 MB | 23.31 MB |
+| x86_64 | 12.94 MB | 5.15 MB | 11.17 MB | 0.24 MB | 0.13 MB | 0.01 MB | 29.64 MB |
+
+No sherpa-onnx or ONNX Runtime library is in this APK (tools/models/out/jniLibs was not fetched here; ONNX Runtime
+is compileOnly). SherpaSpeechIn catches the UnsatisfiedLinkError, so the offline recognizer reports "not available"
+and Android's recognizer is used.
+
+**What makes it 94 MB** (`unzip -lv`, uncompressed bytes; apkanalyzer download size 37.8 MB):
+
+| Part | Size | Note |
+|---|---|---|
+| lib/ | 52.95 MB (56%) | x86_64 alone is 29.64 MB and only serves the emulator |
+| classes*.dex (28 files) | 39.15 MB (42%) | debug, no R8, stored uncompressed. Defined code by apkanalyzer: androidx 12.45 MB (Compose 9.75), kotlin 3.09 (kotlin-reflect 1.84), Guava 1.57, app.bharosa 1.47 (core 0.70, ui2 0.40), kotlinx 0.81, Gson 0.16, JNA 0.14 |
+| res/ | 2.78 MB (1.06 compressed) | 1,699 Lucide vector drawables (all of them, no resource shrinking), Geist fonts 0.53 MB |
+| resources.arsc, META-INF, manifest, assets | 0.83 MB | assets/licences holds Geist OFL and Lucide ISC only |
+
+**Licences in the APK.** Everything is Apache-2.0, MIT, ISC or OFL-1.1; nothing GPL. JNA ships both META-INF/AL2.0
+and META-INF/LGPL2.1; Bharosa uses it under Apache-2.0, as the notices say. Not in THIRD_PARTY_NOTICES.md but in the
+APK (all Apache-2.0, from the debugRuntimeClasspath): LiteRT 2.5.0 (`litert-api`, `litert-gpu`, `litert-ynnpack`:
+libLiteRt.so, libLiteRtClGlAccelerator.so, liblitert_jni.so), Guava 33.5.0-android with failureaccess, Gson 2.14.0,
+kotlin-reflect 2.4.0, kotlinx-coroutines 1.11.0, kotlinx-serialization, error_prone and j2objc annotations (N7).
+
+### Lint (`:app:lintDebug`, app module, test sources not analysed)
+
+6 errors, 88 warnings, 1 hint. Errors: NewApi 1, RestrictedApi 3, IntentFilterExportedReceiver 1, MissingPermission 1.
+Warnings: UseKtx 42, DrawAllocation 8, GradleDependency 7, Recycle 6, ObsoleteSdkInt 6, UnusedAttribute 4,
+DiscouragedApi 3, LockedOrientationActivity 2, UnusedResources 2, and one each of WrongCommentType, ApplySharedPref,
+ExifInterface, BatteryLife, SelectedPhotoAccess, ModifierParameter, DataExtractionRules, UseCompoundDrawables. Hint:
+AutoboxingStateCreation 1.
+
+Triage: NewApi is a real crash (N1). RestrictedApi and IntentFilterExportedReceiver are false positives in effect but
+fail the build (N3). MissingPermission (SherpaSpeechIn.kt:187, `AudioRecord` without a permission check) is handled:
+an unpermitted AudioRecord comes back uninitialised, which the code checks, and the caller catches. The six Recycle
+warnings are false positives (every cursor and stream is in Kotlin's `use {}`). BatteryLife (PhoneProbe.kt:108) is a
+Play Store policy question, not a bug. SelectedPhotoAccess: on Android 14+ "Select photos and videos" leaves
+READ_MEDIA_VIDEO denied, and PHONE_FULL then reports it can't read videos, which is graceful. UnusedAttribute is the
+widget and screenshot attributes on API 29-30, which the system ignores there. The rest is style or performance noise.
+
+### Findings
+
+| # | Severity | Where | Problem | Suggested fix |
+|---|---|---|---|---|
+| N1 | Medium-high (crash, Android 10) | app/access/FieldWriter.kt:41 | `AccessibilityAction.ACTION_IME_ENTER` is API 30; minSdk is 29 and the call is not guarded. On Android 10 a step task that searches ("open X and search Y", StepRunner.kt:157 `submit = true`) throws NoSuchFieldError. It is an Error and nothing on that path catches it, so the accessibility service, and with it the whole app process, crashes. The earlier "API levels guarded" check missed it; lint found it. | `if (submit && Build.VERSION.SDK_INT >= 30)`; on 29 leave the text written (or press a search button if the page has one). |
+| N2 | Medium | core/setup/OnboardingPlan.kt:264, :308-311; core/setup/PlanWords.kt:157-180 | On Android 13+ (`DETAILS_SDK`), the accessibility step's pictures leave out "Find Bharosa under Downloaded apps" and "Tap Bharosa", and the spoken line and the hint over Settings (the view's caption) say "On the next page, turn on 'Use Bharosa' at the top". The page is the accessibility list (since ca45487 by design; before it, by the SecurityException fallback), so an older person is told to look for a switch that is not there. Most phones in use are Android 13+. | Keep `DETAILS_SDK` for the restricted-settings help only; always use `accessPicture(false)` and `accessGo(false)` (optionally add "Bharosa's row may be lit up", once a phone shows the highlight works). Update OnboardingPlanTest.kt:36 (expects 3 pictures, "Bharosa's own page") and the KDocs at OnboardingPlan.kt:14, :128 and OnboardingController.kt:44-45. |
+| N3 | Medium (process) | app/src/compose/AndroidManifest.xml:22; ui2/app/ComposeMainActivity.kt:47; FieldWriter.kt:41 | `:app:lint` fails (abortOnError), so FACTORY rule 1's laptop check (`… :app:assembleDebug :app:lint`) is red for every worker. Besides N1: the overlay's `<activity android:name="app.bharosa.MainActivity">` has no `android:exported` (the merged manifest has true from src/main, but lint reads the overlay alone), and overriding `dispatchKeyEvent` is flagged RestrictedApi 3 times (androidx's ComponentActivity marks its override library-only; overriding an Activity method from an app is fine). | Add `android:exported="true"` to the overlay's MainActivity element; `@SuppressLint("RestrictedApi")` on `dispatchKeyEvent` (or take the headset key in `onKeyDown`/`onKeyUp`); fix N1. Then lint is green with 0 errors. |
+| N4 | Medium (claims, CI) | .github/workflows/android.yml:29-36; README.md:21, :30; android/README.md:3, :83, :110, :123; explain/CameraExplain.kt:27-28; model/GemmaEngine.kt:25; model/PickedModel.kt:13; ui/LanguageCard.kt:28; Voice.kt:31; MainActivity.kt:432, :508; .claude/FACTORY.md rule 2; bharosa-reviewer skill check 2 | The APK now asks for INTERNET, but the CI step fails any APK that does (so CI goes red on every build once billing is unlocked), and the READMEs and comments still say Bharosa has no INTERNET permission. The demo script's "App info showing Bharosa has no internet permission" (android/README.md:110) would show the opposite to a judge. CameraExplain.kt says "Nothing leaves the phone (no INTERNET permission)", but with the cloud on the camera photo goes to it (Session.kt:715 logs so). Slide lines "Works with no internet" hold only with the cloud off or Gemma on the phone. | CI: allow INTERNET and instead fail on any networking code outside model/CloudEngine.kt (or on a second network permission). Docs: "INTERNET only for the labelled cloud AI; off on the model screen; the scam check never uses it". Demo: turn the cloud off and show airplane mode. FACTORY rule 2 and the reviewer skill are Hari's to update. |
+| N5 | Low-medium (size) | app/build.gradle.kts:28, :50 | The release build type would ship the same 94 MB: x86_64 (29.6 MB, emulator only) is in `abiFilters`, and `isMinifyEnabled = false` with no `isShrinkResources` keeps 39 MB of unshrunk dex and all 1,699 Lucide icons. | For release: `arm64-v8a` only (or ABI splits), `isMinifyEnabled = true` and `isShrinkResources = true`, with keep rules for `com.k2fsa.sherpa.onnx.**` (its native code reads fields by name), `com.sun.jna.**`, LiteRT-LM's JNI classes and `app.bharosa.model.LiteRtLm`. Dropping x86_64 alone saves 29.6 MB. Check the shrunk build on a phone before it replaces the debug one. |
+| N6 | Low (privacy) | android/README.md:93 (prototype = the debug APK) | The APK that would go to judges or testers is debuggable: anyone with adb can `run-as app.bharosa` and read files/steps.jsonl and the shared prefs (trusted people, voice choice, cloud switch). allowBackup=false does not cover run-as. | Give anyone outside the team a release-signed (non-debuggable) build. |
+| N7 | Low (licences) | THIRD_PARTY_NOTICES.md:56-58; android/composecheck/build.gradle.kts:6 | The notices still list Compose 1.13.0, Material 3 1.5.0, lifecycle 2.11.0 and navigation 2.10.0; ca45487 moved to 1.11.4, 1.4.0, 2.10.0 and 2.9.8. The APK also carries LiteRT 2.5.0 native libraries, Guava, Gson, kotlin-reflect, kotlinx-coroutines and kotlinx-serialization (all Apache-2.0), which are not listed, and it shows no Apache-2.0 text or NOTICE, although the LiteRT-LM row says to reproduce it "when the Gradle APK ships". | Update the versions; add a row for the transitive libraries; ship an Apache-2.0 licence text and the list in assets/licences (or an about screen) before an APK leaves the team. |
+| N8 | Low | setup/PhoneProbe.kt:86-93 | The highlight extras are an undocumented AOSP Settings convention. Harmless if ignored, but not seen working on any phone, and the KDoc doesn't say "phone-only, untested". | Label it; check on the OriginOS phone and a Pixel whether the row is lit up. |
+
+### Earlier open findings, against current code (build/remake ca45487)
+
+Fixed since: **V7**. Commit 816185e re-reads a TextToSpeech's voice list at most once per engine and chosen name
+(`relooked`, SpokenVoice.kt:29, :53), so a removed voice no longer costs a Binder call on every line.
+
+Still open, and still right as written. The code each one names has not changed since 18ea0b5 / 39057cf except
+where a new line is given:
+
+- O1: ScreenCheck.kt:134-146.
+- O2: Session.kt:94, :862-865.
+- O3.
+- O4: SpeechIn.kt:42.
+- O5.
+- O6.
+- O7: BharosaWidget.kt:42, AskTile.kt:21; both still request code 0 with no action.
+- O8: BharosaAccess.kt:414.
+- O9: ActivityFeed.kt:39.
+- O10: MessageReader.kt:105, :125.
+- O11.
+- O12: AskTrusted.kt:169-188, SetupRunner.kt:72-80.
+- O13: Session.kt:271-274. The SharedText read-aloud branch still never sets `lastText`; only `onShared` (:672) does.
+- O14: Session.kt:238. `onIntent` has no callers.
+- O15: AppRoot.kt:65. `popUpTo(SETUP)` then navigate to Home leaves Home, Settings, Home.
+- O16: BharosaSession.kt:106, :135.
+- V5.
+- V6: VoiceAdapter.kt:61.
+- V8.
+- V9: Voice.kt:139.
+- V10: VoiceAdapter.kt:65-83.
+
+None of them is wrong. Security O1-O7 in docs/SECURITY_REVIEW_remake.md are also unchanged; the duplicate READ_CONTACTS
+in their O6 is fixed (the APK declares it once); the rest of O6 stands.
+
+Hindi and Telugu lines added by this review: none. Code changed by this review: none.
