@@ -50,7 +50,9 @@ export default async function handler(req, res) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(503).json({ error: "cloud AI not set up" });
 
-  const b = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+  let b;
+  try { b = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {}; }
+  catch { return res.status(400).json({ error: "body is not JSON" }); }   // review 20 Dec: was an uncaught 500
   const system = String(b.system || "");
   const user = String(b.user || "");
   const schema = b.schema ? String(b.schema) : "";
