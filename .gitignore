@@ -5,3 +5,5 @@ node_modules/
 .DS_Store
 # Saved device settings from tools/test/faults.ps1
 tools/test/saved-settings.txt
+# The website serves the intro film itself, so keep this one
+!website/public/video/bharosa-intro.mp4
