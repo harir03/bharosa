@@ -96,6 +96,13 @@ class TrustedList(val people: List<TrustedPerson> = emptyList()) {
 
     fun remove(index: Int): TrustedList = if (index !in people.indices) this else TrustedList(people.filterIndexed { i, _ -> i != index })
 
+    /**
+     * Where [p] is on the list (the same number), or -1 when it is not, e.g. after
+     * [add] on a full list. Review, 20 Dec: the screens looked a picked contact up
+     * with `.coerceAtLeast(0)`, so on a full list the message went to the first person.
+     */
+    fun indexOf(p: TrustedPerson): Int = people.indexOfFirst { same(it, p) }
+
     fun move(from: Int, to: Int): TrustedList {
         if (from !in people.indices || to !in people.indices || from == to) return this
         val m = people.toMutableList()

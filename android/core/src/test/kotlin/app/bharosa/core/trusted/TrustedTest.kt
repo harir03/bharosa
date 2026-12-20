@@ -37,6 +37,16 @@ class TrustedTest {
         assertEquals(TrustedList.MAX, big.size)
     }
 
+    @Test fun aPickedContactIsFoundOnlyWhenOnTheList() {
+        // Review, 20 Dec: on a full list the picked contact is not added; asking "index 0" sent the message to Ravi.
+        assertEquals(1, list.indexOf(latha))
+        assertEquals(0, list.indexOf(ravi.copy(phone = "+91 98490 12345")), "the same number in another form")
+        var full = TrustedList()
+        for (i in 0 until TrustedList.MAX) full = full.add(TrustedPerson("P$i", Relation.OTHER, Channel.SMS, "98765432${10 + i}"))
+        val nobody = TrustedPerson("New", Relation.SON, Channel.SMS, "91234 56789")
+        assertEquals(-1, full.add(nobody).indexOf(nobody))
+    }
+
     @Test fun someoneElseWrapsRound() {
         assertEquals(1, list.after(0))
         assertEquals(0, list.after(2))

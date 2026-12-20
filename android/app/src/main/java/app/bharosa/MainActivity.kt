@@ -851,7 +851,8 @@ class MainActivity : Activity() {
         if (i?.action != Intent.ACTION_SEND || firstRun != null) return
         val type = i.type.orEmpty()
         if (type.startsWith("text/")) {
-            val text = i.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return
+            // EXTRA_TEXT is a CharSequence: styled text from some apps reads as null through getStringExtra.
+            val text = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() } ?: return
             i.action = null
             lastText = text
             // Share > "Read aloud with Bharosa" (the .ReadAloud alias) reads it instead of checking it.
@@ -955,8 +956,9 @@ class MainActivity : Activity() {
         flow.note("Trusted list: added a ${p.relation.say.en} (${list.size} on the list)")
         val what = freshCheck()
         if (wanted && what != null) {
-            val i = list.people.indexOfFirst { it.waNumber == p.waNumber }.coerceAtLeast(0)
-            showAsk(askTrusted.open(list.people[i], i, what, lang.tag))
+            // The person picked, also when a full list did not take them (index -1; review, 20 Dec).
+            val i = list.indexOf(p)
+            showAsk(askTrusted.open(list.people.getOrNull(i) ?: p, i, what, lang.tag))
         }
     }
 
