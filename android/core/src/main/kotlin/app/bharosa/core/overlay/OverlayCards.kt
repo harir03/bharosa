@@ -318,22 +318,35 @@ object OverlayCards {
         return k.card(w, h, say.toString())
     }
 
-    /** A sheet button: the label from the left in mono capitals, the icon in its own cell on the right. */
+    /**
+     * A sheet button: the label from the left in mono capitals, the icon in its own cell on the right.
+     * The label is never cut: on a narrow button (a small phone, a long name) the icon cell goes first,
+     * then the words get smaller (not below 10 dp), in at most two lines.
+     */
     private fun sheetButton(k: Ink, b: Btn, l: Float, t: Float, w: Float, h: Float, size: Float = 14f) {
         val (fill, stroke, fg) = colours(b.style)
         val r = l + w
         k += Op.Box(l, t, r, t + h, fill = fill, stroke = stroke, width = 1.5f)
-        val cell = if (b.icon != null) 56f else 0f
-        if (b.icon != null) {
+        val text = caps(b.label)
+        fun lines(s: Float, room: Float) = k.wrap(text, Face.MONO, s, room, 0.08f)
+        val words = text.split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+        // Fits: two lines at most, each inside the room, and no word broken in two.
+        fun fits(s: Float, room: Float) = lines(s, room).let { ls -> ls.size <= 2 && ls.joinToString(" ") == words && ls.all { k.width(it, Face.MONO, s, 0.08f) <= room } }
+        val icon = b.icon != null && fits(size, w - 18f - 56f - 8f)
+        val cell = if (icon) 56f else 0f
+        val max = w - 18f - cell - (if (icon) 8f else 18f)
+        var s = size
+        while (s > 10f && !fits(s, max)) s -= 0.5f
+        if (icon) {
             val div = if (b.style == Btn.Style.PLAIN || b.style == Btn.Style.RED) fg else Paper.alpha(Paper.WHITE, 115)
             k += Op.Line(r - cell, t, r - cell, t + h, div, 1.2f)
-            k.icon(b.icon, r - cell / 2f, t + h / 2f, 16f, fg)
+            k.icon(b.icon!!, r - cell / 2f, t + h / 2f, 16f, fg)
         }
-        val max = w - 18f - cell - 8f
-        val lines = k.wrap(caps(b.label), Face.MONO, size, max, 0.08f).take(2)
-        val lh = size + 4f
-        val top = t + (h - lh * lines.size) / 2f
-        lines.forEachIndexed { i, s -> k += Op.Text(l + 18f, top + lh * i + k.baseline(size, lh), s, Face.MONO, size, fg, 0.08f) }
+        val all = lines(s, max)
+        val shown = if (all.size <= 2) all else listOf(all[0], all[1].trimEnd() + "…")
+        val lh = s + 4f
+        val top = t + (h - lh * shown.size) / 2f
+        shown.forEachIndexed { i, line -> k += Op.Text(l + 18f, top + lh * i + k.baseline(s, lh), line, Face.MONO, s, fg, 0.08f) }
         k.hits += Hit(b.id, l, t, r, t + h, b.label)
     }
 

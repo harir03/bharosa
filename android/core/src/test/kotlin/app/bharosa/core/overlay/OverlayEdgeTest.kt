@@ -106,5 +106,34 @@ class OverlayEdgeTest {
         assertEquals("Step 1", CheckViews.taskLabel("   ", 1, "en"))
         assertEquals("चरण 3", CheckViews.taskLabel("", 3, "hi"))
     }
+
+    /** Every button's label stays inside its button (and clear of its icon cell). */
+    private fun labelsInside(c: Card, what: String) {
+        for (h in c.hits) {
+            if (h.id == OverlayCards.ID_CLOSE || h.id == OverlayCards.ID_MIC) continue
+            // The whole label is there, never cut short.
+            val shown = c.ops.filterIsInstance<Op.Text>().filter { it.x >= h.l && it.x <= h.r && it.y >= h.t && it.y <= h.b }.joinToString("") { it.text }
+            assertEquals(caps(h.label).replace(" ", ""), shown.replace(" ", ""), "$what: ${h.id}")
+        }
+        for (h in c.hits) for (o in c.ops.filterIsInstance<Op.Text>()) {
+            if (o.x < h.l || o.x > h.r || o.y < h.t || o.y > h.b) continue
+            val r = o.x + awt.width(o.text, o.face, o.size, o.spacing)
+            val icon = c.ops.any { it is Op.Line && it.x1 == it.x2 && it.x1 > h.l && it.x1 < h.r && it.y1 == h.t && it.y2 == h.b }
+            val limit = if (icon) h.r - 56f else h.r
+            assertTrue(r <= limit + 0.5f, "$what: '${o.text}' in ${h.id} ends at $r, the button's room ends at $limit")
+        }
+    }
+
+    @Test fun sheet_button_labels_fit_on_small_phones_in_three_languages() {
+        val v = ScreenJudge.judge("com.whatsapp", ScreenAsk.SCAM, "Share the OTP. Your account is blocked. Pay now.", null, null, null)
+        for (lang in langs) for (w in listOf(280f, 300f, 320f, 360f, 412f)) {
+            val close = OverlayWords.CLOSE.pick(lang)
+            labelsInside(OverlayCards.sheet(awt, w, CheckViews.verdict(v, longWho, lang), close), "verdict $lang $w")
+            labelsInside(OverlayCards.sheet(awt, w, CheckViews.sendAsk(longWho, "Is this a scam?", true, lang), close), "send $lang $w")
+            labelsInside(OverlayCards.sheet(awt, w, CheckViews.reply(longWho, "4:12 PM", "Scam hai", lang), close), "reply $lang $w")
+            val buttons = listOf(Btn("again", OverlayWords.AGAIN.pick(lang)), Btn("skip", OverlayWords.SKIP.pick(lang)), Btn("stop", OverlayWords.STOP.pick(lang)))
+            labelsInside(OverlayCards.caption(awt, w - 24f, "x", "y", buttons), "caption $lang $w")
+        }
+    }
 }
 
