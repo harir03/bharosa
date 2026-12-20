@@ -87,16 +87,36 @@ class Ink(val m: Measure) {
 
     fun width(text: String, face: Face, size: Float, spacing: Float = 0f) = m.width(text, face, size, spacing)
 
-    /** [text] broken into lines no wider than [max]; a word longer than a line stays whole. Newlines are kept. */
+    /**
+     * [text] broken into lines no wider than [max]. Newlines are kept. A word
+     * longer than a whole line (a link in a reply) is broken between letters,
+     * never inside one (a Telugu letter with its vowel sign, an emoji), so no
+     * line runs off its card.
+     */
     fun wrap(text: String, face: Face, size: Float, max: Float, spacing: Float = 0f): List<String> =
         text.split('\n').flatMap { para ->
             val out = mutableListOf<String>(); var line = ""
-            for (word in para.split(' ').filter { it.isNotEmpty() }) {
-                val next = if (line.isEmpty()) word else "$line $word"
-                if (line.isEmpty() || width(next, face, size, spacing) <= max) line = next else { out += line; line = word }
+            for (whole in para.split(' ').filter { it.isNotEmpty() }) {
+                for (word in pieces(whole, face, size, max, spacing)) {
+                    val next = if (line.isEmpty()) word else "$line $word"
+                    if (line.isEmpty() || width(next, face, size, spacing) <= max) line = next else { out += line; line = word }
+                }
             }
             out + line
         }
+
+    /** [word] as it is when it fits on a line, else cut into pieces that do (at least one letter each). */
+    private fun pieces(word: String, face: Face, size: Float, max: Float, spacing: Float): List<String> {
+        if (max <= 0f || width(word, face, size, spacing) <= max) return listOf(word)
+        val out = mutableListOf<String>()
+        var piece = ""
+        for (g in letters(word)) {
+            if (piece.isNotEmpty() && width(piece + g, face, size, spacing) > max) { out += piece; piece = "" }
+            piece += g
+        }
+        if (piece.isNotEmpty()) out += piece
+        return out
+    }
 
     /** Writes wrapped [text] from (x, top); returns the y under the last line. */
     fun para(text: String, x: Float, top: Float, max: Float, face: Face, size: Float, color: Int, lineH: Float, spacing: Float = 0f, maxLines: Int = 8): Float {
@@ -132,4 +152,14 @@ class Ink(val m: Measure) {
     }
 
     fun card(w: Float, h: Float, say: String) = Card(ops.toList(), hits.toList(), w, h, say)
+}
+
+/** [s] as the letters a reader sees (grapheme clusters): a vowel sign stays with its letter, an emoji stays whole. */
+fun letters(s: String): List<String> {
+    val it = java.text.BreakIterator.getCharacterInstance()
+    it.setText(s)
+    val out = ArrayList<String>()
+    var start = it.first(); var end = it.next()
+    while (end != java.text.BreakIterator.DONE) { out += s.substring(start, end); start = end; end = it.next() }
+    return out
 }
