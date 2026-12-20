@@ -1,0 +1,179 @@
+package app.bharosa.core.voice
+
+import app.bharosa.core.flow.Words
+
+/**
+ * "Choose your voice" (Hari, 20 Dec: "Ask the person to choose the voice at the
+ * onboarding"). The phone's TextToSpeech voices for the chosen language, shown
+ * simply as "Voice 1, Voice 2…", the speaking speed, and the saved choice that
+ * every place Bharosa speaks applies (app/voice/SpokenVoice).
+ *
+ * Pure logic: the app reads android.speech.tts.Voice into [TtsVoice] values.
+ */
+
+/** One voice as the phone lists it. [localeTag] like "te-IN"; [features] as the engine names them. */
+data class TtsVoice(
+    val name: String,
+    val localeTag: String,
+    val networkRequired: Boolean,
+    /** The engine lists it but its data is not on the phone (TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED). */
+    val notInstalled: Boolean = false,
+    /** android.speech.tts.Voice.QUALITY_*: 100 very low … 500 very high; 300 normal. */
+    val quality: Int = 300,
+    val features: Set<String> = emptySet(),
+)
+
+enum class VoiceGender { FEMALE, MALE }
+
+/** One choice on the voice step: "Voice [number]", with a plain note when Android gives one. */
+data class VoiceOption(
+    val name: String,
+    val number: Int,
+    val gender: VoiceGender?,
+    val needsInternet: Boolean,
+    /** The voice is for another country's way of speaking the language (an en-US voice when en-IN is chosen). */
+    val otherAccent: Boolean,
+) {
+    val label: Words get() = VoiceWords.voiceN(number)
+    /** "Woman's voice · Needs internet", or null when there is nothing plain to say. */
+    val note: Words? get() = VoiceChoice.note(this)
+}
+
+/** The speaking speed: three steps, Normal by default. */
+enum class SpeechPace(val rate: Float, val words: Words) {
+    SLOWER(0.85f, VoiceWords.SLOWER),
+    NORMAL(1.0f, VoiceWords.NORMAL),
+    FASTER(1.15f, VoiceWords.FASTER);
+
+    companion object {
+        fun ofName(name: String?): SpeechPace = entries.firstOrNull { it.name == name } ?: NORMAL
+    }
+}
+
+/**
+ * What the person chose: a voice name per language ("te" → "te-in-x-tef-local")
+ * and one speed. No voice for a language means the engine's usual voice.
+ */
+data class VoiceSaved(val voices: Map<String, String> = emptyMap(), val pace: SpeechPace = SpeechPace.NORMAL) {
+    fun voiceFor(langTag: String): String? = voices[key(langTag)]
+
+    fun withVoice(langTag: String, name: String?): VoiceSaved =
+        copy(voices = if (name.isNullOrBlank()) voices - key(langTag) else voices + (key(langTag) to name))
+
+    fun withPace(p: SpeechPace): VoiceSaved = copy(pace = p)
+
+    /** One line for SharedPreferences: "v1;pace=SLOWER;te=te-in-x-tef-local". */
+    fun encode(): String = buildString {
+        append("v1;pace=").append(pace.name)
+        for ((k, v) in voices.toSortedMap()) append(';').append(esc(k)).append('=').append(esc(v))
+    }
+
+    companion object {
+        private fun key(langTag: String) = langTag.trim().lowercase().take(2)
+
+        private fun esc(s: String) = buildString { for (c in s) if (c == '%' || c == ';' || c == '=') append('%').append("%02X".format(c.code)) else append(c) }
+
+        private fun unesc(s: String): String? {
+            val out = StringBuilder()
+            var i = 0
+            while (i < s.length) {
+                val c = s[i]
+                if (c == '%') {
+                    if (i + 2 >= s.length) return null
+                    val code = s.substring(i + 1, i + 3).toIntOrNull(16) ?: return null
+                    out.append(code.toChar()); i += 3
+                } else { out.append(c); i++ }
+            }
+            return out.toString()
+        }
+
+        /** Reads [encode]'s line back; anything it cannot read gives the defaults (never throws). */
+        fun decode(s: String?): VoiceSaved {
+            if (s.isNullOrBlank()) return VoiceSaved()
+            val parts = s.split(';')
+            if (parts.first() != "v1") return VoiceSaved()
+            var pace = SpeechPace.NORMAL
+            val voices = mutableMapOf<String, String>()
+            for (p in parts.drop(1)) {
+                val eq = p.indexOf('=')
+                if (eq <= 0) continue
+                val k = unesc(p.substring(0, eq)) ?: continue
+                val v = unesc(p.substring(eq + 1)) ?: continue
+                if (k == "pace") pace = SpeechPace.ofName(v)
+                else if (k.length == 2 && v.isNotBlank()) voices[k] = v
+            }
+            return VoiceSaved(voices, pace)
+        }
+    }
+}
+
+object VoiceChoice {
+    /** The most voices shown: more is a list nobody can compare by ear. */
+    const val MAX = 6
+
+    /** TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED. */
+    const val FEATURE_NOT_INSTALLED = "notInstalled"
+
+    private fun norm(tag: String) = tag.trim().replace('_', '-').lowercase()
+    private fun lang(tag: String) = norm(tag).substringBefore('-')
+
+    /** Google lists one voice twice ("…-local" and "…-network"): the same voice, so it is shown once. */
+    private fun sameVoice(name: String) = name.lowercase().removeSuffix("-local").removeSuffix("-network")
+
+    /**
+     * The voices for [langTag] ("te-IN"), best first: those that work without
+     * internet before those that need it, then the voices for India before other
+     * countries' ("en-US" for English), then Android's quality, then by name, so the
+     * numbers stay the same each time. Voices whose data is not on the phone are
+     * left out. At most [max].
+     */
+    fun options(all: List<TtsVoice>, langTag: String, max: Int = MAX): List<VoiceOption> {
+        val want = norm(langTag)
+        val l = lang(langTag)
+        val picked = all.asSequence()
+            .filter { it.name.isNotBlank() && !it.notInstalled && FEATURE_NOT_INSTALLED !in it.features && lang(it.localeTag) == l }
+            .sortedWith(compareBy<TtsVoice>({ it.networkRequired }, { norm(it.localeTag) != want }, { -it.quality }, { it.name }))
+            .distinctBy { sameVoice(it.name) }
+            .take(max)
+            .toList()
+        return picked.mapIndexed { i, v ->
+            VoiceOption(v.name, i + 1, gender(v), v.networkRequired, norm(v.localeTag) != want && want.contains('-'))
+        }
+    }
+
+    /**
+     * A man's or woman's voice only when the voice says so plainly: a word "female"
+     * or "male" (or "woman", "man") in its name, or a feature like "gender=female".
+     * Otherwise null: Bharosa does not guess from how a name sounds.
+     */
+    fun gender(v: TtsVoice): VoiceGender? {
+        val words = (v.name.lowercase().split(Regex("[^a-z]+")) + v.features.flatMap { it.lowercase().split(Regex("[^a-z]+")) }).toSet()
+        val female = "female" in words || "woman" in words
+        val male = "male" in words || "man" in words
+        return when {
+            female && !male -> VoiceGender.FEMALE
+            male && !female -> VoiceGender.MALE
+            else -> null
+        }
+    }
+
+    /** The plain note under "Voice n"; null when Android gives nothing to say. */
+    fun note(o: VoiceOption): Words? {
+        val parts = listOfNotNull(
+            when (o.gender) { VoiceGender.FEMALE -> VoiceWords.FEMALE; VoiceGender.MALE -> VoiceWords.MALE; null -> null },
+            VoiceWords.OTHER_ACCENT.takeIf { o.otherAccent },
+            VoiceWords.NEEDS_INTERNET.takeIf { o.needsInternet },
+        )
+        if (parts.isEmpty()) return null
+        return Words(parts.joinToString(" · ") { it.en }, parts.joinToString(" · ") { it.hi }, parts.joinToString(" · ") { it.te })
+    }
+
+    /**
+     * The saved voice for [langTag] when the phone still has it, else null (the
+     * engine's usual voice): a voice removed since it was chosen is not asked for.
+     */
+    fun usable(saved: VoiceSaved, all: List<TtsVoice>, langTag: String): String? {
+        val name = saved.voiceFor(langTag) ?: return null
+        return name.takeIf { n -> all.any { it.name == n && !it.notInstalled && FEATURE_NOT_INSTALLED !in it.features && lang(it.localeTag) == lang(langTag) } }
+    }
+}
