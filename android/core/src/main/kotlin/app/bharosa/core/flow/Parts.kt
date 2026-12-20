@@ -19,6 +19,18 @@ object Parts {
         RecipeId.VOLUME_UP to Words("Volume", "आवाज़", "వాల్యూమ్"),
         RecipeId.CALENDAR_ADD to Words("Calendar", "कैलेंडर", "క్యాలెండర్"),
         RecipeId.NAVIGATE to Words("Map route", "नक्शे का रास्ता", "మ్యాప్ దారి"),                // needs native check
+        // Added 20 Dec. // needs native check (hi, te)
+        RecipeId.BLUETOOTH_AUDIO to Words("Bluetooth earphones", "ब्लूटूथ ईयरफ़ोन", "బ్లూటూత్ ఇయర్‌ఫోన్లు"),
+        RecipeId.WIFI_OFF to Words("Wi-Fi", "वाई-फ़ाई", "వై-ఫై"),
+        RecipeId.MIC_BLOCKED to Words("Microphone", "माइक", "మైక్"),
+        RecipeId.CAMERA_BLOCKED to Words("Camera", "कैमरा", "కెమెరా"),
+        RecipeId.ROTATE_STUCK to Words("Auto-rotate", "ऑटो-रोटेट", "ఆటో-రొటేట్"),
+        RecipeId.KEYBOARD_LANGUAGE to Words("Keyboard language", "कीबोर्ड की भाषा", "కీబోర్డ్ భాష"),
+        RecipeId.TIMER to Words("Timer", "टाइमर", "టైమర్"),
+        RecipeId.REMINDER to Words("Reminder", "रिमाइंडर", "రిమైండర్"),
+        RecipeId.OPEN_APP to Words("Open app", "ऐप खोलना", "యాప్ తెరవడం"),
+        RecipeId.CALL_FAMILY to Words("Call", "फ़ोन", "కాల్"),
+        RecipeId.CALENDAR_TODAY to Words("Today's calendar", "आज का कैलेंडर", "ఈరోజు క్యాలెండర్"),
     )
 
     private val INTRO = Words("Here is what I did.", "मैंने यह किया।", "నేను చేసింది ఇది.")   // needs native check
@@ -149,12 +161,12 @@ object UndoWords {
  * read-back. VerifyPolicyTest reads Recipes.kt and fails if this list drifts.
  */
 object VerifyPolicy {
-    val DO_WITH_VERIFY: Set<RecipeId> = setOf(RecipeId.SET_ALARM, RecipeId.CALENDAR_ADD)
+    val DO_WITH_VERIFY: Set<RecipeId> = setOf(RecipeId.SET_ALARM, RecipeId.CALENDAR_ADD, RecipeId.REMINDER)
 
     /** The clock app sets the alarm after ACTION_SET_ALARM returns, so read it back a moment later. Guess; tune on the phone. */
     const val ALARM_DELAY_MS = 1500L
 
     fun hasVerify(id: RecipeId): Boolean = id.kind == RecipeId.Kind.FIX || id in DO_WITH_VERIFY
 
-    fun delayMs(id: RecipeId): Long = if (id == RecipeId.SET_ALARM) ALARM_DELAY_MS else 0L
+    fun delayMs(id: RecipeId): Long = if (id == RecipeId.SET_ALARM || id == RecipeId.REMINDER) ALARM_DELAY_MS else 0L
 }

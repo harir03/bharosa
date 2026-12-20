@@ -48,6 +48,17 @@ object GemmaPrompt {
         RecipeId.VOLUME_UP to "make the phone louder, raise the volume",
         RecipeId.CALENDAR_ADD to "add a doctor's visit or appointment to the calendar. slots: day, hour (0-23), minute, title",
         RecipeId.NAVIGATE to "the way, route or directions to a place. slots: destination",
+        RecipeId.BLUETOOTH_AUDIO to "Bluetooth earphones or headphones do not connect or give no sound",
+        RecipeId.WIFI_OFF to "Wi-Fi does not work or does not connect",
+        RecipeId.MIC_BLOCKED to "the microphone does not work in an app, people cannot hear them on a call. slots: app",
+        RecipeId.CAMERA_BLOCKED to "the camera does not work or is black in an app. slots: app",
+        RecipeId.ROTATE_STUCK to "the screen does not turn sideways, or keeps turning. slots: want (\"rotate\" or \"still\")",
+        RecipeId.KEYBOARD_LANGUAGE to "the keyboard types in the wrong language. slots: lang (\"te\", \"hi\" or \"en\")",
+        RecipeId.TIMER to "start a countdown timer. slots: minutes, seconds",
+        RecipeId.REMINDER to "remind them once of something that is not a medicine, at a time. slots: what, day, hour (0-23), minute",
+        RecipeId.OPEN_APP to "only open an app by its name, nothing more. slots: app",
+        RecipeId.CALL_FAMILY to "call a family member or a person by name (the phone opens with the number; they press call). slots: relation (son, daughter, wife, husband, brother, sister, grandson, granddaughter, mother, father), name",
+        RecipeId.CALENDAR_TODAY to "read out what is on the calendar today or tomorrow. slots: day (TODAY or TOMORROW)",
     )
 
     val SYSTEM: String = buildString {
@@ -70,7 +81,9 @@ object GemmaPrompt {
         append((RECIPES.keys.map { it.name } + "NONE").joinToString(",") { "\"$it\"" })
         append("]},")
         append("\"slots\":{\"type\":\"object\",\"properties\":{")
-        append(listOf("app", "day", "title", "label", "destination", "repeat").joinToString(",") { "\"$it\":{\"type\":\"string\"}" })
+        append(listOf("app", "day", "title", "label", "destination", "repeat", "what", "relation", "name", "lang", "want")
+            .joinToString(",") { "\"$it\":{\"type\":\"string\"}" })
+        append(",\"minutes\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1440},\"seconds\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":3600}")
         append(",\"hour\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":23},\"minute\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":59}")
         append("},\"additionalProperties\":false},")
         append("\"confidence\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},")
@@ -90,6 +103,8 @@ object GemmaReply {
     /** Below this the model's answer is ignored and the keyword matcher decides. */
     const val MIN_CONFIDENCE = 0.6
     private const val MAX_TEXT = 40
+    /** Recipes whose "app" slot is an AppBook name, not a package (MIC_BLOCKED, CAMERA_BLOCKED, OPEN_APP). */
+    private val BOOK_APP = setOf(RecipeId.MIC_BLOCKED, RecipeId.CAMERA_BLOCKED, RecipeId.OPEN_APP)
     private val DAYS = setOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY", "TODAY", "TOMORROW")
 
     /** Slots each recipe may take from the model. Anything else is dropped. */
@@ -99,6 +114,15 @@ object GemmaReply {
         RecipeId.SET_ALARM to setOf("hour", "minute", "repeat", "label"),
         RecipeId.CALENDAR_ADD to setOf("day", "hour", "minute", "title"),
         RecipeId.NAVIGATE to setOf("destination"),
+        RecipeId.MIC_BLOCKED to setOf("app"),
+        RecipeId.CAMERA_BLOCKED to setOf("app"),
+        RecipeId.OPEN_APP to setOf("app"),
+        RecipeId.ROTATE_STUCK to setOf("want"),
+        RecipeId.KEYBOARD_LANGUAGE to setOf("lang"),
+        RecipeId.TIMER to setOf("minutes", "seconds"),
+        RecipeId.REMINDER to setOf("what", "day", "hour", "minute"),
+        RecipeId.CALL_FAMILY to setOf("relation", "name"),
+        RecipeId.CALENDAR_TODAY to setOf("day"),
     )
 
     /** Letters, marks and digits of any script, spaces, and . ' -; nothing that could be a link or a command. */
@@ -132,13 +156,19 @@ object GemmaReply {
             val key = k as? String ?: continue
             val ok: String? = if (key !in allowed) null else when (key) {
                 "hour" -> int(v, 23)?.toString()
+                "minutes" -> int(v, 1440)?.toString()
+                "seconds" -> int(v, 3600)?.toString()
+                "want" -> (v as? String)?.trim()?.lowercase()?.takeIf { it == "rotate" || it == "still" }
+                "lang" -> (v as? String)?.trim()?.lowercase()?.take(2)?.takeIf { it in setOf("te", "hi", "en") }
+                "relation" -> (v as? String)?.trim()?.lowercase()?.takeIf { r -> app.bharosa.core.match.MoreWords.relations.any { it.first == r } }
                 "minute" -> int(v, 59)?.toString()
                 "day" -> (v as? String)?.trim()?.uppercase()?.takeIf { it in DAYS }
                 "repeat" -> (v as? String)?.trim()?.lowercase()?.takeIf { it == "daily" }
-                "app" -> cleanText(v)?.let { Matcher.appPackage(it) }
+                "app" -> if (id in BOOK_APP) cleanText(v)?.let { app.bharosa.core.drive.AppBook.byName(it)?.name }
+                    else cleanText(v)?.let { Matcher.appPackage(it) }
                 else -> cleanText(v)
             }
-            if (ok == null) dropped += key else out[if (key == "app") "package" else key] = ok
+            if (ok == null) dropped += key else out[if (key == "app" && id !in BOOK_APP) "package" else key] = ok
         }
         if ("minute" in out && "hour" !in out) { out.remove("minute"); dropped += "minute" }
         return ModelReply(id, out, conf, dropped)

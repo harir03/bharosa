@@ -25,7 +25,20 @@ enum class RecipeId(val kind: Kind) {
     SET_ALARM(Kind.DO),            // also the daily medicine alarm (slot repeat=daily)
     VOLUME_UP(Kind.DO),
     CALENDAR_ADD(Kind.DO),         // "add my eye doctor on Friday"
-    NAVIGATE(Kind.DO);             // "route to the hospital"
+    NAVIGATE(Kind.DO),             // "route to the hospital"
+
+    // Added 20 Dec (remake/fixes). Words, slots and tie rules: core/match/MoreWords.kt.
+    BLUETOOTH_AUDIO(Kind.FIX),     // "earphones aren't connecting": Bluetooth off or the earphones not connected
+    WIFI_OFF(Kind.FIX),            // "Wi-Fi isn't working": Wi-Fi off, not connected, or no internet on it
+    MIC_BLOCKED(Kind.FIX),         // "they can't hear me on WhatsApp": the app's mic permission or Android's mic switch
+    CAMERA_BLOCKED(Kind.FIX),      // "the camera is black in WhatsApp": the app's camera permission or Android's camera switch
+    ROTATE_STUCK(Kind.FIX),        // "the screen doesn't turn": auto-rotate off (or on, when it keeps turning)
+    KEYBOARD_LANGUAGE(Kind.FIX),   // "the keyboard is in the wrong language"
+    TIMER(Kind.DO),                // "timer for 10 minutes"
+    REMINDER(Kind.DO),             // "remind me to pay the electricity bill tomorrow at 5"
+    OPEN_APP(Kind.DO),             // "open WhatsApp" (payment and bank apps are only opened)
+    CALL_FAMILY(Kind.DO),          // "call my son": the dialer opens with the number; the person presses call
+    CALENDAR_TODAY(Kind.DO);       // "what is on my calendar today?"
 
     enum class Kind { FIX, DO }
 }
@@ -61,7 +74,7 @@ object Matcher {
     // false ties. Generic verbs ("add", "put", "जोड़", "పెట్టు") are left out
     // for the same reason.
     // Hindi and Telugu entries: // needs native check
-    private val lexicon: Map<RecipeId, List<String>> = mapOf(
+    private val lexicon: Map<RecipeId, List<String>> = (mapOf(
         RecipeId.CALLS_SILENT to listOf(
             "call", "calls", "ring", "ringing", "ringtone", "silent", "do not disturb", "dnd", "not ringing",
             "कॉल", "घंटी", "बजता", "बजती", "बज रह", "साइलेंट", "ghanti", "bajta", "bajti", "baj rahi", "baj raha",
@@ -132,7 +145,7 @@ object Matcher {
             "ఆసుపత్రి", "ఆస్పత్రి", "హాస్పిటల్", "దారి", "ఎలా వెళ్ళాల", "ఎలా వెళ్లాల", "తీసుకెళ్ళ", "తీసుకెళ్ల",
             "మ్యాప్", "daari", "dari", "ela vellali", "teesukellu", "tisukellu",
         ),
-    ).mapValues { (_, ws) -> ws.map(::normalize) }
+    ) + app.bharosa.core.match.MoreWords.lexicon).mapValues { (_, ws) -> ws.map(::normalize) }
 
     /** Apps a person may name in an APP_NOTIFICATIONS request. */
     private val appNames: Map<String, String> = mapOf(
@@ -157,7 +170,7 @@ object Matcher {
             RecipeId.APP_NOTIFICATIONS in pair && findApp(norm) != null -> RecipeId.APP_NOTIFICATIONS
             pair == setOf(RecipeId.TORCH_ON, RecipeId.SCREEN_DIM) -> RecipeId.TORCH_ON
             pair == setOf(RecipeId.SET_ALARM, RecipeId.CALENDAR_ADD) && Slots.day(norm) != null -> RecipeId.CALENDAR_ADD
-            else -> null
+            else -> app.bharosa.core.match.MoreWords.pairWinner(pair, norm)
         }
     }
 
@@ -184,7 +197,7 @@ object Matcher {
             if (id == RecipeId.CALLS_SILENT && isMakeCall(tokens, hits)) return@map Match(id, 0, emptyList())
             val at = hits.map { Slots.indexOf(tokens, it) }.minOrNull() ?: -1
             Match(id, hits.sumOf { weight(it) } + bonus, hits, at = at)
-        }.filter { it.score > 0 }.sortedByDescending { it.score }
+        }.map { app.bharosa.core.match.MoreWords.adjust(it, norm, tokens) }.filter { it.score > 0 }.sortedByDescending { it.score }
     }
 
     private val callWords = listOf("call", "calls", "कॉल", "కాల్").map(::normalize).toSet()
@@ -567,7 +580,7 @@ object Matcher {
         RecipeId.CALENDAR_ADD to listOf("cancel", "delete", "remove", "hatao", "hata", "हटा", "रद्द", "radd", "రద్దు",
             "raddu", "తీసేయ", "teesey", "tisey"),
         RecipeId.NAVIGATE to listOf("cancel"),
-    ).mapValues { (_, ws) -> ws.map(::normalize) }
+    ).plus(app.bharosa.core.match.MoreWords.opposites).mapValues { (_, ws) -> ws.map(::normalize) }
 
     /**
      * Volume words whose meaning depends on how they are said (review B8). "Less" words lower
@@ -663,7 +676,7 @@ object Matcher {
                 }
             }
             RecipeId.NAVIGATE -> slots["destination"] = Slots.destination(norm)
-            else -> Unit
+            else -> app.bharosa.core.match.MoreWords.slots(m.recipe, norm, slots)
         }
         return m.copy(slots = slots)
     }

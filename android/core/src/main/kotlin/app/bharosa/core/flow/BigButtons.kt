@@ -11,6 +11,10 @@ import app.bharosa.core.RecipeId
 object BigButtons {
     fun slots(id: RecipeId): Map<String, String> = when (id) {
         RecipeId.SET_ALARM -> mapOf("hour" to "6", "minute" to "0")
+        // Added 20 Dec: each matches its label in Recipes.labels.
+        RecipeId.TIMER -> mapOf("minutes" to "5")
+        RecipeId.OPEN_APP -> mapOf("app" to "WhatsApp")
+        RecipeId.CALL_FAMILY -> mapOf("relation" to "son")
         else -> emptyMap()
     }
 }

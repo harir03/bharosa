@@ -45,6 +45,24 @@ import app.bharosa.core.fix.Verdict
 import app.bharosa.recipes.Apply
 import app.bharosa.recipes.Intents
 import app.bharosa.recipes.Read
+import app.bharosa.recipes.PhoneIntents
+import app.bharosa.recipes.PhoneRead
+import app.bharosa.recipes.SensorRecipe
+import app.bharosa.core.fix.Bluetooth
+import app.bharosa.core.fix.CallFamily
+import app.bharosa.core.fix.Keyboard
+import app.bharosa.core.fix.KeyboardCause
+import app.bharosa.core.fix.OpenApp
+import app.bharosa.core.fix.Reminder
+import app.bharosa.core.fix.ReminderPlan
+import app.bharosa.core.fix.ReminderWay
+import app.bharosa.core.fix.Rotate
+import app.bharosa.core.fix.RotateState
+import app.bharosa.core.fix.Sensor
+import app.bharosa.core.fix.Timer
+import app.bharosa.core.fix.TimerPlan
+import app.bharosa.core.fix.TodayCalendar
+import app.bharosa.core.fix.Wifi
 import java.time.LocalDateTime
 
 /** Lines Bharosa speaks, in the three languages of version one. */
@@ -97,6 +115,8 @@ object Recipes {
     val all: Map<RecipeId, Recipe> = listOf(
         CallsSilent, AppNotifications, MessagesLate, DataSaver, TextTooSmall, ScreenDim, PhoneFull,
         TorchOn, SetAlarm, VolumeUp, CalendarAdd, Navigate,
+        BluetoothAudio, WifiOff, MicBlocked, CameraBlocked, RotateStuck, KeyboardLanguage,
+        TimerTask, ReminderTask, OpenAppTask, CallFamilyTask, CalendarToday,
     ).associateBy { it.id }
 
     /** Big-button labels for ladder step 4, when nothing was understood. */
@@ -117,6 +137,18 @@ object Recipes {
         RecipeId.NAVIGATE to Say("Way to the hospital",
             "अस्पताल का रास्ता",                 // needs native check
             "ఆసుపత్రికి దారి"),                  // needs native check
+        // Added 20 Dec. Taps use BigButtons.slots (timer 5 minutes, open WhatsApp, call my son). // needs native check (hi, te)
+        RecipeId.BLUETOOTH_AUDIO to Say("Earphones not connecting", "ईयरफ़ोन नहीं जुड़ रहे", "ఇయర్‌ఫోన్లు కనెక్ట్ అవ్వట్లేదు"),
+        RecipeId.WIFI_OFF to Say("Wi-Fi not working", "वाई-फ़ाई नहीं चल रहा", "వై-ఫై పనిచేయట్లేదు"),
+        RecipeId.MIC_BLOCKED to Say("Microphone not working", "माइक नहीं चल रहा", "మైక్ పనిచేయట్లేదు"),
+        RecipeId.CAMERA_BLOCKED to Say("Camera not working", "कैमरा नहीं चल रहा", "కెమెరా పనిచేయట్లేదు"),
+        RecipeId.ROTATE_STUCK to Say("Screen doesn't turn", "स्क्रीन नहीं घूमती", "స్క్రీన్ తిరగట్లేదు"),
+        RecipeId.KEYBOARD_LANGUAGE to Say("Keyboard language", "कीबोर्ड की भाषा", "కీబోర్డ్ భాష"),
+        RecipeId.TIMER to Say("Timer for 5 minutes", "5 मिनट का टाइमर", "5 నిమిషాల టైమర్"),
+        RecipeId.REMINDER to Say("Remind me of something", "कुछ याद दिलाओ", "ఏదైనా గుర్తు చేయి"),
+        RecipeId.OPEN_APP to Say("Open WhatsApp", "व्हाट्सएप खोलो", "వాట్సాప్ తెరువు"),
+        RecipeId.CALL_FAMILY to Say("Call my son", "बेटे को फ़ोन करो", "అబ్బాయికి కాల్ చేయి"),
+        RecipeId.CALENDAR_TODAY to Say("Today's calendar", "आज का कैलेंडर", "ఈరోజు క్యాలెండర్"),
     )
 }
 
@@ -618,4 +650,318 @@ object Navigate : Recipe {
             (if (ok) Route.say(p) else Route.NO_MAPS).say(), opened = ok)
     }
     // verify: the default (detect). Whether the map found a route cannot be read. undo: null.
+}
+
+// ---- added 20 Dec: six phone fixes and five everyday tasks (core/fix Radio, Privacy, Rotate, Keyboard, Tasks) ----
+
+/** Earphones not connecting: Bluetooth off, the earphones not connected, or none paired. No app may switch Bluetooth, so it opens the page. */
+object BluetoothAudio : Recipe {
+    override val id = RecipeId.BLUETOOTH_AUDIO
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val p = Bluetooth.decide(PhoneRead.bt(ctx))
+        return Check(p.fault, p.readout, p.say.say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val s = PhoneRead.bt(ctx)
+        val p = Bluetooth.decide(s)
+        if (!p.fault) return Outcome(true, "Nothing to change: " + p.readout.last(), p.say.say())
+        val want = Bluetooth.guideWant(s)
+        val guided = want != null && BharosaAccess.connected() && BharosaAccess.guide(want)
+        val ok = open(ctx, PhoneIntents.bluetooth())
+        if (guided && !ok) BharosaAccess.stopGuide()
+        return Outcome(false, "Opened Bluetooth page (${p.cause}): $ok" + (if (guided && ok) "; guided mode points at the step" else ""),
+            (if (!ok) Common.NOT_FULLY else if (guided) Common.GUIDING else p.guide!!).say(), opened = ok)
+    }
+
+    override fun verify(ctx: Context, slots: Map<String, String>) = guidedVerify(Bluetooth.verify(PhoneRead.bt(ctx)).check())
+    // undo: null. The person used the switch or tapped the earphones.
+}
+
+/** Wi-Fi off, not joined, or joined with no internet. Opens the Wi-Fi panel (Settings.Panel.ACTION_WIFI). */
+object WifiOff : Recipe {
+    override val id = RecipeId.WIFI_OFF
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val p = Wifi.decide(PhoneRead.wifi(ctx))
+        return Check(p.fault, p.readout, p.say.say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val p = Wifi.decide(PhoneRead.wifi(ctx))
+        val cause = p.cause ?: return Outcome(true, "Nothing to change: " + p.readout.last(), p.say.say())
+        val want = Wifi.guideWant(cause)
+        val guided = want != null && BharosaAccess.connected() && BharosaAccess.guide(want)
+        val ok = open(ctx, PhoneIntents.wifi())
+        if (guided && !ok) BharosaAccess.stopGuide()
+        return Outcome(false, "Opened Wi-Fi panel ($cause): $ok" + (if (guided && ok) "; guided mode points at the switch" else ""),
+            (if (!ok) Common.NOT_FULLY else if (guided) Common.GUIDING else p.guide!!).say(), opened = ok)
+    }
+
+    override fun verify(ctx: Context, slots: Map<String, String>) = guidedVerify(Wifi.verify(PhoneRead.wifi(ctx)).check())
+    // undo: null. The person used the panel.
+}
+
+/** "They can't hear me on WhatsApp": the app's microphone permission, or Android 12's microphone switch. */
+object MicBlocked : Recipe {
+    override val id = RecipeId.MIC_BLOCKED
+    private val r = SensorRecipe(Sensor.MIC)
+    override fun detect(ctx: Context, slots: Map<String, String>) = r.detect(ctx, slots)
+    override fun fix(ctx: Context, slots: Map<String, String>) = r.fix(ctx, slots)
+    override fun verify(ctx: Context, slots: Map<String, String>) = r.verify(ctx, slots)
+    // undo: null. Android keeps the permission choice for the person.
+}
+
+/** "The camera is black in WhatsApp": the app's camera permission, or Android 12's camera switch. */
+object CameraBlocked : Recipe {
+    override val id = RecipeId.CAMERA_BLOCKED
+    private val r = SensorRecipe(Sensor.CAMERA)
+    override fun detect(ctx: Context, slots: Map<String, String>) = r.detect(ctx, slots)
+    override fun fix(ctx: Context, slots: Map<String, String>) = r.fix(ctx, slots)
+    override fun verify(ctx: Context, slots: Map<String, String>) = r.verify(ctx, slots)
+    // undo: null.
+}
+
+/** Auto-rotate: ACCELEROMETER_ROTATION through WRITE_SETTINGS, read back, and put back on undo. */
+object RotateStuck : Recipe {
+    override val id = RecipeId.ROTATE_STUCK
+    @Volatile private var before: RotateState? = null
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val p = Rotate.decide(PhoneRead.rotate(ctx), Rotate.wantsStill(slots))
+        return Check(p.fault, p.readout, p.say.say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val s = PhoneRead.rotate(ctx)
+        val still = Rotate.wantsStill(slots)
+        val p = Rotate.decide(s, still)
+        val to = p.to ?: return Outcome(true, "Nothing to change: auto-rotate ${s.auto}", p.say.say())
+        p.blockedBy?.let { return askPermission(ctx, it) }
+        before = s
+        try { PhoneRead.setRotate(ctx, to) } catch (e: RuntimeException) {
+            before = null
+            val ok = open(ctx, Intent(Settings.ACTION_DISPLAY_SETTINGS))
+            return Outcome(false, "ACCELEROMETER_ROTATION write refused (${e.javaClass.simpleName}); opened Display settings: $ok",
+                Common.NOT_FULLY.say(), opened = ok)
+        }
+        val v = Rotate.verify(PhoneRead.rotate(ctx), still)
+        return Outcome(v.result == Result.PASS, "Wrote ACCELEROMETER_ROTATION ${if (to) 1 else 0}; " + v.readout.joinToString(), v.say.say())
+    }
+
+    override fun verify(ctx: Context, slots: Map<String, String>) = Rotate.verify(PhoneRead.rotate(ctx), Rotate.wantsStill(slots)).check()
+
+    override fun undo(ctx: Context): Outcome {
+        val b = before ?: return nothingToUndo()
+        val back = Rotate.undo(b, PhoneRead.rotate(ctx)) ?: run { before = null; return Outcome(true, "Undo: nothing differed", Common.UNDONE.say()) }
+        if (!Settings.System.canWrite(ctx)) return Outcome(false, "Undo: WRITE_SETTINGS no longer granted", Common.NOT_FULLY.say())
+        return try {
+            PhoneRead.setRotate(ctx, back)
+            before = null
+            Outcome(true, "Undo: ACCELEROMETER_ROTATION -> ${if (back) 1 else 0}", Common.UNDONE.say())
+        } catch (e: RuntimeException) {
+            Outcome(false, "Undo refused: ${e.javaClass.simpleName}", Common.NOT_FULLY.say())
+        }
+    }
+}
+
+/** Keyboard language: the picker when the language is added, else the keyboard's language page (guided). */
+object KeyboardLanguage : Recipe {
+    override val id = RecipeId.KEYBOARD_LANGUAGE
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val p = Keyboard.decide(PhoneRead.keyboard(ctx), Keyboard.want(slots))
+        return Check(p.fault, p.readout, p.say.say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val want = Keyboard.want(slots)
+        val p = Keyboard.decide(PhoneRead.keyboard(ctx), want)
+        val cause = p.cause ?: return Outcome(true, "Nothing to change: " + p.readout.last(), p.say.say())
+        if (cause == KeyboardCause.SWITCH) {
+            // Android's own keyboard picker, over Bharosa (it shows only while Bharosa is in front).
+            return try {
+                ctx.service<android.view.inputmethod.InputMethodManager>().showInputMethodPicker()
+                Outcome(false, "InputMethodManager.showInputMethodPicker: shown", p.guide!!.say(), opened = true)
+            } catch (e: RuntimeException) {
+                val ok = open(ctx, PhoneIntents.keyboardLanguages(PhoneRead.keyboardId(ctx)))
+                Outcome(false, "Keyboard picker refused (${e.javaClass.simpleName}); opened keyboard settings: $ok",
+                    (if (ok) Keyboard.guide(KeyboardCause.ADD, want!!) else Common.NOT_FULLY).say(), opened = ok)
+            }
+        }
+        val w = Keyboard.guideWant(cause, want!!)
+        val guided = w != null && BharosaAccess.connected() && BharosaAccess.guide(w)
+        val ok = open(ctx, PhoneIntents.keyboardLanguages(PhoneRead.keyboardId(ctx)))
+        if (guided && !ok) BharosaAccess.stopGuide()
+        return Outcome(false, "Opened the keyboard's language settings: $ok" + (if (guided && ok) "; guided mode points at each step" else ""),
+            (if (!ok) Common.NOT_FULLY else if (guided) Common.GUIDING else p.guide!!).say(), opened = ok)
+    }
+
+    override fun verify(ctx: Context, slots: Map<String, String>): Check {
+        val want = Keyboard.want(slots) ?: return detect(ctx, slots)
+        return guidedVerify(Keyboard.verify(want, PhoneRead.keyboard(ctx)).check())
+    }
+    // undo: null. The person chose the language.
+}
+
+/** "Timer for 10 minutes": AlarmClock.ACTION_SET_TIMER. No public read of timers, so no read-back; undo asks the clock to dismiss it. */
+object TimerTask : Recipe {
+    override val id = RecipeId.TIMER
+    @Volatile private var last: TimerPlan? = null
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val d = Timer.plan(slots)
+        return Check(d.plan != null, d.readout, d.say.say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val d = Timer.plan(slots)
+        val p = d.plan ?: return Outcome(false, d.readout.joinToString(), d.say.say())
+        val ok = open(ctx, PhoneIntents.timer(p))
+        if (ok) last = p
+        return Outcome(ok, "AlarmClock.ACTION_SET_TIMER ${p.readout}: " + if (ok) "sent" else "no clock app answered",
+            (if (ok) Timer.done(p) else Common.NOT_FULLY).say())
+    }
+
+    override fun undo(ctx: Context): Outcome {
+        if (last == null) return nothingToUndo()
+        val ok = open(ctx, PhoneIntents.dismissTimer())
+        if (ok) last = null
+        return Outcome(ok, "AlarmClock.ACTION_DISMISS_TIMER: " + if (ok) "sent" else "no clock app answered",
+            (if (ok) Timer.UNDONE else Common.NOT_FULLY).say())
+    }
+}
+
+/** "Remind me to pay the bill tomorrow at 5": an alarm with that label within a day, else a calendar entry. Read back first. */
+object ReminderTask : Recipe {
+    override val id = RecipeId.REMINDER
+    private const val KEEP_MS = 10 * 60 * 1000L
+    /** The plan read back in detect, reused by fix so it is exactly what the person said yes to. */
+    @Volatile private var readBack: Triple<Map<String, String>, ReminderPlan, Long>? = null
+    @Volatile private var last: ReminderPlan? = null
+
+    private fun plan(slots: Map<String, String>): ReminderPlan? {
+        val r = readBack
+        if (r != null && r.first == slots && System.currentTimeMillis() - r.third < KEEP_MS) return r.second
+        return Reminder.plan(slots, LocalDateTime.now()).plan
+    }
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val d = Reminder.plan(slots, LocalDateTime.now())
+        d.plan?.let { readBack = Triple(slots, it, System.currentTimeMillis()) }
+        return Check(d.plan != null, d.readout, d.say.say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val p = plan(slots) ?: Reminder.plan(slots, LocalDateTime.now()).let { return Outcome(false, it.readout.joinToString(), it.say.say()) }
+        val today = java.time.LocalDate.now()
+        return when (p.way) {
+            ReminderWay.ALARM -> {
+                val ok = open(ctx, Intents.alarm(p.alarm))
+                if (ok) last = p
+                Outcome(ok, "AlarmClock.ACTION_SET_ALARM ${p.readout}: " + if (ok) "sent" else "no clock app answered",
+                    (if (ok) Reminder.done(p, today) else Common.NOT_FULLY).say())
+            }
+            ReminderWay.CALENDAR -> {
+                val ok = open(ctx, Intents.event(p.event))
+                if (ok) last = p
+                Outcome(false, "ACTION_INSERT Events ${p.readout}: " + if (ok) "calendar opened, waits for Save" else "no calendar app answered",
+                    (if (ok) Event.guide(p.event) else Common.NOT_FULLY).say(), opened = ok)
+            }
+        }
+    }
+
+    override fun verify(ctx: Context, slots: Map<String, String>): Check {
+        val p = last ?: plan(slots) ?: return detect(ctx, slots)
+        val zone = java.time.ZoneId.systemDefault()
+        return Reminder.verify(p, LocalDateTime.now(), Read.nextAlarm(ctx), zone,
+            if (p.way == ReminderWay.CALENDAR) Read.calendar(ctx, p.event, zone) else null).check()
+    }
+
+    /** An alarm: no public API deletes one, so the alarm list opens. A calendar entry stays (Bharosa never deletes events). */
+    override fun undo(ctx: Context): Outcome {
+        val p = last ?: return nothingToUndo()
+        if (p.way == ReminderWay.CALENDAR) return Outcome(false, "Undo: a calendar entry stays; Bharosa never deletes events", Common.NOT_FULLY.say())
+        val ok = open(ctx, Intents.showAlarms())
+        return Outcome(false, "No public API deletes an alarm; ACTION_SHOW_ALARMS: " + if (ok) "opened" else "no clock app answered",
+            (if (ok) Alarm.UNDO_BY_HAND else Common.NOT_FULLY).say(), opened = ok)
+    }
+}
+
+/** "Open WhatsApp": launches an AppBook app. Payment and bank apps are only opened; Bharosa never acts inside them. */
+object OpenAppTask : Recipe {
+    override val id = RecipeId.OPEN_APP
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val p = OpenApp.plan(slots)
+        val app = p.app ?: return Check(false, listOf("Task: open an app; no known app named (${p.asked ?: "none"})"), OpenApp.WHICH.say())
+        val pkg = PhoneRead.installed(ctx, app)
+            ?: return Check(false, listOf("Task: open ${app.name}; not installed (${app.packages.joinToString()})"), OpenApp.notInstalled(app.name).say())
+        return Check(true, listOf("Task: open ${app.name} ($pkg)" + if (p.handOver) "; money app: only opened, never acted in" else ""),
+            OpenApp.ask(p).say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val p = OpenApp.plan(slots)
+        val pkg = PhoneRead.installed(ctx, p.app) ?: return Outcome(false, "No installed package for ${p.asked}", OpenApp.WHICH.say())
+        val launch = PhoneIntents.launch(ctx, pkg) ?: return Outcome(false, "$pkg has no launcher page", Common.NOT_FULLY.say())
+        val ok = open(ctx, launch)
+        return Outcome(ok, "Launched $pkg: $ok" + if (p.handOver) " (hand-over app: Bharosa does nothing inside it)" else "",
+            (if (ok) OpenApp.opened(p) else Common.NOT_FULLY).say(), opened = ok)
+    }
+    // verify: the default (detect); RecipeBridge gives OPEN_APP no read-back. undo: null (Bharosa can't close another app).
+}
+
+/** "Call my son": the dialer opens with the number (ACTION_DIAL); the person presses call. Bharosa never calls. */
+object CallFamilyTask : Recipe {
+    override val id = RecipeId.CALL_FAMILY
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val c = CallFamily.callee(slots)
+        val p = CallFamily.plan(c, if (c.any) PhoneRead.number(ctx, c) else null, PhoneRead.canReadContacts(ctx))
+        return Check(c.any, p.readout, p.say.say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val c = CallFamily.callee(slots)
+        val n = PhoneRead.number(ctx, c)
+        if (n != null) {
+            val ok = open(ctx, PhoneIntents.dial(n.number))
+            return Outcome(ok, "ACTION_DIAL …${CallFamily.lastDigits(n.number)} (${n.source}): " + if (ok) "dialer open, waits for the person's press" else "no dialer answered",
+                (if (ok) CallFamily.dialed(c) else Common.NOT_FULLY).say(), opened = ok)
+        }
+        val ok = open(ctx, PhoneIntents.contacts())
+        return Outcome(false, "No number for ${c.relation ?: c.name}; opened contacts: $ok", (if (ok) CallFamily.CONTACTS_OPEN else Common.NOT_FULLY).say(), opened = ok)
+    }
+    // verify: none (a call can't be read back). undo: null (nothing changed until the person presses call).
+}
+
+/** "What is on my calendar today?": reads CalendarContract.Instances (optional READ_CALENDAR) and reads the day out after a yes. */
+object CalendarToday : Recipe {
+    override val id = RecipeId.CALENDAR_TODAY
+    const val CALENDAR_REQUEST = 4207
+
+    override fun detect(ctx: Context, slots: Map<String, String>): Check {
+        val today = java.time.LocalDate.now()
+        val day = TodayCalendar.date(slots, today)
+        val (fault, lines, say) = TodayCalendar.decide(PhoneRead.dayEvents(ctx, day), day, today)
+        return Check(fault, lines, say.say())
+    }
+
+    override fun fix(ctx: Context, slots: Map<String, String>): Outcome {
+        val day = TodayCalendar.date(slots, java.time.LocalDate.now())
+        val events = PhoneRead.dayEvents(ctx, day)
+        if (events == null) {
+            // Android's own prompt from the activity, else the app page. Optional: nothing else needs it.
+            (ctx as? Activity)?.let {
+                it.requestPermissions(arrayOf(android.Manifest.permission.READ_CALENDAR), CALENDAR_REQUEST)
+                return Outcome(false, "READ_CALENDAR not granted: asked with Android's prompt", Common.ASK_POLICY.say(), opened = true)
+            }
+            val ok = open(ctx, PhoneIntents.appPage(ctx.packageName))
+            return Outcome(false, "READ_CALENDAR not granted: app page opened: $ok", Common.ASK_POLICY.say(), opened = ok)
+        }
+        return Outcome(true, "Read ${events.size} event(s) for $day aloud", TodayCalendar.summary(events).say())
+    }
+    // verify: none (nothing changed). undo: null.
 }

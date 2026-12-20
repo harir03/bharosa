@@ -25,6 +25,13 @@
     <!-- Optional: read back that a calendar event was saved (CALENDAR_ADD verify). Never writes. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- WIFI_OFF reads whether Wi-Fi is on (a normal permission, no prompt). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Optional: BLUETOOTH_AUDIO names the paired earphones (Android 12+ asks once); without it the recipe still works. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <!-- Optional: CALL_FAMILY finds a family member's number among the contacts. Read only; the call is placed by the person. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Granted by the user on a Settings page (font size, brightness, timeout). -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />

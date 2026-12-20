@@ -81,6 +81,62 @@ object UndoPreview {
             "नक्शा वैसा ही रहेगा, उसे मैं खुद बंद नहीं कर सकता",                 // needs native check
             "మ్యాప్ అలాగే ఉంటుంది, దాన్ని నేను మూయలేను",                     // needs native check
         ),
+        // Added 20 Dec; each follows that recipe's undo() in app/.../Recipes.kt. // needs native check (hi, te)
+        RecipeId.BLUETOOTH_AUDIO to Words(
+            "the Bluetooth setting stays as it is, because you changed it on the page yourself",
+            "ब्लूटूथ वैसा ही रहेगा, क्योंकि आपने उसे पेज पर खुद बदला",
+            "బ్లూటూత్ అలాగే ఉంటుంది, ఎందుకంటే మీరే పేజీలో మార్చారు",
+        ),
+        RecipeId.WIFI_OFF to Words(
+            "the Wi-Fi setting stays as it is, because you changed it on the panel yourself",
+            "वाई-फ़ाई वैसा ही रहेगा, क्योंकि आपने उसे खुद बदला",
+            "వై-ఫై అలాగే ఉంటుంది, ఎందుకంటే మీరే మార్చారు",
+        ),
+        RecipeId.MIC_BLOCKED to Words(
+            "the microphone setting stays as it is, because you chose it yourself",
+            "माइक की सेटिंग वैसी ही रहेगी, क्योंकि आपने उसे खुद चुना",
+            "మైక్ సెట్టింగ్ అలాగే ఉంటుంది, ఎందుకంటే మీరే ఎంచుకున్నారు",
+        ),
+        RecipeId.CAMERA_BLOCKED to Words(
+            "the camera setting stays as it is, because you chose it yourself",
+            "कैमरे की सेटिंग वैसी ही रहेगी, क्योंकि आपने उसे खुद चुना",
+            "కెమెరా సెట్టింగ్ అలాగే ఉంటుంది, ఎందుకంటే మీరే ఎంచుకున్నారు",
+        ),
+        RecipeId.ROTATE_STUCK to Words(
+            "auto-rotate will go back to how it was",
+            "ऑटो-रोटेट पहले जैसा हो जाएगा",
+            "ఆటో-రొటేట్ ముందులాగే అవుతుంది",
+        ),
+        RecipeId.KEYBOARD_LANGUAGE to Words(
+            "the keyboard stays as it is, because you chose the language yourself",
+            "कीबोर्ड वैसा ही रहेगा, क्योंकि भाषा आपने खुद चुनी",
+            "కీబోర్డ్ అలాగే ఉంటుంది, ఎందుకంటే భాష మీరే ఎంచుకున్నారు",
+        ),
+        RecipeId.TIMER to Words(
+            "the clock app will be asked to stop the timer",
+            "मैं घड़ी ऐप से टाइमर बंद करने को कहूँगा",
+            "టైమర్ ఆపమని క్లాక్ యాప్‌కి చెబుతాను",
+        ),
+        RecipeId.REMINDER to Words(
+            "the alarm list will open so you can delete the reminder yourself; a calendar reminder stays",
+            "अलार्म की सूची खुलेगी, वहाँ आप रिमाइंडर खुद हटा सकते हैं; कैलेंडर का रिमाइंडर रहेगा",
+            "అలారం లిస్ట్ తెరుచుకుంటుంది, అక్కడ మీరే రిమైండర్ తీసేయవచ్చు; క్యాలెండర్ రిమైండర్ అలాగే ఉంటుంది",
+        ),
+        RecipeId.OPEN_APP to Words(
+            "the app stays open, because I can't close it myself",
+            "ऐप खुला रहेगा, उसे मैं खुद बंद नहीं कर सकता",
+            "యాప్ తెరిచే ఉంటుంది, దాన్ని నేను మూయలేను",
+        ),
+        RecipeId.CALL_FAMILY to Words(
+            "nothing changes, because the call is only made when you press the button",
+            "कुछ नहीं बदलेगा, क्योंकि कॉल तभी होती है जब आप बटन दबाएँ",
+            "ఏమీ మారదు, ఎందుకంటే మీరు బటన్ నొక్కితేనే కాల్ వెళ్తుంది",
+        ),
+        RecipeId.CALENDAR_TODAY to Words(
+            "nothing changes, because I only read the calendar",
+            "कुछ नहीं बदलेगा, क्योंकि मैंने सिर्फ़ कैलेंडर पढ़ा",
+            "ఏమీ మారదు, ఎందుకంటే నేను క్యాలెండర్ చదివాను మాత్రమే",
+        ),
     )
 
     private val FALLBACK = Words("it will go back to how it was", "पहले जैसा हो जाएगा", "ముందు ఉన్నట్టు అవుతుంది")  // needs native check
