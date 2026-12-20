@@ -22,6 +22,12 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 val composeDesktop = "1.5.12"
 
+val onnxAar: Configuration by configurations.creating { isTransitive = false }
+val onnxClasses by tasks.registering(Copy::class) {
+    from({ zipTree(onnxAar.singleFile) }) { include("classes.jar") }
+    into(layout.buildDirectory.dir("onnx"))
+}
+
 sourceSets {
     main {
         kotlin.srcDir("../app/src/main/java")
@@ -40,6 +46,8 @@ dependencies {
     implementation(project(":core"))
     compileOnly("org.robolectric:android-all:16-robolectric-13921718-2")
     compileOnly("net.java.dev.jna:jna:5.19.1")
+    onnxAar("com.microsoft.onnxruntime:onnxruntime-android:1.32.0@aar")
+    compileOnly(files(layout.buildDirectory.file("onnx/classes.jar")).builtBy(onnxClasses))
     implementation("org.jetbrains.compose.runtime:runtime-desktop:$composeDesktop")
     implementation("org.jetbrains.compose.foundation:foundation-desktop:$composeDesktop")
     implementation("org.jetbrains.compose.material3:material3-desktop:$composeDesktop")
