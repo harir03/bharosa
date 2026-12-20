@@ -1,5 +1,4 @@
-// Not run on the cloud computer; run with ./gradlew :app:testDebugUnitTest
-// (Robolectric needs androidx.test from Google's Maven, blocked there).
+// Run with the Android SDK: ./gradlew :app:testDebugUnitTest (first run 20 Dec, cloud computer).
 package app.bharosa.recipes
 
 import android.content.Intent
@@ -34,7 +33,7 @@ import org.robolectric.annotation.Config
 
 /** Do intents carry the right extras, and Data Saver is read through the ConnectivityManager shadow. */
 @RunWith(RobolectricTestRunner::class)
-@Config(manifest = Config.NONE, sdk = [35])
+@Config(manifest = Config.NONE, sdk = [36])
 class IntentsTest {
     private val app = RuntimeEnvironment.getApplication()
 

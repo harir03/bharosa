@@ -17,6 +17,22 @@ class VoiceClaimsTest {
         assertFalse(h.contains("Cloud", ignoreCase = true), h)
     }
 
+    @Test fun networkCounterSaysTheRealCountAndWhetherTheCloudIsOn() {
+        assertEquals("Bharosa network calls: 0", VoiceClaims.network(0, cloudOn = false))
+        assertEquals("Bharosa network calls: 0 (cloud AI on)", VoiceClaims.network(0, cloudOn = true))
+        assertEquals("Bharosa network calls: 5 (cloud AI on)", VoiceClaims.network(5, cloudOn = true))
+        assertEquals("Bharosa network calls: 5 (cloud AI now off)", VoiceClaims.network(5, cloudOn = false))
+    }
+
+    @Test fun netCounterCountsEveryRequestTriedAcrossThreads() {
+        val c = NetCounter()
+        assertEquals(0, c.total)
+        assertEquals(1, c.sent())
+        val threads = List(8) { Thread { repeat(250) { c.sent() } } }
+        threads.forEach { it.start() }; threads.forEach { it.join() }
+        assertEquals(2001, c.total)
+    }
+
     @Test fun sherpaIsOnThePhone() {
         assertEquals("on this phone (sherpa-onnx), audio stays on the phone", VoiceClaims.voiceIn(Engine.SHERPA))
     }
@@ -33,7 +49,9 @@ class VoiceClaimsTest {
             val s = VoiceClaims.status("తెలుగు", e)
             assertTrue(s.startsWith("Language: తెలుగు  ·  Voice in: " + VoiceClaims.voiceIn(e)), s)
             assertFalse(s.contains("Offline"), s)
-            assertTrue(s.endsWith("No INTERNET permission"), s)
+            assertTrue(s.endsWith("No internet used by Bharosa"), s)
+            val c = VoiceClaims.status("తెలుగు", e, "Gemini (cloud AI, uses the internet)", cloud = true)
+            assertTrue(c.endsWith("Cloud AI on: requests go over the internet"), c)
         }
     }
 

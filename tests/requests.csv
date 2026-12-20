@@ -22,7 +22,7 @@ en-15,en,Please take me to the medical shop,NAVIGATE,destination=pharmacy
 en-16,en,Set an alarm for 6:30 am every day,SET_ALARM,hour=6;minute=30;repeat=daily
 en-17,en,Notifications from PhonePe are not showing,APP_NOTIFICATIONS,package=com.phonepe.app
 en-18,en,"Nobody can call me, the phone stays silent",CALLS_SILENT,
-en-19,en,Call my son Ravi,NONE,
+en-19,en,Call my son Ravi,CALL_FAMILY,relation=son;name=ravi
 hi-01,hi,"फोन की घंटी नहीं बजती, कॉल का पता नहीं चलता",CALLS_SILENT,
 hi-02,hi,व्हाट्सएप पर मैसेज नहीं आ रहे,APP_NOTIFICATIONS,package=com.whatsapp
 hi-r-03,hi,mere phone mein internet nahi chal raha,DATA_SAVER,
@@ -69,8 +69,8 @@ hi-r-21,hi,kal subah 7 baje utha dena,SET_ALARM,hour=7;minute=0
 hi-22,hi,डॉक्टर के पास ले चलो,NAVIGATE,destination=hospital
 te-21,te,నా ఫోన్ లో అక్షరాలు పెద్దగా చేయి,TEXT_TOO_SMALL,
 te-r-22,te,"phone sound raavatledu, evaru call chesina vinipinchatledu",CALLS_SILENT,
-hi-r-23,hi,beta ko call karo,NONE,
-te-23,te,మా అబ్బాయికి కాల్ చేయి,NONE,
+hi-r-23,hi,beta ko call karo,CALL_FAMILY,relation=son
+te-23,te,మా అబ్బాయికి కాల్ చేయి,CALL_FAMILY,relation=son
 te-24,te,కాల్ వస్తే ఫోన్ మోగట్లేదు,CALLS_SILENT,
 en-22,en,Remind me to take 2 tablets at 8 pm,SET_ALARM,hour=20;minute=0
 en-23,en,Remind me in 10 minutes,SET_ALARM,inMinutes=10
@@ -108,3 +108,83 @@ hi-41,hi,व्हाट्सएप के मैसेज देर से आ
 hi-r-41,hi,whatsapp message late aate hain,MESSAGES_LATE,package=com.whatsapp
 te-41,te,వాట్సాప్ మెసేజులు ఆలస్యంగా వస్తున్నాయి,MESSAGES_LATE,package=com.whatsapp
 te-r-41,te,whatsapp messages late ga vastunnayi,MESSAGES_LATE,package=com.whatsapp
+en-50,en,My Bluetooth earphones are not connecting,BLUETOOTH_AUDIO,
+hi-r-50,hi,bluetooth earphone connect nahi ho raha,BLUETOOTH_AUDIO,
+hi-50,hi,ब्लूटूथ ईयरफोन नहीं जुड़ रहे,BLUETOOTH_AUDIO,
+te-50,te,బ్లూటూత్ ఇయర్‌ఫోన్లు కనెక్ట్ అవ్వట్లేదు,BLUETOOTH_AUDIO,
+te-r-50,te,naa earphones connect avvatledu,BLUETOOTH_AUDIO,
+en-51,en,The wifi is not working,WIFI_OFF,
+hi-r-51,hi,wifi nahi chal raha,WIFI_OFF,
+hi-51,hi,वाईफाई से इंटरनेट नहीं आ रहा,WIFI_OFF,
+te-51,te,వైఫై రావట్లేదు,WIFI_OFF,
+te-r-51,te,wifi connect avvatledu,WIFI_OFF,
+en-52,en,People can't hear me on WhatsApp calls,MIC_BLOCKED,app=WhatsApp
+en-53,en,The mic is not working,MIC_BLOCKED,
+hi-r-52,hi,whatsapp mein mic nahi chal raha,MIC_BLOCKED,app=WhatsApp
+hi-52,hi,माइक नहीं चल रहा,MIC_BLOCKED,
+te-52,te,వాట్సాప్ లో మైక్ పనిచేయట్లేదు,MIC_BLOCKED,app=WhatsApp
+en-54,en,The camera is black in WhatsApp video calls,CAMERA_BLOCKED,app=WhatsApp
+hi-r-54,hi,camera nahi chal raha,CAMERA_BLOCKED,
+hi-54,hi,कैमरा नहीं चल रहा,CAMERA_BLOCKED,
+te-54,te,కెమెరా పనిచేయట్లేదు,CAMERA_BLOCKED,
+en-55,en,The screen does not rotate when I turn the phone,ROTATE_STUCK,want=rotate
+en-56,en,The screen keeps turning sideways,ROTATE_STUCK,want=still
+hi-r-55,hi,screen ghoom nahi rahi,ROTATE_STUCK,want=rotate
+hi-55,hi,स्क्रीन बार बार घूम जाती है,ROTATE_STUCK,want=still
+te-55,te,స్క్రీన్ తిరగట్లేదు,ROTATE_STUCK,want=rotate
+en-57,en,I want to type in Telugu on the keyboard,KEYBOARD_LANGUAGE,lang=te
+hi-r-57,hi,keyboard hindi mein chahiye,KEYBOARD_LANGUAGE,lang=hi
+hi-57,hi,कीबोर्ड की भाषा गलत है,KEYBOARD_LANGUAGE,
+te-57,te,కీబోర్డ్ తెలుగులో కావాలి,KEYBOARD_LANGUAGE,lang=te
+en-58,en,Set a timer for 10 minutes,TIMER,minutes=10
+en-59,en,Timer for 1 minute 30 seconds,TIMER,minutes=1;seconds=30
+hi-58,hi,5 मिनट का टाइमर लगा दो,TIMER,minutes=5
+hi-r-58,hi,das minute ka timer lagao,TIMER,minutes=10
+te-58,te,పది నిమిషాల టైమర్ పెట్టు,TIMER,minutes=10
+te-r-58,te,2 nimishala timer pettu,TIMER,minutes=2
+en-60,en,Remind me to pay the electricity bill tomorrow at 5 pm,REMINDER,what=pay the electricity bill;hour=17;minute=0;day=TOMORROW
+en-61,en,Set a reminder to call the plumber at 4 in the evening,REMINDER,what=call the plumber;hour=16
+hi-r-60,hi,kal shaam 5 baje bijli ka bill bharna yaad dilana,REMINDER,what=bijli ka bill bharna;hour=17;day=TOMORROW
+hi-60,hi,शाम 6 बजे गैस बुक करना याद दिलाना,REMINDER,what=गैस बुक करना;hour=18
+te-60,te,రేపు సాయంత్రం 5 కి కరెంట్ బిల్ కట్టమని గుర్తు చేయి,REMINDER,what=కరెంట్ బిల్ కట్టమని;hour=17;day=TOMORROW
+en-62,en,Open WhatsApp,OPEN_APP,app=WhatsApp
+en-63,en,Please open the camera,OPEN_APP,app=Camera
+hi-r-62,hi,youtube kholo,OPEN_APP,app=YouTube
+hi-62,hi,व्हाट्सएप खोलो,OPEN_APP,app=WhatsApp
+te-62,te,యూట్యూబ్ తెరువు,OPEN_APP,app=YouTube
+te-r-62,te,phonepe teruvu,OPEN_APP,app=PhonePe
+en-65,en,Call my daughter,CALL_FAMILY,relation=daughter
+hi-64,hi,बेटी को फोन लगाओ,CALL_FAMILY,relation=daughter
+hi-r-64,hi,Ravi ko phone karo,CALL_FAMILY,name=ravi
+te-64,te,రవికి కాల్ చేయి,CALL_FAMILY,name=రవి
+te-r-64,te,ammayiki phone cheyyi,CALL_FAMILY,relation=daughter
+en-66,en,What is on my calendar today,CALENDAR_TODAY,day=TODAY
+en-67,en,Read my schedule for tomorrow,CALENDAR_TODAY,day=TOMORROW
+hi-r-66,hi,aaj calendar mein kya hai,CALENDAR_TODAY,day=TODAY
+hi-66,hi,आज कैलेंडर में क्या है,CALENDAR_TODAY,day=TODAY
+te-66,te,ఈరోజు క్యాలెండర్ లో ఏమి ఉంది,CALENDAR_TODAY,day=TODAY
+te-r-66,te,repu calendar lo emi undi cheppu,CALENDAR_TODAY,day=TOMORROW
+# Tester round 5 (20 Dec): a Roman Telugu row for each new recipe that had none, Hindi and Telugu rows for the edge
+# cases fixed in this round (a reminder is one request, timer halves, Telugu relation stems), and refusals of the new Do
+# recipes, which must start nothing (NONE). Written by the tester, not native speakers: NEEDS A NATIVE SPEAKER CHECK.
+te-r-52,te,whatsapp lo naa mic pani cheyyatledu,MIC_BLOCKED,app=WhatsApp
+te-r-54,te,camera pani cheyyatledu,CAMERA_BLOCKED,
+te-r-55,te,screen tiragatledu,ROTATE_STUCK,want=rotate
+te-r-56,te,screen malli malli tirugutundi,ROTATE_STUCK,want=still
+te-r-57,te,keyboard telugu lo kavali,KEYBOARD_LANGUAGE,lang=te
+te-r-60,te,repu 5 ki bill kattamani gurthu cheyyi,REMINDER,what=bill kattamani;hour=5;day=TOMORROW
+en-68,en,Remind me at 12 pm to take my bag,REMINDER,what=take my bag;hour=12;minute=0
+en-69,en,Set a timer for 2 and a half minutes,TIMER,minutes=2;seconds=30
+hi-r-68,hi,dedh ghante ka timer lagao,TIMER,minutes=90
+hi-68,hi,आधे घंटे का टाइमर लगाओ,TIMER,minutes=30
+te-68,te,అర గంట టైమర్ పెట్టు,TIMER,minutes=30
+te-r-68,te,okatinnara ganta timer pettu,TIMER,minutes=90
+te-69,te,మా కూతురికి ఫోన్ చేయి,CALL_FAMILY,relation=daughter
+te-r-69,te,kodukuki call cheyyi,CALL_FAMILY,relation=son
+hi-69,hi,बेटे को फोन लगाओ,CALL_FAMILY,relation=son
+en-70,en,Don't call my son,NONE,
+hi-r-70,hi,beta ko phone mat karo,NONE,
+te-r-70,te,abbayiki call cheyyaku,NONE,
+en-71,en,Don't open WhatsApp,NONE,
+hi-r-71,hi,whatsapp mat kholo,NONE,
+hi-72,hi,टाइमर मत लगाओ,NONE,

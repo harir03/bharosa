@@ -1,5 +1,4 @@
-// Not run on the cloud computer; run with ./gradlew :app:testDebugUnitTest
-// (Robolectric needs androidx.test from Google's Maven, blocked there).
+// Run with the Android SDK: ./gradlew :app:testDebugUnitTest (first run 20 Dec, cloud computer).
 package app.bharosa.recipes
 
 import android.app.NotificationManager
@@ -23,7 +22,7 @@ import org.robolectric.annotation.Config
 
 /** CALLS_SILENT through Robolectric's AudioManager and NotificationManager shadows. */
 @RunWith(RobolectricTestRunner::class)
-@Config(manifest = Config.NONE, sdk = [35])
+@Config(manifest = Config.NONE, sdk = [36])
 class SoundRecipeTest {
     private val app = RuntimeEnvironment.getApplication()
     private val nm = app.service<NotificationManager>()

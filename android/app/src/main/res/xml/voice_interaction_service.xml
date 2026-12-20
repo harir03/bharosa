@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bharosa as the digital assistant (assist/BharosaAssist.kt). The recognition service is
+     required for the role; it only passes requests on to the phone's real recognizer.
+     Not on the lock screen: Bharosa refuses the lock screen. -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="app.bharosa.assist.BharosaSessionService"
+    android:recognitionService="app.bharosa.assist.BharosaRecognition"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false" />

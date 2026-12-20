@@ -1,12 +1,14 @@
 package app.bharosa.voice
 
 import android.content.Context
+import android.os.SystemClock
 import app.bharosa.Ear
 import app.bharosa.Lang
 import app.bharosa.Mouth
 import app.bharosa.core.voice.Engine
 import app.bharosa.core.voice.EngineChoice
 import app.bharosa.core.voice.ListenTiming
+import app.bharosa.core.voice.MicGate
 import app.bharosa.core.voice.ModelLayout
 import app.bharosa.core.voice.VoiceProblem
 import dalvik.system.BaseDexClassLoader
@@ -98,13 +100,20 @@ class AutoSpeechIn(
         val target: SpeechIn = if (c.engine == Engine.SHERPA) sherpa else android
         if (current != null && current !== target) current?.stop()
         current = target
-        target.listen(lang, onText)
+        // While this mic listens, nobody else's words are read aloud (core/voice/MicGate).
+        MicGate.shared.open(gate, SystemClock.elapsedRealtime())
+        target.listen(lang) { text -> MicGate.shared.close(gate); onText(text) }
     }
 
     override fun stop() {
         sherpa.stop()
         android.stop()
+        MicGate.shared.close(gate)
     }
+
+    private val gate = "speech-in@" + System.identityHashCode(this)
+
+    override fun finish() { current?.finish() }
 
     override fun engineFor(lang: Lang): String {
         val c = sherpa.choice(lang)

@@ -141,12 +141,15 @@ class SherpaSpeechIn(
         val t0 = SystemClock.elapsedRealtime()
         log("Listening (sherpa-onnx, ${model.label}, ${lang.tag}, up to ${limits.maxMs / 1000} s)")
         val load: Future<Long?> = asr.submit<Long?> { ensureLoaded(model) }
+        val level = app.bharosa.entry.Level.start()
         mic.execute {
             val rec = try {
                 record(my)
             } catch (e: Exception) {
                 log("Microphone failed: ${e.javaClass.simpleName}: ${e.message}")
                 null
+            } finally {
+                app.bharosa.entry.Level.end(level)
             }
             if (session != my) return@execute
             if (rec?.samples == null) {
@@ -162,6 +165,7 @@ class SherpaSpeechIn(
 
     override fun stop() {
         session++
+        app.bharosa.entry.Level.end()
     }
 
     /** Stops listening and frees the model, the VAD and both threads. The object can't be used after. */
@@ -180,6 +184,9 @@ class SherpaSpeechIn(
         val rate = limits.sampleRate
         val minBuf = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (minBuf <= 0) throw IllegalStateException("AudioRecord.getMinBufferSize returned $minBuf")
+        // The caller logs this and answers "nothing recorded"; the microphone permission is optional.
+        if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            throw SecurityException("microphone permission not granted")
         val ar = AudioRecord(
             MediaRecorder.AudioSource.VOICE_RECOGNITION, rate,
             AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
@@ -205,6 +212,7 @@ class SherpaSpeechIn(
                 if (n <= 0) { log("Microphone read error $n"); break }
                 val room = minOf(n, audio.size - ep.total)
                 for (i in 0 until n) floats[i] = chunk[i] / 32768.0f
+                app.bharosa.entry.Level.samples(floats, n)
                 if (room > 0) System.arraycopy(floats, 0, audio, ep.total, room)
                 val speech = if (v != null) {
                     v.acceptWaveform(if (n == window) floats else floats.copyOf(n))

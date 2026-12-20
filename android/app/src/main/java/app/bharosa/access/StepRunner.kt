@@ -2,10 +2,7 @@ package app.bharosa.access
 
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
-import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -13,12 +10,9 @@ import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
+import app.bharosa.core.overlay.Btn
 import app.bharosa.core.access.Guard
 import app.bharosa.core.access.Refusal
 import app.bharosa.core.access.pick
@@ -37,8 +31,8 @@ import java.util.concurrent.Executors
 /**
  * Does a task in another app for the person, one step at a time, inside
  * Bharosa's accessibility service. A bar over the screen shows what Bharosa
- * is about to do, with four big buttons: Speak, Do it, Move (bar to the top
- * or bottom) and Stop. Every step that changes something waits for "Do it"
+ * is about to do, in the paper look of UI draft 4: Do it (blue; Speak in its
+ * place while no step waits, to answer by voice), Skip and Stop. Every step that changes something waits for "Do it"
  * (a tap, or a spoken yes); only opening an app and scrolling run at once.
  *
  * The steps come from core/drive/StepPlanner: its local route (open an app,
@@ -54,9 +48,15 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
     private val worker = Executors.newSingleThreadExecutor()
     private val wm = svc.getSystemService(WindowManager::class.java)
     private var planner: StepPlanner? = null
-    private var bar: LinearLayout? = null
-    private var label: TextView? = null
-    private var doIt: Button? = null
+    /** The task bar (UI draft 4, frame 03), drawn by the service's overlay: its words, Do it on or off, the control ringed. */
+    private var text = ""
+    private var doItOn = false
+    private var ringed: Rect? = null
+    private var goal = ""
+    /** Steps shown for a yes so far, for the label "<TASK> · STEP n". */
+    private var shownSteps = 0
+    /** Ending: the last words stay a moment without buttons. */
+    private var closing = false
     private var mic: SpeechRecognizer? = null
     /** Bumped on every stop or new plan, so late model replies and timers do nothing. */
     private var epoch = 0
@@ -71,7 +71,8 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
     fun start(goal: String) {
         stop(null)
         planner = StepPlanner(goal, SystemClock.elapsedRealtime(), lang)
-        try { showBar() } catch (_: RuntimeException) { end(w(NO_BAR)); return }
+        this.goal = goal; shownSteps = 0; closing = false; ringed = null; doItOn = false
+        show(w(START))
         say(w(START))
         plan()
     }
@@ -92,7 +93,7 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
             // No model in this build or no model file: the local route is all there is.
             return if (pl.app != null) end(w(LOCAL_DONE)) else pause(w(NEED_MODEL))
         }
-        label?.text = w(THINKING)
+        show(w(THINKING))
         val user = StepPrompt.user(pl.goal, pl.app?.name, pl.history(), page?.text.orEmpty())
         worker.execute {
             val reply = engine.askWith(StepPrompt.SYSTEM, user, StepPrompt.SCHEMA, StepPrompt.MAX_OUTPUT_TOKENS)
@@ -127,9 +128,10 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
                 pending = next
                 pendingBoxes = boxes(snapThen, pageThen)
                 val words = w(next.describe) + " " + w(PRESS_DO_IT)
-                label?.text = words; say(words)
-                pendingBoxes[next.target]?.let { b -> svc.ring(words, b) }
-                doIt?.apply { isEnabled = true; alpha = 1f }
+                shownSteps++
+                ringed = pendingBoxes[next.target]
+                doItOn = true
+                show(words); say(words)
             }
             is StepNext.Ask -> pause(w(next.say))
             is StepNext.Pause -> pause(w(next.why))
@@ -146,8 +148,8 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
     private fun confirmed() {
         val c = pending ?: return
         pending = null
+        ringed = null
         disableDoIt()
-        svc.unring()
         val pl = planner ?: return
         val snap = readPage() ?: return
         val page = StepPage.of(snap.screen)
@@ -187,7 +189,7 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
         if (intent == null) return pause(w(Tri("${app.name} is not on this phone.", "इस फ़ोन पर ${app.name} नहीं है।", "ఈ ఫోన్‌లో ${app.name} లేదు.")))  // needs native check (hi, te)
         try { svc.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: RuntimeException) { return pause(w(REFUSED)) }
         if (app.handOver) return end(w(pl.handOver(app).say))
-        say(w(words)); label?.text = w(words)
+        say(w(words)); show(w(words))
         settleThenPlan()
     }
 
@@ -222,21 +224,24 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
         val keep = pending
         epoch++
         mic?.destroy(); mic = null
-        if (!SpeechRecognizer.isRecognitionAvailable(svc) ||
+        if (!app.bharosa.assist.Recognizers.available(svc) ||
             svc.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            label?.text = w(NO_EAR); return
+            show(w(NO_EAR)); return
         }
-        label?.text = w(LISTENING)
+        show(w(LISTENING))
         val id = epoch
-        val r = SpeechRecognizer.createSpeechRecognizer(svc)
+        val r = app.bharosa.assist.Recognizers.create(svc)
         mic = r
+        // While this mic listens for "Do it", nobody else's words are read aloud (core/voice/MicGate).
+        app.bharosa.core.voice.MicGate.shared.open(GATE, SystemClock.elapsedRealtime())
         r.setRecognitionListener(object : RecognitionListener {
             override fun onResults(results: Bundle?) {
+                app.bharosa.core.voice.MicGate.shared.close(GATE)
                 if (id != epoch) return
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 heard(text, keep)
             }
-            override fun onError(error: Int) { if (id == epoch) { pending = keep; label?.text = w(NOT_HEARD) ; if (keep != null) doIt?.apply { isEnabled = true; alpha = 1f } } }
+            override fun onError(error: Int) { app.bharosa.core.voice.MicGate.shared.close(GATE); if (id == epoch) { pending = keep; doItOn = keep != null; show(w(NOT_HEARD)) } }
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
@@ -252,7 +257,7 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
     }
 
     private fun heard(text: String, waiting: StepNext.Confirm?) {
-        if (text.isBlank()) { pending = waiting; label?.text = w(NOT_HEARD); return }
+        if (text.isBlank()) { pending = waiting; doItOn = waiting != null; show(w(NOT_HEARD)); return }
         if (StepWords.isStop(text)) return stop(w(STOPPED))
         if (waiting != null && StepWords.isDoIt(text)) { pending = waiting; confirmed(); return }
         planner?.personSaid(text)
@@ -265,7 +270,7 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
 
     private fun pause(words: String) {
         epoch++
-        label?.text = words; say(words)
+        show(words); say(words)
     }
 
     private fun end(words: String) {
@@ -273,62 +278,71 @@ internal class StepRunner(private val svc: BharosaAccess, private val lang: Stri
         stop(bye)
     }
 
-    /** Ends the task. [words] are said and kept on the bar for a moment. */
+    /** Ends the task. [words] are said and kept on the bar for a moment, without buttons. */
     fun stop(words: String?) {
         epoch++
         pending = null
-        mic?.destroy(); mic = null
-        svc.unring()
+        mic?.destroy(); mic = null; app.bharosa.core.voice.MicGate.shared.close(GATE)
         val had = planner != null
         planner = null
-        if (words != null) { label?.text = words; say(words) }
-        val b = bar
-        bar = null
-        if (b != null) main.postDelayed({ try { wm.removeViewImmediate(b) } catch (_: RuntimeException) {} }, if (words != null) 2500 else 0)
+        ringed = null; doItOn = false
+        if (words != null && had) {
+            closing = true
+            show(words); say(words)
+            main.postDelayed({ if (closing && planner == null && svc.explainer == null) { closing = false; svc.unring() } }, 2500)
+        } else if (had) svc.unring()
         if (had) onEnd(words ?: "stopped")
     }
 
-    private fun disableDoIt() { doIt?.apply { isEnabled = false; alpha = 0.45f } }
+    private fun disableDoIt() { doItOn = false; render() }
 
     private fun screenRect(): Rect = wm.maximumWindowMetrics.bounds
 
-    private fun button(text: String, fill: Int, onClick: () -> Unit) = Button(svc).apply {
-        this.text = text; textSize = 18f; isAllCaps = false; setTextColor(Color.WHITE)
-        background = GradientDrawable().apply { setColor(fill); cornerRadius = 28 * resources.displayMetrics.density }
-        setOnClickListener { onClick() }
+    /** New words on the bar. */
+    private fun show(words: String) { text = words; render() }
+
+    /**
+     * The bar in the paper look (UI draft 4, frame 03): "<TASK> · STEP n" in blue mono,
+     * the words, then Do it (blue, only while a step waits for a yes; Speak in its place
+     * otherwise, to answer by voice), Skip and Stop (ink). At the bottom of the screen,
+     * or at the top when the control is in the lower half.
+     */
+    private fun render() {
+        if (planner == null && !closing) return
+        val label = app.bharosa.core.overlay.CheckViews.taskLabel(goal, shownSteps.coerceAtLeast(1), lang)
+        val buttons = if (closing) emptyList() else listOf(
+            if (pending != null || doItOn) Btn(ID_DO, w(DO_IT), Btn.Style.BLUE, app.bharosa.core.overlay.Icon.CHECK, enabled = doItOn)
+            else Btn(ID_SPEAK, w(SPEAK), Btn.Style.BLUE),
+            Btn(ID_SKIP, w(app.bharosa.core.overlay.OverlayWords.SKIP)),
+            Btn(ID_STOP, w(STOP), Btn.Style.INK),
+        )
+        svc.taskBar(text, label, buttons, ::pressed, ringed)
     }
 
-    private fun showBar() {
-        val d = svc.resources.displayMetrics.density
-        val b = LinearLayout(svc).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.argb(240, 22, 26, 25))
-            setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (14 * d).toInt())
+    private fun pressed(id: String) {
+        when (id) {
+            ID_DO -> confirmed()
+            ID_SPEAK -> listen()
+            ID_STOP -> stop(w(STOPPED))
+            // Skip: this step is not done; the planner hears that the person skipped it and plans again.
+            ID_SKIP -> {
+                val pl = planner ?: return
+                pending = null; ringed = null; doItOn = false
+                pl.personSaid(SKIPPED_NOTE)
+                plan()
+            }
         }
-        label = TextView(svc).apply { setTextColor(Color.WHITE); textSize = 20f; maxLines = 4; setPadding((8 * d).toInt(), (6 * d).toInt(), (8 * d).toInt(), (8 * d).toInt()) }
-        b.addView(label)
-        val row = LinearLayout(svc).apply { orientation = LinearLayout.HORIZONTAL }
-        val teal = Color.rgb(0, 105, 92)
-        doIt = button(w(DO_IT), Color.rgb(46, 125, 50)) { confirmed() }
-        val move = button(w(MOVE), Color.rgb(60, 66, 64)) {
-            val lp = bar?.layoutParams as? WindowManager.LayoutParams ?: return@button
-            lp.gravity = if (lp.gravity == Gravity.TOP) Gravity.BOTTOM else Gravity.TOP
-            bar?.let { wm.updateViewLayout(it, lp) }
-        }
-        for (x in listOf(button(w(SPEAK), teal) { listen() }, doIt!!, move, button(w(STOP), Color.rgb(198, 40, 40)) { stop(w(STOPPED)) })) {
-            row.addView(x, LinearLayout.LayoutParams(0, (64 * d).toInt(), 1f).apply { setMargins((4 * d).toInt(), (6 * d).toInt(), (4 * d).toInt(), 0) })
-        }
-        b.addView(row)
-        disableDoIt()
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.TOP }
-        wm.addView(b, lp)
-        bar = b
     }
 
     companion object {
+        private const val ID_DO = "do"
+        private const val ID_SPEAK = "speak"
+        private const val ID_SKIP = "skip"
+        private const val ID_STOP = "stop"
+        /** What the planner is told when the person presses Skip (the model reads it in English). */
+        private const val SKIPPED_NOTE = "skip this step, do not do it"
+        /** The step task's key in core/voice/MicGate. */
+        private const val GATE = "step-task"
         private fun t(en: String, hi: String, te: String) = Tri(en, hi, te)
         // Hindi and Telugu lines need a native check.
         val START = t("I'll do this step by step. Before each tap I show it and wait for Do it. Say stop, or press Stop, at any time.",

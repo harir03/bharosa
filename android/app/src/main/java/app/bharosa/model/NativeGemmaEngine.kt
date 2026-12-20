@@ -126,8 +126,18 @@ class NativeGemmaEngine(private val ctx: Context) : ModelEngine {
      * constraint (the callers find the JSON in plain text too). Null on any failure.
      */
     private fun converse(what: String, system: String, maxTokens: Int, schema: String?, message: (prefaced: Boolean) -> String): String? {
-        synchronized(lock) { sendFailed = false; return converseLocked(what, system, maxTokens, schema, message) }
+        synchronized(lock) {
+            sendFailed = false
+            val t0 = System.nanoTime()
+            val out = converseLocked(what, system, maxTokens, schema, message)
+            if (out != null) lastRate = app.bharosa.core.model.TokenRate.of(out, (System.nanoTime() - t0) / 1e6,
+                "${GemmaPrompt.MODEL} (on phone, C API)", atMillis = System.currentTimeMillis())
+            return out
+        }
     }
+
+    /** The C API calls used here return the reply text only, so the token count is TokenCount's estimate. */
+    @Volatile override var lastRate: app.bharosa.core.model.TokenRate? = null; private set
 
     /** The last converse() failed at send_message (so a retry without the constraint may help). */
     @Volatile private var sendFailed = false

@@ -12,7 +12,7 @@ Every phase ends with something that runs. The app is always submittable after P
 
 - [ ] Confirm on the portal who the team lead is and that the team (1 to 3 people) is complete.
 - [ ] Pick the test phone: any Android 12+ phone we have, ideally a Snapdragon one. Write its model, chip and Android version in the README.
-- [ ] Create `android/` with a Kotlin + Jetpack Compose project, `minSdk 29`, **no INTERNET permission** in the manifest.
+- [ ] Create `android/` with a Kotlin + Jetpack Compose project, `minSdk 29`, **no INTERNET permission** in the manifest. *(20 Dec: no longer true; the app has INTERNET for the labelled cloud AI only, on by default, off in Settings, never used by the scam check.)*
 - [ ] Split the work if there are 2 or 3 of us: one on app + recipes, one on voice + model, one on videos, deck and test sessions.
 - [ ] Write the first 30 test requests (10 Hindi, 10 English, 10 Telugu), in the words an elder would use, into `tests/requests.csv` with the expected recipe.
 
@@ -60,7 +60,7 @@ NPU (Hexagon or GenieX) is **not** in Round 2. It moves to the Final list.
 - [ ] Record the team video (60 to 120 s, faces on camera).
 
 20 Dec:
-- [ ] Record the demo video on the real phone in airplane mode: App info showing no internet permission, a fault created by hand, a spoken request, the readout, the fix, the spoken yes on a risky step. The fix moment within the first 30 s.
+- [ ] Record the demo video on the real phone in airplane mode: the Cloud AI switch turned off in Settings (20 Dec: the app has INTERNET for that labelled cloud AI only), a fault created by hand, a spoken request, the readout, the fix, the spoken yes on a risky step. The fix moment within the first 30 s.
 - [ ] Update the deck: real numbers (latency per stage, pass rate, battery per 20 tasks, test phone), the business slide, team names in place of the placeholders.
 - [ ] GitHub Release with the APK, release notes with install steps and the permissions to grant.
 - [ ] README: how to build, how to install, what works, what doesn't yet, every number with its phone.

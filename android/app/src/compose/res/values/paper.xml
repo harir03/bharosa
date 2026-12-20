@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The paper look of the Compose screen (ui2/theme/Theme.kt, 20 Dec): paper behind
+         everything while it starts, light status and navigation bars with dark icons. -->
+    <color name="paper">#F1EFE9</color>
+    <color name="ink">#121211</color>
+    <color name="bharosa_blue">#1D55E0</color>
+
+    <style name="Bharosa.Paper" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:colorAccent">@color/bharosa_blue</item>
+        <item name="android:statusBarColor">@color/paper</item>
+        <item name="android:navigationBarColor">@color/paper</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

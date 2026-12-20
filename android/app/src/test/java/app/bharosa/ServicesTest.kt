@@ -8,9 +8,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** Smoke test that Robolectric runs here without the Android SDK (through :appcheck). */
+/** Smoke test that Robolectric resolves a system service (first run with the Android SDK, 20 Dec). */
 @RunWith(RobolectricTestRunner::class)
-@Config(manifest = Config.NONE, sdk = [35])
+@Config(manifest = Config.NONE, sdk = [36])
 class ServicesTest {
     @Test fun audioServiceResolvesAndRingerModeRoundTrips() {
         val am = RuntimeEnvironment.getApplication().service<AudioManager>()

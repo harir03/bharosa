@@ -14,6 +14,10 @@
   a button (typeViewClicked) ends it. For it, the service notes the package
   name of the app last in front.
   Gestures: a touch on a button that has no click action of its own.
+  Screenshots (Android 11+): only when the person asks "is this real?" or
+  "is this a scam?" over an app, and only of a screen with no OTP, PIN,
+  card or password on it and not a payment or bank app; kept in memory for
+  the on-phone model's look and dropped after (access/ScreenCheck.kt).
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/access_description"
@@ -23,4 +27,5 @@
     android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds|flagIncludeNotImportantViews"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
+    android:canTakeScreenshot="true"
     android:notificationTimeout="100" />

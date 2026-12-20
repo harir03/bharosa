@@ -33,8 +33,10 @@ enum class Stage { HEARD, PICKED, DETECT, ASK, ANSWER, FIX, VERIFY, SPEAK, UNDO,
 
 /**
  * One line of the step readout and of files/steps.jsonl.
- * `ms` is how long the stage took; `cloudCalls` is always 0 because the app
- * has no INTERNET permission, and the readout shows it so judges can see it.
+ * `ms` is how long the stage took. `cloudCalls` is Bharosa's network calls
+ * since the app started, at the time of this line (flow/NetCalls: the cloud
+ * AI's requests, its only network use since 20 Dec). It stays 0 while the
+ * cloud AI is off; a rise between two lines shows a request went out.
  */
 data class Step(
     val atMillis: Long,

@@ -74,23 +74,25 @@ object CursorPath {
      * Where the words bubble goes (its left and top), so it never covers the
      * target or the cursor: above both if there is room, else below, else on
      * the side with more room; always kept on screen, centred on the tip
-     * across. [minTop] keeps it under the status bar.
+     * across. [minTop] keeps it under the status bar. [below] tries under
+     * them first (the caption boxes of UI draft 4), then above.
      */
     fun bubble(
         target: Area, tip: Pt, f: Facing, cursorSize: Float,
-        bw: Float, bh: Float, w: Int, h: Int, gap: Float, minTop: Float = 0f,
+        bw: Float, bh: Float, w: Int, h: Int, gap: Float, minTop: Float = 0f, below: Boolean = false,
     ): Pt {
         val c = body(tip, cursorSize, f)
         val spanTop = minOf(target.top, c.top); val spanBottom = maxOf(target.bottom, c.bottom)
         val above = spanTop - gap - bh
-        val below = spanBottom + gap
+        val under = spanBottom + gap
         val roomAbove = spanTop - gap - minTop
         val roomBelow = h - spanBottom - gap
         val top = when {
+            below && under + bh <= h -> under
             above >= minTop -> above
-            below + bh <= h -> below
+            under + bh <= h -> under
             roomAbove >= roomBelow -> above
-            else -> below
+            else -> under
         }
         val maxTop = (h - bh).coerceAtLeast(minTop)
         val maxLeft = (w - bw).coerceAtLeast(0f)

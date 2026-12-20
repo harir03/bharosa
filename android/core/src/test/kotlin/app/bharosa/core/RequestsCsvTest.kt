@@ -57,7 +57,8 @@ class RequestsCsvTest {
     private fun check(ladder: Ladder, r: Row): String? {
         val expected = if (r.recipe == "NONE") emptyList() else r.recipe.split('+')
         val groups = if (r.slots.isBlank()) expected.map { emptyMap<String, String>() } else r.slots.split('|').map(::slotMap)
-        val picks = if (expected.size > 1) ladder.pickAll(r.text) else listOfNotNull(ladder.pick(r.text))
+        // pickAll for every row, as the app does (Flow.choose): a single request must give exactly one pick.
+        val picks = ladder.pickAll(r.text)
         val got = picks.map { it.recipe.name }
         if (got != expected) return "expected $expected, got $got"
         for ((i, want) in groups.withIndex()) {

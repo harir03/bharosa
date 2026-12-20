@@ -117,11 +117,11 @@ object Onboarding {
     val LANGUAGES_TITLE = Words("Languages on this phone", "इस फ़ोन पर भाषाएँ", "ఈ ఫోన్‌లో భాషలు")   // needs native check
     val LANGUAGES_WHY = Words(
         "So Bharosa can hear and speak without the internet. The phone's own speech service downloads a language; " +
-            "Bharosa has no internet permission and downloads nothing itself.",
+            "Bharosa downloads nothing itself; it uses the internet only for its cloud AI.",
         "ताकि भरोसा बिना इंटरनेट सुन और बोल सके। भाषा फ़ोन की अपनी आवाज़ सेवा डाउनलोड करती है; " +   // needs native check
-            "भरोसा के पास इंटरनेट की अनुमति नहीं है और वह खुद कुछ डाउनलोड नहीं करता।",                 // needs native check
+            "भरोसा खुद कुछ डाउनलोड नहीं करता; इंटरनेट सिर्फ़ अपने क्लाउड AI के लिए इस्तेमाल करता है।",                 // needs native check
         "భరోసా ఇంటర్నెట్ లేకుండా వినడానికి, మాట్లాడటానికి. భాషను ఫోన్ సొంత స్పీచ్ సేవ డౌన్‌లోడ్ చేస్తుంది; " +   // needs native check
-            "భరోసాకు ఇంటర్నెట్ అనుమతి లేదు, అది తనంతట తాను ఏదీ డౌన్‌లోడ్ చేయదు.",                         // needs native check
+            "భరోసా తనంతట తాను ఏదీ డౌన్‌లోడ్ చేయదు; ఇంటర్నెట్‌ను తన క్లౌడ్ AI కోసమే వాడుతుంది.",                         // needs native check
     )
 
     val READY_TITLE = Words("Ready", "तैयार", "సిద్ధం")   // needs native check

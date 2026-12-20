@@ -96,18 +96,28 @@ internal class ExplainRunner(
         step(lines, 0, ++epoch)
     }
 
+    private var lines: List<Pair<String, Rect?>> = emptyList()
+    private var at = 0
+
     private fun step(lines: List<Pair<String, Rect?>>, i: Int, id: Int) {
         if (id != epoch || over) return
         if (i >= lines.size) return stop(w(ExplainWords.DONE))
+        this.lines = lines; at = i
         val (say, box) = lines[i]
         // Before each ring, the page must still be the page the tour was made from.
         if (box != null) {
             val now = Snapshot.take(svc)?.takeIf { it.screen.pkg == pkg }?.let { StepPage.of(it.screen) }
             if (!StepPage.samePage(now, pageText)) return stop(null)
-            svc.ring(say, box)
-        } else {
-            svc.unring(); svc.caption(say)
         }
+        // Draft 4, frame 04: every stop so far keeps its dashed box and number; the caption says "2 of 3", Again and Next.
+        val stops = lines.withIndex().filter { it.value.second != null }
+        val n = stops.indexOfFirst { it.index == i }
+        val label = if (n >= 0) app.bharosa.core.overlay.OverlayWords.N_OF.pick(lang).format(n + 1, stops.size) else "BHAROSA"
+        val tags = stops.filter { it.index <= i }.mapIndexed { k, s -> (k + 1) to s.value.second!! }
+        svc.tour(say, box, label, listOf(
+            app.bharosa.core.overlay.Btn("again", app.bharosa.core.overlay.OverlayWords.AGAIN.pick(lang)),
+            app.bharosa.core.overlay.Btn("next", app.bharosa.core.overlay.OverlayWords.NEXT.pick(lang), app.bharosa.core.overlay.Btn.Style.INK, app.bharosa.core.overlay.Icon.ARROW),
+        ), ::pressed, if (touring) tags else emptyList())
         svc.speak(say)
         val began = SystemClock.elapsedRealtime()
         var heard = false
@@ -121,6 +131,15 @@ internal class ExplainRunner(
                 if (next) step(lines, i + 1, id) else main.postDelayed(this, 250)
             }
         }, 250)
+    }
+
+    /** Again: this stop once more. Next: the next stop now. Neither presses anything in the app. */
+    private fun pressed(id: String) {
+        if (over) return
+        when (id) {
+            "again" -> step(lines, at, ++epoch)
+            "next" -> step(lines, at + 1, ++epoch)
+        }
     }
 
     /**

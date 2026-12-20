@@ -43,8 +43,49 @@ These seven files are byte-for-byte copies (not modified), the same set that ups
 
 | What | From | Licence | Checked |
 |---|---|---|---|
-| LiteRT-LM Android library, `com.google.ai.edge.litertlm:litertlm-android` | Google's Maven (the build pins `latest.release`; newest GitHub tag read here: v0.21.0) | Apache-2.0, Google LLC | LICENSE in google-ai-edge/LiteRT-LM at da131a9, read 18 Dec 2026. Reproduce it in the about screen when the Gradle APK ships |
+| LiteRT-LM Android library, `com.google.ai.edge.litertlm:litertlm-android` 0.21.0 (in the APK: `liblitertlm_jni.so`) | Google's Maven (pinned to 0.21.0 in android/app/build.gradle.kts) | Apache-2.0, Google LLC | LICENSE in google-ai-edge/LiteRT-LM at da131a9, read 18 Dec 2026. Reproduce it in the about screen when the Gradle APK ships |
 | Gemma 4 E2B instruction-tuned, `gemma-4-E2B-it.litertlm` (2.58 GB, not in the APK; copied to the phone with adb, or downloaded by the person in their browser and picked in the app's "Gemma model" screen) | Hugging Face litert-community/gemma-4-E2B-it-litert-lm (weights from google/gemma-4-E2B) | Apache-2.0 | model card google/gemma-4-E2B, read 18 Dec 2026. Apache-2.0 asks us to keep the licence text and any NOTICE with the weights and to mark changes; we ship the file unchanged |
+| ONNX Runtime for Android, `com.microsoft.onnxruntime:onnxruntime-android:1.32.0` (embedding rung, `embed/OnnxEmbedder.kt`). **compileOnly**: not in any APK yet; shipping it adds `libonnxruntime.so`, about 36 MB for arm64-v8a | Maven Central | MIT, Microsoft Corporation (the AAR carries no licence file; MIT per its POM and microsoft/onnxruntime) | POM read 20 Dec 2026. Reproduce the MIT notice in the about screen if it ships |
+
+## The new Compose UI (Gradle build only, 20 Dec 2026)
+
+`android/app/src/compose` (package `app.bharosa.ui2`) is compiled only by the Gradle build. The no-SDK APK (`tools/apk-nosdk`) does not include any of this.
+
+| What | From | Licence | Copyright | Checked |
+|---|---|---|---|---|
+| Jetpack Compose UI, Foundation, Animation and Runtime 1.11.4 (`androidx.compose.ui:ui`, `androidx.compose.foundation:foundation`) | Google's Maven | Apache-2.0 | The Android Open Source Project | *(20 Dec, SDK)* Version read from the APK's `META-INF/*.version` files after `:app:assembleDebug`. 1.12+ needs compileSdk 37 (see build.gradle.kts) |
+| Material 3 1.4.0 (`androidx.compose.material3:material3`), with material-ripple 1.8.1 | Google's Maven | Apache-2.0 | The Android Open Source Project | Same way (APK `META-INF`) |
+| activity-compose 1.10.1, lifecycle-viewmodel-compose 2.10.0, navigation-compose 2.9.8 (and the rest of AndroidX they bring: core 1.16.0, savedstate 1.4.0, window 1.5.0, emoji2 1.4.0 and others, each named with its version in the APK's `META-INF/*.version`) | Google's Maven | Apache-2.0 | The Android Open Source Project | Same way (APK `META-INF`) |
+| Compose compiler plugin 2.4.21 (`org.jetbrains.kotlin.plugin.compose`) | Maven Central / Gradle plugin portal | Apache-2.0 | JetBrains s.r.o. | Present on Maven Central (checked) |
+| Compose Icons, Lucide for Android 2.2.1 (`com.composables:icons-lucide-android`): Lucide icons as vector drawables | Maven Central | MIT (the POM), Composable Horizons | The licence file itself was not read here | The icons inside are Lucide's (next row) |
+| Lucide icons | https://lucide.dev (via the AAR above) | ISC. Icons that came from Feather are MIT | Copyright (c) 2026 Lucide Icons and Contributors. Feather icons: Copyright (c) 2013-present Cole Bemis | LICENSE read from the npm package `lucide-static` 1.94.0. The same text ships in the app as `assets/licences/Lucide-ISC.txt` |
+| Inter Tight (Bold, ExtraBold), as `res/font/inter_tight_*.ttf` | Google Fonts repository, `ofl/intertight/InterTight[wght].ttf` (raw.githubusercontent.com/google/fonts, main, 20 Dec 2026; SHA-256 b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f) | SIL Open Font License 1.1 | Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight) | Static instances at weight 700 and 800 made from the variable font with fontTools `varLib.instancer` (no other change). The licence declares no Reserved Font Name. The OFL text ships in the app as `assets/licences/InterTight-OFL-1.1.txt`. Not sold on their own |
+| Inter (Regular, Medium, SemiBold), as `res/font/inter_*.ttf` | Google Fonts repository, `ofl/inter/Inter[opsz,wght].ttf` (same place and day; SHA-256 29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031) | SIL Open Font License 1.1 | Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter) | Static instances at weight 400, 500 and 600, optical size 14, made the same way. No Reserved Font Name. OFL text: `assets/licences/Inter-OFL-1.1.txt` |
+| JetBrains Mono (Medium), as `res/font/jetbrains_mono_medium.ttf` | Google Fonts repository, `ofl/jetbrainsmono/JetBrainsMono[wght].ttf` (same place and day; SHA-256 48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda) | SIL Open Font License 1.1 | Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) | Static instance at weight 500, made the same way. No Reserved Font Name. OFL text: `assets/licences/JetBrainsMono-OFL-1.1.txt` |
+
+Checked but not used: Compose Unstyled (`com.composables:composeunstyled` 2.11.0, MIT). It needs Compose 1.12 or newer, and its sources could not be compiled or looked at on a screen here. Material 3 already has the switch, the buttons and the menu the screens need.
+
+Tools only, not in the app: `android/composecheck` compiles the screens against JetBrains Compose for desktop 1.5.12 and Skiko 0.7.85.4 (Apache-2.0, Maven Central) and renders PNG previews.
+
+## Other libraries in the Gradle APK (checked 20 Dec 2026 with the Android SDK)
+
+Pulled in by the libraries above, not chosen one by one. Read from `./gradlew :app:dependencies --configuration debugRuntimeClasspath`, checked against the classes and native libraries in the debug APK (`apkanalyzer dex packages`, `unzip -l`), and the licence read from each artifact's POM (Guava's from its parent POM) and, for LiteRT, the AAR's own `LICENSE`.
+
+| What | Version | Brought in by | Licence | In the APK as |
+|---|---|---|---|---|
+| LiteRT (`com.google.ai.edge.litert:litert-api`, `litert-gpu`, `litert-ynnpack`) | 2.5.0 | LiteRT-LM | Apache-2.0, Google LLC; the AARs' `LICENSE` also carries Caffe's BSD notice | `liblitert_jni.so` (litert-api), `libLiteRtClGlAccelerator.so` (litert-gpu), `libLiteRt.so` (litert-ynnpack), and `com.google.ai.edge.litert` / `org.tensorflow.lite` classes |
+| Guava (`com.google.guava:guava`), with `failureaccess` 1.0.3 and the empty `listenablefuture` | 33.5.0-android | LiteRT | Apache-2.0, The Guava Authors | `com.google.common`, `com.google.thirdparty` classes |
+| Gson (`com.google.code.gson:gson`) | 2.14.0 | LiteRT-LM | Apache-2.0, Google Inc. | `com.google.gson` classes |
+| Kotlin standard library and kotlin-reflect | 2.4.21 and 2.4.0 | Kotlin; kotlin-reflect by LiteRT-LM | Apache-2.0, JetBrains s.r.o. and Kotlin contributors | `kotlin`, `kotlin.reflect.full`/`.jvm` classes |
+| kotlinx-coroutines (`core`, `android`, `guava`) | 1.11.0 | AndroidX and LiteRT | Apache-2.0, JetBrains s.r.o. and contributors | `kotlinx.coroutines` classes |
+| kotlinx-serialization-core | 1.7.3 | AndroidX savedstate (navigation) | Apache-2.0, JetBrains s.r.o. and contributors | `kotlinx.serialization` classes |
+| Annotations: error_prone_annotations 2.48.0, j2objc-annotations 3.1, JetBrains annotations 23.0.0, JSpecify 1.0.0 | as named | Guava, Gson, Kotlin | Apache-2.0 | annotation classes only |
+| JNA (`net.java.dev.jna:jna@aar`) | 5.19.1 | Bharosa (see the no-SDK table below) | Apache-2.0 (chosen of Apache-2.0 / LGPL-2.1) | `libjnidispatch.so`, `com.sun.jna` classes |
+| AndroidX graphics-path | 1.0.1 | Compose | Apache-2.0 | `libandroidx.graphics.path.so` |
+
+Not in the APK: ONNX Runtime (compileOnly), sherpa-onnx's native libraries (only when `tools/models/out/jniLibs` was fetched before the build).
+
+Before an APK leaves the team: the Apache-2.0 text and these lists are not yet in the app (`assets/licences` holds Geist OFL and Lucide ISC only). LiteRT and LiteRT-LM each ship a `THIRD_PARTY_NOTICE.txt` (about 2 MB) inside their AARs for the components they bundle; Apache-2.0 asks for NOTICE-type text to go with the binaries, so add those files and an Apache-2.0 licence to `assets/licences` or an about screen. That bundled list (read 20 Dec in litert-api 2.5.0) names, besides permissive licences, Eigen (MPL-2.0), J2ObjC/OpenJDK files (GPL-2.0 with the Classpath exception) and a "Google Runtime Environment" entry printed with the GPL-2.0 text. Which of those are linked into the Android `.so` files was not checked here; the reviewer should settle it against the "nothing GPL" rule.
 
 ## Native libraries in the no-SDK APK (tools/apk-nosdk/build.sh, 19 Dec 2026)
 
@@ -72,17 +113,33 @@ These Bharosa files contain code adapted (translated to Kotlin where needed, ren
 | android/app/src/main/java/app/bharosa/access/TouchPath.kt | https://github.com/fundotinc/joyride `kernel/service/src/inc/fun/joyride/skydive/SkydiveGesture.kt` | MIT | Copyright (c) 2026 Thomas Dimson and contributors | 27703b048144f9b1b42c33e188bd7b03239a4fcb |
 | android/app/src/main/java/app/bharosa/access/FieldWriter.kt | same repo, `SkydiveEditor.kt` | MIT | same | same |
 | android/app/src/main/java/app/bharosa/access/WindowRules.kt | same repo, `SkydiveWindows.kt` (`target()`, `navigationAllowed`, the system panel check) | MIT | same | same |
+| android/core/src/main/kotlin/app/bharosa/core/access/CursorIdle.kt | same repo, `CursorIdle.kt` (the idle rocking; reduced-motion switch added) | MIT | same | same |
+| android/core/src/main/kotlin/app/bharosa/core/access/InkMarks.kt | same repo, `InkMarks.kt` (caption expiry and overlap rules) | MIT | same | same |
+| android/app/src/main/java/app/bharosa/access/Overlay.kt | same repo, `SkydiveBubble.kt`, `SkydiveAnnouncement.kt`, `SkydiveOverlays.kt` (the caption bubble's fill, hairline, shadow and corner rule; marks layered under the pointer in one untouchable window) | MIT | same | same |
 | android/core/src/main/kotlin/app/bharosa/core/drive/StepPage.kt | https://github.com/StarLight1212/open-skydive-mobile `android/src/org/opensky/Pilot.java` (`Frame`, `sameDecisionPage`) | MIT | Copyright (c) 2026 StarLight1212 | 1dabf65dc62a9d686dec75c1aa9be7a801e71554 |
 | android/core/src/main/kotlin/app/bharosa/core/drive/StepPlanner.kt | same file (`decide`, the local route in `fast`, the step and no-progress limits) | MIT | same | same |
 | android/app/src/main/java/app/bharosa/access/StepRunner.kt | same file (the confirm bar, `plan`, `later`, `listen`, `result`) | MIT | same | same |
+| android/core/src/main/kotlin/app/bharosa/core/read/Reader.kt | https://github.com/StarLight1212/open-skydive-mobile `android/src/org/opensky/TextReader.java` (the part list with back and next, the speed steps, the ticket that ignores a cut-off part's "done", going back to the start when finished) | MIT | Copyright (c) 2026 StarLight1212 | 1dabf65dc62a9d686dec75c1aa9be7a801e71554 |
+| android/app/src/main/java/app/bharosa/read/TextReader.kt | same file (`speak`, `complete`, `stop` on TextToSpeech) | MIT | same | same |
+| android/app/src/main/java/app/bharosa/notify/MessageReader.kt | https://github.com/colonelpanic8/freefall `android/app/src/main/java/io/github/colonelpanic8/freefall/notifications/FreefallNotificationListener.kt` (`extractTitleAndText`, `extractMessagingLines`: the conversation title, the newest message and its sender; skipping group summaries and Bharosa's own notifications) | MIT | Copyright (c) 2026 Ivan Malison | 307976d87f968b4bf3e6aa1940c431041d6465f7 |
+| android/core/src/main/kotlin/app/bharosa/core/entry/VoiceBars.kt | https://github.com/fundotinc/joyride `kernel/service/src/inc/fun/joyride/skydive/VoiceBars.kt` (the critically damped bar springs) | MIT | Copyright (c) 2026 Thomas Dimson and contributors | 27703b048144f9b1b42c33e188bd7b03239a4fcb |
+| android/app/src/main/java/app/bharosa/entry/BharosaWidget.kt | same repo, `app/src/main/java/inc/fun/joyride/StartWidget.kt` (`views`, `refresh`, `requestPin`) | MIT | same | same |
+| android/core/src/main/kotlin/app/bharosa/core/entry/Headset.kt | https://github.com/colonelpanic8/freefall `android/app/src/main/java/io/github/colonelpanic8/freefall/assistant/HeadsetRequest.kt` (`choose`, the masked address match) | MIT | Copyright (c) 2026 Ivan Malison | 307976d87f968b4bf3e6aa1940c431041d6465f7 |
+| android/app/src/main/java/app/bharosa/assist/BharosaAssist.kt | same repo, `assistant/FreefallVoiceInteractionService.kt` and `assistant/FreefallVoiceInteractionSessionService.kt` | MIT | same | same |
+| android/app/src/main/java/app/bharosa/assist/BharosaRecognition.kt | same repo, `assistant/FreefallRecognitionService.kt` (the recognition service the assistant role requires) | MIT | same | same |
+| android/app/src/main/java/app/bharosa/assist/BharosaSession.kt | same repo, `assistant/FreefallVoiceInteractionSession.kt` (the session's show and hide) | MIT | same | same |
+| android/app/src/main/java/app/bharosa/assist/Sheet.kt | same file (`AssistantCard`: the dimmed backdrop that closes the sheet, the card at the bottom, the system bar insets) | MIT | same | same |
+| android/app/src/main/res/xml/voice_interaction_service.xml | same repo, `android/app/src/main/res/xml/voice_interaction_service.xml` | MIT | same | same |
+| android/app/src/main/java/app/bharosa/entry/HeadsetButton.kt | same repo, `assistant/HeadsetRequest.kt` (`select`: setting and clearing the communication device) | MIT | same | same |
 
-Both projects use the same MIT licence text:
+These projects use the same MIT licence text:
 
 ```
 MIT License
 
 Copyright (c) 2026 Thomas Dimson and contributors
 Copyright (c) 2026 StarLight1212
+Copyright (c) 2026 Ivan Malison
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -103,4 +160,4 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-Not adapted: their network code (both send the screen or the request online), their model calls, their app lists and their user interface text. Bharosa's own checks (core/access/Guard.kt), app list (core/drive/AppBook.kt), prompt (core/drive/StepPrompt.kt) and all spoken lines are Bharosa's.
+Not adapted: their network code (they send the screen or the request online), their model calls, their app lists and their user interface text. Bharosa's own checks (core/access/Guard.kt), app list (core/drive/AppBook.kt), prompt (core/drive/StepPrompt.kt) and all spoken lines are Bharosa's.

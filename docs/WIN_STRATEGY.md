@@ -15,7 +15,7 @@ Written 16 Dec 2026, after the shortlist mail (about 100 teams in Round 2, 15 go
 What a judge looks for: does it really work, is it real engineering or a wrapper, could it ship.
 
 What we do:
-- A real APK, installable from a GitHub Release, built **without the INTERNET permission**. The demo video shows App info > Permissions with no network access, then the phone in airplane mode.
+- A real APK, installable from a GitHub Release, built **without the INTERNET permission**. The demo video shows App info > Permissions with no network access, then the phone in airplane mode. *(20 Dec: no longer true; the app has INTERNET for the labelled cloud AI only, on by default, off in Settings, never used by the scam check.)* The video now shows the Cloud AI switch turned off, then airplane mode (docs/DEMO_RUNBOOK.md).
 - Four Fix recipes that genuinely detect and fix through Android APIs: Do Not Disturb on, phone on silent, Data Saver on, an app's notifications off. Each shows *detect → fix → check* on the live readout.
 - Three Do recipes through intents: daily medicine alarm, doctor's visit into the calendar, route to a hospital.
 - The fallback ladder exists in code and the readout says which step answered (model or keyword matcher). That turns "the model might fail" from a weakness into a feature: it never breaks.

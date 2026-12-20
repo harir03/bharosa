@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gradle build only (android/app/build.gradle.kts points the debug and release
+  build types at this file; the manifest merger lays it over src/main). The
+  no-SDK APK script (tools/apk-nosdk/build.sh) reads src/main/AndroidManifest.xml
+  alone and never sees this file, so that APK keeps the old screen as launcher.
+
+  Here: the new Compose screen (app.bharosa.ui2.app.ComposeMainActivity) is the
+  launcher, the side-key assistant and the Share target. The old screen
+  (app.bharosa.MainActivity) stays declared and exported, without those
+  filters, so anything that opens it by name still works. Bharosa's own ways in
+  (tile, floating mic, widget, assistant sheet, the accessibility service's way
+  back) open app.bharosa.Entry.home(), which is the Compose screen in this build.
+  Share > "Read aloud with Bharosa" (the ReadAloud alias in src/main) is
+  re-pointed at the Compose screen below, so each build shows one "Check with
+  Bharosa" and one "Read aloud" share target (core test EntryRoutingTest).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <activity android:name="app.bharosa.MainActivity" android:exported="true">
+            <intent-filter tools:node="remove">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter tools:node="remove">
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter tools:node="remove">
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter tools:node="remove">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter tools:node="remove">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter tools:node="remove">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- configChanges as MainActivity (review B3): a font-size fix must not restart a request. -->
+        <activity
+            android:name="app.bharosa.ui2.app.ComposeMainActivity"
+            android:exported="true"
+            android:theme="@style/Bharosa.Paper"
+            android:configChanges="fontScale|density|uiMode|locale|layoutDirection|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter android:label="@string/share_check">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter android:label="@string/share_check">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter android:label="@string/share_check">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Same alias as src/main (same name, label and filter), pointed at the Compose screen.
+             Declared after ComposeMainActivity: an alias's target must come first. -->
+        <activity-alias
+            android:name="app.bharosa.ReadAloud"
+            android:targetActivity="app.bharosa.ui2.app.ComposeMainActivity"
+            tools:replace="android:targetActivity" />
+    </application>
+</manifest>

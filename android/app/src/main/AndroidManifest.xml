@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  No INTERNET permission, on purpose: a judge can check that Bharosa cannot
-  send anything off the phone (aapt dump permissions, or App info).
+  INTERNET since 20 Dec, for the cloud AI only (Hari chose "Add cloud,
+  labelled"): core/model/CloudAi posts the model prompt to Bharosa's own
+  endpoint. It is labelled on the status line and the model screen, can be
+  turned off there, and the scam check never uses it. Everything else
+  (keywords, fixes, the on-phone model) works with no network.
   No backup either: allowBackup="false" covers Android 11 and older; on
   Android 12+ device-to-device transfer ignores it, so dataExtractionRules
   (res/xml/data_extraction_rules.xml) excludes everything from cloud backup
@@ -10,8 +13,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Libraries (LiteRT-LM has a model downloader) may ask for INTERNET; the merged manifest drops it. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Cloud AI only (core/model/CloudAi.kt); labelled in the app and can be turned off. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -22,9 +25,25 @@
     <!-- Optional: read back that a calendar event was saved (CALENDAR_ADD verify). Never writes. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- WIFI_OFF reads whether Wi-Fi is on (a normal permission, no prompt). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Optional: BLUETOOTH_AUDIO names the paired earphones (Android 12+ asks once); without it the recipe still works. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <!-- Optional: CALL_FAMILY finds a family member's number among the contacts. Read only; the call is placed by the person. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- The listening chime's gentle buzz when the phone is on silent or vibrate (voice/Earcons). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Granted by the user on a Settings page (font size, brightness, timeout). -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
+    <!-- Onboarding (setup/OnboardingController), each asked with the cursor on Allow and each optional:
+         reminders (Android 13+), names you say (read only), the pointer over other apps, and
+         Android's own "let it run in the background" dialog for Bharosa.
+         (READ_CONTACTS is declared once, above: the merger reports a duplicated element.) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <queries>
         <intent>
@@ -50,6 +69,8 @@
              AppNotif.DEFAULT_PACKAGE is com.whatsapp), so APP_NOTIFICATIONS can read
              whether the app is installed and its notification state on Android 11+. -->
         <package android:name="com.whatsapp" />
+        <!-- Ask a trusted person (trusted/AskTrusted): WhatsApp Business when plain WhatsApp is not installed. -->
+        <package android:name="com.whatsapp.w4b" />
         <package android:name="com.phonepe.app" />
         <package android:name="com.google.android.youtube" />
         <package android:name="org.telegram.messenger" />
@@ -92,7 +113,54 @@
                 <action android:name="android.intent.action.VOICE_COMMAND" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- Share to Bharosa (20 Dec): a message is scam-checked, a picture is checked
+                 for AI labels (core/check). Read on the phone; nothing is kept or sent. -->
+            <intent-filter android:label="@string/share_check">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter android:label="@string/share_check">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <!-- A voice note, call recording or video (20 Dec): Bharosa can't tell AI from the sound, so it
+                 says so, checks any words that came with it and can send it to a trusted person. -->
+            <intent-filter android:label="@string/share_check">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
         </activity>
+
+        <!-- Share > "Read aloud with Bharosa" (20 Dec): the same screen, which reads the shared
+             text aloud part by part (read/TextReader) instead of scam-checking it. -->
+        <activity-alias
+            android:name=".ReadAloud"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:label="@string/share_read">
+            <intent-filter android:label="@string/share_read">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Read my messages aloud (notify/MessageReader, 20 Dec). Off by default: it reads
+             nothing until the person turns it on in Bharosa and allows notification access
+             in Android's settings. Only WhatsApp and SMS; never codes, passwords or bank alerts. -->
+        <service
+            android:name=".notify.MessageReader"
+            android:exported="true"
+            android:label="@string/read_messages_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <!-- "Ask Bharosa" Quick Settings tile: opens Bharosa listening (ui/AskTile.kt). -->
         <service
@@ -103,6 +171,50 @@
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Home-screen widget (entry/BharosaWidget.kt): a big mic that opens Bharosa listening,
+             and three shortcuts that hand Bharosa a sentence; changes still wait for a yes. -->
+        <receiver
+            android:name=".entry.BharosaWidget"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/bharosa_widget" />
+        </receiver>
+
+        <!-- Bharosa as the digital assistant app (assist/): holding the side key opens a sheet over
+             the current app that listens at once and can read that screen for the scam check.
+             Only the system can bind these (BIND_VOICE_INTERACTION). The recognition service is
+             required for the role and only passes requests on to the phone's own recognizer. -->
+        <service
+            android:name=".assist.BharosaAssist"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/voice_interaction_service" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".assist.BharosaSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <service
+            android:name=".assist.BharosaRecognition"
+            android:exported="true"
+            android:label="@string/app_name"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
             </intent-filter>
         </service>
 
@@ -122,5 +234,13 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/bharosa_access" />
         </service>
+        <!-- Ask a trusted person (20 Dec): a shared recording or a screen check's screenshot, from
+             Bharosa's private cache, read-only, only to the app the person sends it with (a one-time
+             grant on the Share intent). Not exported; deleted after 15 or 30 minutes (trusted/AskFileProvider). -->
+        <provider
+            android:name=".trusted.AskFileProvider"
+            android:authorities="app.bharosa.askfiles"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

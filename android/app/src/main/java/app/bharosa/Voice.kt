@@ -39,8 +39,13 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
     private val main = Handler(Looper.getMainLooper())
     /** Bumped by listen() and stop(), so a retry posted before stop() does not start listening again. */
     private var session = 0
+    /** This ear's key in core/voice/MicGate. */
+    private val GATE = "ear@" + System.identityHashCode(this)
+    /** This listen's number in entry/Level (the floating mic's bars, the headset route). */
+    private var level = 0
 
-    override val available: Boolean get() = SpeechRecognizer.isRecognitionAvailable(ctx)
+    /** Bharosa's own pass-through recognizer (assist/BharosaRecognition) doesn't count: it needs a real one behind it. */
+    override val available: Boolean get() = app.bharosa.assist.Recognizers.available(ctx)
 
     override var lastTiming: ListenTiming? = null
         private set
@@ -65,11 +70,15 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
         rec?.destroy()
         val onDevice = preferOnDevice && Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)
         val r = if (onDevice && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
-        else SpeechRecognizer.createSpeechRecognizer(ctx)
+        else app.bharosa.assist.Recognizers.create(ctx)
         rec = r
+        level = app.bharosa.entry.Level.start()
         val t0 = SystemClock.elapsedRealtime()
+        // While this mic listens, nobody else's words are read aloud (core/voice/MicGate).
+        app.bharosa.core.voice.MicGate.shared.open(GATE, t0)
         var speechEnded: Long? = null
         log("Listening (${if (onDevice) "on-device recognizer" else "system recognizer, offline preferred"}, ${lang.tag})")
+        app.bharosa.voice.LiveSpeech.finisher = { if (mySession == session) r.stopListening() }
         r.setRecognitionListener(object : RecognitionListener {
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
@@ -77,6 +86,8 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
                 val t = ListenTiming(Engine.ANDROID, totalMs = now - t0, afterSpeechMs = speechEnded?.let { now - it })
                 lastTiming = t
                 log(t.line())
+                app.bharosa.entry.Level.end(level)
+                app.bharosa.core.voice.MicGate.shared.close(GATE)
                 onText(text)
             }
             override fun onError(error: Int) {
@@ -88,25 +99,38 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
                     val p = VoiceHelp.fromError(error)
                     lastProblem = p.takeIf { VoiceHelp.tellsPerson(it) }
                     log("Speech error $error: ${p.readout}")
+                    app.bharosa.entry.Level.end(level)
+                    app.bharosa.core.voice.MicGate.shared.close(GATE)
                     onText(null)
                 }
             }
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) {
+                app.bharosa.entry.Level.rms(rmsdB)
+                app.bharosa.voice.LiveSpeech.onLevel?.invoke(app.bharosa.voice.LiveSpeech.level(rmsdB))
+            }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { speechEnded = SystemClock.elapsedRealtime() }
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }
+                    ?.let { app.bharosa.voice.LiveSpeech.onPartial?.invoke(it) }
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.tag)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1))
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            // Live words for the new UI (voice/LiveSpeech); the results themselves are unchanged.
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true))
     }
 
-    override fun stop() { session++; rec?.destroy(); rec = null }
+    override fun stop() { session++; rec?.destroy(); rec = null; app.bharosa.entry.Level.end(); app.bharosa.core.voice.MicGate.shared.close(GATE) }
+
+    /** Hold to talk released: the recognizer stops taking sound and returns what it heard (onResults). */
+    override fun finish() { rec?.stopListening() }
 }
 
 /**
@@ -117,7 +141,7 @@ class Ear(private val ctx: Context, private val log: (String) -> Unit) : SpeechI
  * Phone-only, untested.
  */
 class Mouth(
-    ctx: Context,
+    private val ctx: Context,
     private val log: (String) -> Unit,
     /** Called once per problem and language (no engine, no voice for a language), on the main thread. */
     private val onProblem: (VoiceProblem, Lang) -> Unit = { _, _ -> },
@@ -172,6 +196,16 @@ class Mouth(
         speak(lang, text, then, TextToSpeech.QUEUE_FLUSH)
     }
 
+    override val speaking: Boolean get() = early.isNotEmpty() || synchronized(pending) { pending.isNotEmpty() }
+
+    /** Cuts the line off now; TextToSpeech's onStop then runs its `then`, and lines waiting for the engine are dropped. */
+    override fun stop() {
+        val waiting = early.toList()
+        early.clear()
+        for (w in waiting) main.post(w.third)   // as for a cut-off line: the caller's next step still runs (and checks for itself)
+        if (initDone && !shut) try { tts.stop() } catch (_: RuntimeException) { }
+    }
+
     override val ready: Boolean? get() = if (!initDone) null else readyFlag()
     private fun readyFlag() = ready_
 
@@ -188,7 +222,8 @@ class Mouth(
             if (initDone && !shut) tell(VoiceProblem.NO_TTS, lang)
             main.post(then); return
         }
-        val r = tts.setLanguage(lang.locale)
+        // The language, then the voice and speed the person chose (setup's voice step).
+        val r = app.bharosa.voice.SpokenVoice.apply(ctx, tts, lang.locale)
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
             // Before 19 Dec this spoke anyway in the default voice, which reads Telugu or
             // Devanagari as silence or noise. Now the line stays on screen and the person is told once.

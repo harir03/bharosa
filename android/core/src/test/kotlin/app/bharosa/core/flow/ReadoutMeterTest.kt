@@ -6,6 +6,7 @@ import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ReadoutMeterTest {
 
@@ -21,12 +22,21 @@ class ReadoutMeterTest {
         assertEquals("2.41 s", Readout.millis(2414.0))
     }
 
-    @Test fun headerAlwaysSaysZeroBharosaNetworkCalls() {
+    @Test fun headerSaysBharosasRealNetworkCalls() {
         assertEquals(
             "Bharosa network calls: 0  ·  Heat: light (36.5 °C)  ·  Battery: 87%  ·  Last request: 2.41 s  ·  Now: 0.4 ms",
             Readout.header(1, 87, 36.5, 2414.0, 0.42),
         )
         assertEquals("Bharosa network calls: 0  ·  Heat: ?  ·  Battery: ?  ·  Last request: —", Readout.header(null, null, null, null, null))
+        // S6-1: with the cloud AI on, the header counts its requests instead of a constant 0.
+        assertEquals(
+            "Bharosa network calls: 3 (cloud AI on)  ·  Heat: light (36.5 °C)  ·  Battery: 87%  ·  Last request: 2.41 s",
+            Readout.header(1, 87, 36.5, 2414.0, null, netCalls = 3, cloudOn = true),
+        )
+        assertEquals("Bharosa network calls: 0 (cloud AI on)  ·  Heat: ?  ·  Battery: ?  ·  Last request: —",
+            Readout.header(null, null, null, null, null, netCalls = 0, cloudOn = true))
+        assertEquals("Bharosa network calls: 3 (cloud AI now off)  ·  Heat: ?  ·  Battery: ?  ·  Last request: —",
+            Readout.header(null, null, null, null, null, netCalls = 3, cloudOn = false))
     }
 
     @Test fun thermalNamesFollowPowerManager() {
@@ -59,5 +69,11 @@ class ReadoutMeterTest {
         )
         assertEquals("\"recipe\":null", MeterSample(1, 1, null, "NO_MATCH", 1.0, null, null, null, null, null, null)
             .toJsonLine().let { Regex("\"recipe\":null").find(it)!!.value })
+    }
+
+    @Test fun meterLineCarriesTheRequestsNetworkCalls() {
+        val line = MeterSample(1, 1, "TORCH_ON", "DONE", 1.0, null, null, null, null, null, null, cloudCalls = 2).toJsonLine()
+        assertTrue(line.endsWith(",\"cloudCalls\":2}"), line)
+        assertTrue(sample(1, null, null, null, null, null, null).toJsonLine().endsWith(",\"cloudCalls\":0}"))
     }
 }

@@ -16,6 +16,8 @@ pluginManagement {
         id("com.android.application") version "8.10.1"
         id("org.jetbrains.kotlin.android") version "2.4.21"
         id("org.jetbrains.kotlin.jvm") version "2.4.21"
+        // Compose compiler for the new UI (app/src/compose); always the same version as Kotlin.
+        id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
     }
 }
 dependencyResolutionManagement {
@@ -50,4 +52,6 @@ if (sdkDir != null) {
     // No SDK: check the app's Kotlin against android-all instead (see appcheck/build.gradle.kts).
     println("No Android SDK found: building :core and :appcheck (compile check, not an APK)")
     include(":appcheck")
+    // The Compose UI (app/src/compose) against desktop Compose from Maven Central (see composecheck/build.gradle.kts).
+    include(":composecheck")
 }

@@ -34,12 +34,14 @@ import app.bharosa.core.flow.FlowPort
 import app.bharosa.core.flow.Found
 import app.bharosa.core.flow.Meter
 import app.bharosa.core.flow.MeterSample
+import app.bharosa.core.flow.NetCalls
 import app.bharosa.core.flow.Readout
 import app.bharosa.core.flow.Reply
 import app.bharosa.core.flow.Summary
 import app.bharosa.core.flow.TypedInput
 import app.bharosa.core.flow.VoiceClaims
 import app.bharosa.core.model.GemmaPrompt
+import app.bharosa.core.model.GemmaReply
 import app.bharosa.core.model.ModelPicker
 import app.bharosa.core.voice.Engine
 import app.bharosa.core.voice.VoiceHelp
@@ -73,7 +75,7 @@ import java.util.concurrent.TimeUnit
  */
 class MainActivity : Activity() {
 
-    private var lang = Lang.TE
+    private var lang = Lang.EN
     private lateinit var voices: VoiceSet
     /** voices.input.engineFor(lang), read when the language changes, after a listen and on resume. */
     private var engine = "?"
@@ -94,6 +96,8 @@ class MainActivity : Activity() {
     private var modelLoadNoted = false
     private val meter = Meter()
     private val main = Handler(Looper.getMainLooper())
+    /** A headset's button starts and stops listening while Bharosa is in front (entry/HeadsetButton). */
+    private val headset by lazy { app.bharosa.entry.HeadsetButton(this) { start -> onHeadset(start) } }
 
     private var firstRun: FirstRun? = null
     /** The Languages screen from the menu (null when it isn't showing). */
@@ -106,6 +110,23 @@ class MainActivity : Activity() {
     private val picked by lazy { app.bharosa.model.PickedModel(this) }
     /** "What should I do here?" with the camera: the photo goes to Gemma, the answer is spoken. */
     private val cam by lazy { app.bharosa.explain.CameraExplain(this) { lang.tag } }
+
+    // ---- 20 Dec: stop anywhere, hold to talk, chimes, trusted people, read aloud, today's list ----
+    private val earcons by lazy { app.bharosa.voice.Earcons(this) }
+    private val askTrusted by lazy { app.bharosa.trusted.AskTrusted(this) }
+    private val reader by lazy { app.bharosa.read.TextReader(this) }
+    /** The last scam or AI check, for "ask my son" and the Ask buttons (fresh for AskTrusted.FRESH_MS). */
+    private var lastCheck: app.bharosa.trusted.AskTrusted.What? = null
+    /** The last text shared to Bharosa, for "read this" while the screen is open. Not saved. */
+    private var lastText: String? = null
+    /** True from mic() until its listen returns (or is stopped). */
+    private var micOpen = false
+    private var stopReg: (() -> Unit)? = null
+    /** A contact is being picked for the trusted list; ask them about [lastCheck] when it comes back. */
+    private var askAfterPick = false
+    private var trustedRow: LinearLayout? = null
+    /** "What I did today" for a screen: today's entries and their Undo (ui/ActivityFeed). */
+    val activityFeed by lazy { app.bharosa.ui.ActivityFeed(log.file, { flow.canUndo }) { flow.undo("list") } }
     private var home: View? = null
     private lateinit var scroll: ScrollView
     private lateinit var header: TextView
@@ -125,6 +146,10 @@ class MainActivity : Activity() {
     private var readAt = 0L
     private var atStart = PhoneMeter.Reading(null, null, null)
     private var lastTotalMs: Double? = null
+    /** NetCalls.total when hear() handed a sentence on (before the model's request), for the request it starts. */
+    private var netMark: Int? = null
+    /** NetCalls.total when the running request began; the meter line gets the difference. */
+    private var netAtStart = 0
 
     private val onHome get() = home != null && firstRun == null && languageCard == null && modelScreen == null
 
@@ -136,8 +161,12 @@ class MainActivity : Activity() {
         phone = PhoneMeter(this)
         model = ModelEngine.create(this)
         ModelEngine.shared = model
-        flow = Flow(port, Ladder(listOf(ModelPicker { modelAnswers[it.trim()] }, KeywordPicker()))) { hot() }
+        app.bharosa.core.model.ModelLabel.now = ModelEngine.label(model)
+        // Rung 2 (embedding) only when ONNX Runtime and its model file are on the phone; see embed/EmbedEngine.
+        val embedRung = app.bharosa.embed.EmbedEngine.rung(this)
+        flow = Flow(port, Ladder(listOfNotNull(ModelPicker { modelAnswers[it.trim()] }, embedRung, KeywordPicker()))) { hot() }
         lang = savedLang()
+        stopReg = app.bharosa.voice.StopBus.register("screen") { src -> stopHere(src) }
         voices = Voices.create(this, ::line) { p, l -> runOnUiThread { tellVoice(p, l) } }
         app.bharosa.access.BharosaAccess.lang = lang.tag
         voices.input.prepare(lang)
@@ -145,16 +174,18 @@ class MainActivity : Activity() {
         home = buildHome()
         if (FirstRun.done(this)) showHome() else showFirstRun()
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
-        flow.note("Bharosa $version. No internet permission. Log: ${log.file.path}")
+        flow.note("Bharosa $version. " + (if (cloud()) "Cloud AI ON: model requests go over the internet to Gemini (turn off on the model screen)." else "Cloud AI off: no internet used by Bharosa.") + " Log: ${log.file.path}")
         flow.note("Voice in (${lang.tag}): ${VoiceClaims.voiceIn(engineKind)}. $engine")
+        flow.note("Embedding rung: ${app.bharosa.embed.EmbedEngine.status}")
         loadModel()
         main.postDelayed({ voiceCheck() }, 1500)   // text to speech needs a moment to start
         listenIfAsked(intent)
+        if (savedInstanceState == null) main.postDelayed({ if (!destroyed) onShared(intent) }, 600)
     }
 
     // ---- voice problems, said where the person can see them (19 Dec) ------
 
-    /** The saved language, else the phone's own when it is te, hi or en, else Telugu. */
+    /** The saved language, else English (a fresh install starts in English). */
     private fun savedLang(): Lang {
         val tag = VoiceHelp.startTag(getSharedPreferences("ui", MODE_PRIVATE).getString("lang", null), java.util.Locale.getDefault().language)
         return Lang.entries.first { it.tag.startsWith(tag) }
@@ -218,6 +249,7 @@ class MainActivity : Activity() {
             return
         }
         if (requestCode == REQ_PICK_MODEL) { onModelPicked(if (resultCode == RESULT_OK) data?.data else null); return }
+        if (requestCode == app.bharosa.trusted.ContactPick.REQ) { onTrustedPicked(if (resultCode == RESULT_OK) data else null); return }
         if (requestCode != REQ_SPEECH_APP) return
         val text = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (resultCode == RESULT_OK && !text.isNullOrBlank()) hear(text, "voice", null, "the phone's voice-typing screen")
@@ -229,6 +261,7 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         listenIfAsked(intent)
+        onShared(intent)
     }
 
     /**
@@ -238,12 +271,51 @@ class MainActivity : Activity() {
      * is running, and not before the first-run screen is done.
      */
     private fun listenIfAsked(i: Intent?) {
+        val ask = Entry.read(i)
+        if (ask != null && (ask.heard != null || ask.task != null)) { onEntry(ask, i); return }
+        // The tile, the widget's mic or the floating mic: a request about another screen than the side key's.
+        if (ask != null && ask.from != Entry.FROM_ASSISTANT) Entry.forgetScreen()
         val asked = i?.action == Intent.ACTION_ASSIST || i?.action == Intent.ACTION_VOICE_COMMAND || i?.getBooleanExtra(EXTRA_LISTEN, false) == true
         if (!asked || firstRun != null || flow.busy) return
         i?.removeExtra(EXTRA_LISTEN)
         flow.note(if (i?.action == Intent.ACTION_ASSIST || i?.action == Intent.ACTION_VOICE_COMMAND) "Opened from the assistant key: listening" else "Opened from the Ask Bharosa tile: listening")
         main.postDelayed({ if (!destroyed && !flow.busy) mic() }, 300)
     }
+
+    /**
+     * Words said in the side-key assistant sheet, or a widget shortcut (Entry):
+     * heard as if said here, so the usual "Shall I…?" and yes still come first.
+     * Words said in the sheet can answer a question Bharosa is waiting on; a
+     * shortcut never does.
+     */
+    private fun onEntry(ask: Entry.Ask, i: Intent?) {
+        Entry.clear(i)
+        if (firstRun != null) return
+        if (ask.heard != null) { if (Entry.freshScreen() == null && ask.screen != null) Entry.keepScreen(ask.screen, null) } else Entry.forgetScreen()
+        val said = ask.heard ?: ask.task!!.sentence.get(lang.tag)
+        if (awaiting != null) {
+            if (ask.heard != null) deliver(Reply.Spoken(said, "the assistant sheet"))
+            else flow.note("Widget shortcut \"${ask.task?.id}\" ignored: Bharosa is waiting for a yes or no")
+            return
+        }
+        if (flow.busy) { flow.note("Ignored while busy: \"$said\" from the ${ask.from}"); return }
+        main.post {
+            if (destroyed) return@post
+            if (ask.heard != null) hear(said, "voice", null, "said in the side-key assistant sheet")
+            else hear(said, "tapped", null, "the home-screen widget's ${ask.task?.id} shortcut")
+        }
+    }
+
+    /** A headset button while Bharosa is in front (entry/HeadsetButton): start or stop listening. */
+    private fun onHeadset(start: Boolean) {
+        if (destroyed || firstRun != null) return
+        if (!start) { voices.input.stop(); flow.note("Headset button: stopped listening"); return }
+        flow.note("Headset button: listening")
+        val waiting = awaiting
+        if (waiting != null) port.askYes(waiting) else if (!flow.busy) mic()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = headset.onKey(event) || super.dispatchKeyEvent(event)
 
     /** A line from the voice engines; they may call from a background thread. */
     private fun line(t: String) = runOnUiThread { if (!destroyed) flow.note(t) }
@@ -273,6 +345,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Thread { app.bharosa.trusted.AskTrusted.cleanup(this) }.start()
         firstRun?.refresh()
         languageCard?.refresh()
         // Back from a Settings page a fix opened: read it back and log a VERIFY step.
@@ -280,9 +353,11 @@ class MainActivity : Activity() {
         readEngine()
         main.removeCallbacks(ticker)
         main.post(ticker)
+        headset.on()
     }
 
     override fun onPause() {
+        headset.off()
         flow.left()
         main.removeCallbacks(ticker)
         super.onPause()
@@ -294,6 +369,8 @@ class MainActivity : Activity() {
         // so nothing runs against this Activity or writes to the closed log after this.
         main.removeCallbacksAndMessages(null)
         awaiting = null
+        stopReg?.invoke(); stopReg = null
+        reader.release(); earcons.release()
         modelThread.execute { model?.close() }
         modelThread.shutdown()
         languageCard?.destroy()
@@ -360,6 +437,29 @@ class MainActivity : Activity() {
      * file (the browser downloads it; Bharosa has no internet permission),
      * and the system file picker to choose it. Keywords keep working without it.
      */
+    /** The cloud AI answers now (labelled; core/model/CloudAi). */
+    private fun cloud(): Boolean = model is app.bharosa.model.CloudEngine
+
+    private fun waitMs(): Long = if (cloud()) app.bharosa.core.model.CloudAi.WAIT_MS else MODEL_WAIT_MS
+
+    /** Pick the engine again (a file was picked, or cloud AI turned on or off) and load it. */
+    private fun switchEngine() {
+        model?.let { m -> modelLoading = true; modelThread.execute { m.close() } }
+        model = ModelEngine.create(this)
+        ModelEngine.shared = model
+        app.bharosa.core.model.ModelLabel.now = ModelEngine.label(model)
+        loadModel()
+        refreshHeader()
+    }
+
+    private fun toggleCloud() {
+        val on = !app.bharosa.model.CloudEngine.enabled(this)
+        app.bharosa.model.CloudEngine.setEnabled(this, on)
+        flow.note(if (on) "Cloud AI turned ON by the person: model requests may go over the internet" else "Cloud AI turned OFF by the person: no internet used by Bharosa")
+        switchEngine()
+        modelScreen?.let { showModel() }
+    }
+
     private fun showModel() {
         val k = Kit(this)
         val col = LinearLayout(this).apply {
@@ -375,6 +475,8 @@ class MainActivity : Activity() {
         col.addView(k.text(say(UiWords.MODEL_STEPS), 20f).apply { setPadding(0, k.dp(16), 0, k.dp(8)) })
         col.addView(k.button(say(UiWords.MODEL_GET), Kit.Style.FILLED) { openModelPage() }, k.matchWrap(8))
         col.addView(k.button(say(UiWords.MODEL_PICK), Kit.Style.TONAL) { pickModel() }, k.matchWrap(12))
+        col.addView(k.text(CLOUD_WHY.get(lang.tag), 18f).apply { setPadding(0, k.dp(16), 0, k.dp(8)) })
+        col.addView(k.button((if (app.bharosa.model.CloudEngine.enabled(this)) CLOUD_TURN_OFF else CLOUD_TURN_ON).get(lang.tag), Kit.Style.OUTLINED) { toggleCloud() }, k.matchWrap(12))
         col.addView(k.button(say(UiWords.BACK), Kit.Style.OUTLINED) { closeModel() }, k.matchWrap(24))
         val v = app.bharosa.ui.EdgeToEdge.wrap(android.widget.ScrollView(this).apply { addView(col) })
         modelScreen = v; modelLine = line
@@ -399,6 +501,9 @@ class MainActivity : Activity() {
             app.bharosa.core.model.ModelFile.State.FAILED -> UiWords.MODEL_FAILED
         }
         val detail = listOfNotNull(picked.name, m?.status).joinToString(" · ")
+        if (m is app.bharosa.model.CloudEngine) {
+            line.text = listOfNotNull(note?.let(::say), CLOUD_ON.get(lang.tag), m.status).joinToString("\n\n"); return
+        }
         line.text = listOfNotNull(note?.let(::say), say(words), detail.takeIf { it.isNotEmpty() }).joinToString("\n\n")
     }
 
@@ -423,8 +528,7 @@ class MainActivity : Activity() {
             app.bharosa.core.model.ModelFile.Verdict.TOO_SMALL -> { flow.note("Model: the picked file is too small to be the model"); refreshModel(UiWords.MODEL_TOO_SMALL) }
             app.bharosa.core.model.ModelFile.Verdict.OK -> {
                 flow.note("Model: picked ${picked.name}; the file stays where it is and is read in place")
-                model?.let { m -> modelLoading = true; modelThread.execute { m.close() } }
-                loadModel()
+                switchEngine()
             }
         }
     }
@@ -456,7 +560,7 @@ class MainActivity : Activity() {
         }
         try {
             @Suppress("DEPRECATION") startActivityForResult(i, app.bharosa.explain.CameraExplain.REQ_CAMERA_EXPLAIN)
-            flow.note("Camera opened: the photo goes to ${GemmaPrompt.MODEL} on this phone, then it is deleted")
+            flow.note(if (cloud()) "Camera opened: the photo goes over the internet to ${ModelEngine.label(model)}, then it is deleted" else "Camera opened: the photo goes to ${GemmaPrompt.MODEL} on this phone, then it is deleted")
         } catch (_: android.content.ActivityNotFoundException) {
             cam.cancel()
             val no = app.bharosa.explain.CameraExplain.NO_CAMERA.let { t -> when (lang) { Lang.TE -> t.te; Lang.HI -> t.hi; Lang.EN -> t.en } }
@@ -489,6 +593,8 @@ class MainActivity : Activity() {
         override fun missing(id: RecipeId, slots: Map<String, String>) = app.bharosa.core.fix.FollowUp.of(id, slots)
         /** Posted on the main looper, so the flow never blocks the main thread while it waits. */
         override fun later(ms: Long, then: () -> Unit) { main.postDelayed({ if (!destroyed) then() }, ms) }
+        /** Gemma's checked "reply" from the same answer that named no task (core/flow/FreeAnswer). */
+        override fun freeAnswer(heard: String): String? = modelAnswers[heard.trim()]?.let { GemmaReply.parse(it)?.answer }
 
         override fun say(text: String, then: () -> Unit) {
             if (destroyed) return
@@ -504,8 +610,14 @@ class MainActivity : Activity() {
             if (hasMic() && voices.input.available) {
                 readEngine()
                 flow.note(VoiceClaims.listeningForYes(engineKind))
+                micOpen = false
+                earcons.play(app.bharosa.core.voice.Earcon.Kind.START)
                 voices.input.listen(lang) { text ->
+                    if (destroyed) return@listen
+                    earcons.play(app.bharosa.core.voice.Earcon.Kind.STOP)
                     if (awaiting == null) return@listen          // already answered by a tap
+                    // "Stop" while asking stops everything (20 Dec); it is a no as well, so nothing changes.
+                    if (app.bharosa.core.voice.StopWords.isStop(text)) { stopAll("voice", text.orEmpty()); return@listen }
                     if (text.isNullOrBlank()) {
                         // Nothing heard: keep Yes/No up and wait for a tap. Silence never acts.
                         flow.note("No spoken answer; waiting for a tap on Yes or No")
@@ -529,6 +641,8 @@ class MainActivity : Activity() {
         override fun started(request: Int) {
             atStart = phone.read()
             reading = atStart; readAt = System.currentTimeMillis()
+            netAtStart = netMark ?: NetCalls.total
+            netMark = null
             main.removeCallbacks(ticker); main.post(ticker)
         }
 
@@ -540,9 +654,12 @@ class MainActivity : Activity() {
         override fun finished(summary: Summary) {
             val end = phone.read()
             reading = end; readAt = System.currentTimeMillis()
+            // The model's speed, only when it answered during this request.
+            val rate = model?.lastRate?.takeIf { it.atMillis >= System.currentTimeMillis() - summary.totalMs - 1000 }
             val sample = MeterSample(
                 System.currentTimeMillis(), summary.request, summary.pick?.recipe?.name, summary.ending.name,
                 summary.totalMs, atStart.batteryPct, end.batteryPct, atStart.thermal, end.thermal, atStart.tempC, end.tempC,
+                rate?.perSecond, rate?.estimated ?: false, NetCalls.total - netAtStart,
             )
             meter.add(sample)
             log.append(sample.toJsonLine())
@@ -583,8 +700,10 @@ class MainActivity : Activity() {
     }
 
     private fun refreshHeader() {
-        header.text = Readout.header(reading.thermal, reading.batteryPct, reading.tempC, lastTotalMs, flow.elapsedMs(), ram)
-        status.text = VoiceClaims.status(lang.label, engineKind, model?.takeIf { it.ready }?.let { "${GemmaPrompt.MODEL} on this phone (${it.status})" })
+        header.text = Readout.header(reading.thermal, reading.batteryPct, reading.tempC, lastTotalMs, flow.elapsedMs(), ram, model?.lastRate,
+            NetCalls.total, cloud())
+        status.text = VoiceClaims.status(lang.label, engineKind,
+            model?.takeIf { it.ready }?.let { if (cloud()) "${ModelEngine.label(it)} (${it.status})" else "${GemmaPrompt.MODEL} on this phone (${it.status})" }, cloud = cloud())
     }
 
     // ---- input ------------------------------------------------------------
@@ -595,11 +714,17 @@ class MainActivity : Activity() {
         if (!hasMic()) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC); return }
         val ear = voices.input
         if (!ear.available) { if (!speechApp()) tellVoice(VoiceProblem.NO_RECOGNIZER, lang); return }
+        // Barge-in (20 Dec): pressing the mic while Bharosa talks or reads stops the talking first.
+        if (voices.output.speaking) voices.output.stop()
+        if (reader.playing) reader.pause()
         val t0 = System.nanoTime()
         val before = ear.lastTiming
         val chosen = ear.choice(lang).engine
+        micOpen = true
+        earcons.play(app.bharosa.core.voice.Earcon.Kind.START)
         ear.listen(lang) { text ->
             if (destroyed) return@listen
+            if (micOpen) { micOpen = false; earcons.play(app.bharosa.core.voice.Earcon.Kind.STOP) }
             // HEARD shows the wait the speaker feels: ms from the end of speech to text, when the engine reports it.
             val t = ear.lastTiming?.takeIf { it !== before }
             val ms = t?.afterSpeechMs?.toDouble() ?: t?.totalMs?.toDouble() ?: ((System.nanoTime() - t0) / 1e6)
@@ -628,6 +753,290 @@ class MainActivity : Activity() {
         // answer, as if spoken. Before 19 Dec they started a new request and dropped the old one.
         if (awaiting != null) { deliver(Reply.Spoken(t, "typed")); return }
         hear(t, "typed")
+    }
+
+    // ---- scam check and AI-or-not (core/check, 20 Dec) ------------------------
+
+    /** Says [w] in the current language and shows it as the caption. Changes nothing on the phone. */
+    private fun tell(w: app.bharosa.core.flow.Words) {
+        val t = w.get(lang.tag)
+        caption.text = t
+        voices.output.say(lang, t)
+    }
+
+    /**
+     * "Is this a scam?" reads the app behind Bharosa (the screen the floating
+     * mic was tapped on); "is this made by AI?" asks for a photo through Share.
+     * Both only read and speak. False when the sentence is neither.
+     */
+    private fun onCheck(said: String): Boolean {
+        if (app.bharosa.core.check.AiCheck.isAsk(said)) {
+            // Asked from the side key over a post: some apps print an AI label on it (core/entry/ScreenAi).
+            Entry.freshScreen()?.takeIf { !it.privateScreen && it.text != null }?.let { sc ->
+                val found = app.bharosa.core.entry.ScreenAi.labelled(sc.text)
+                flow.note("Heard: \"$said\" · AI-or-not on the screen of ${sc.pkg}: " + if (found) "an AI label is shown" else "no AI label shown")
+                tell(if (found) app.bharosa.core.entry.ScreenAi.LABEL_FOUND else app.bharosa.core.entry.ScreenAi.NO_LABEL)
+                return true
+            }
+            flow.note("Heard: \"$said\" · AI-or-not: share a photo to Bharosa to check it")
+            tell(app.bharosa.core.check.AiCheck.SHARE_A_PHOTO)
+            return true
+        }
+        if (!app.bharosa.core.check.ScamCheck.isAsk(said)) return false
+        // The screen the side key was held on (assistant sheet) comes first; else the floating mic's.
+        val fw = Entry.freshScreen()?.let { app.bharosa.access.FrontWords(it.pkg, it.text, it.privateScreen) }
+            ?: app.bharosa.access.BharosaAccess.frontWords()
+        val shot = Entry.freshShot()
+        val m = model
+        when {
+            fw != null && fw.text == null && !fw.privateScreen && shot != null && m != null && m.ready && m.sees && !cloud() && !hot() -> {
+                // No words to read (a picture of a message): Gemma on this phone copies them out of the screenshot.
+                caption.text = THINKING.get(lang.tag)
+                modelThread.execute {
+                    val words = app.bharosa.core.entry.ShotPrompt.clean(m.askImage(app.bharosa.core.entry.ShotPrompt.SYSTEM,
+                        app.bharosa.core.entry.ShotPrompt.USER, shot, app.bharosa.core.entry.ShotPrompt.MAX_OUTPUT_TOKENS))
+                    main.post {
+                        if (destroyed) return@post
+                        if (words == null) { flow.note("Heard: \"$said\" · scam check: no words read from the screen picture of ${fw.pkg}"); tell(app.bharosa.core.check.ScamCheck.NOTHING_TO_READ) }
+                        else scamCheck(words, "a picture of the screen of ${fw.pkg}, its words copied out by ${GemmaPrompt.MODEL} on this phone")
+                    }
+                }
+            }
+            fw == null -> {
+                flow.note("Heard: \"$said\" · scam check: no other app's screen to read (floating mic not used, or accessibility off)")
+                tell(app.bharosa.core.check.ScamCheck.NOTHING_TO_READ)
+            }
+            fw.privateScreen || fw.text == null -> {
+                flow.note("Heard: \"$said\" · scam check: ${fw.pkg} shows a password or PIN field, so it was not read")
+                tell(app.bharosa.core.check.ScamCheck.PRIVATE_SCREEN)
+            }
+            else -> scamCheck(fw.text, "the screen of ${fw.pkg}")
+        }
+        return true
+    }
+
+    /**
+     * The checklist first; then, when Gemma is loaded and the phone is not hot,
+     * its one-word opinion (at most [MODEL_WAIT_MS]), which can only add a warning.
+     */
+    private fun scamCheck(text: String, from: String) {
+        val rules = app.bharosa.core.check.ScamCheck.check(text)
+        val m = model
+        if (m == null || !m.ready || hot() || cloud()) {
+            flow.note("${rules.readout} · from $from · checklist only, " + (if (cloud()) "never sent to the cloud AI" else "no model"))
+            tell(app.bharosa.core.check.ScamCheck.words(rules))
+            rememberCheck(app.bharosa.trusted.AskTrusted.What.Text(text, rules, System.currentTimeMillis()))
+            return
+        }
+        caption.text = THINKING.get(lang.tag)
+        val t0 = System.nanoTime()
+        val job = modelThread.submit<String?> {
+            m.askWith(app.bharosa.core.check.ScamPrompt.SYSTEM, app.bharosa.core.check.ScamPrompt.user(text),
+                app.bharosa.core.check.ScamPrompt.SCHEMA, app.bharosa.core.check.ScamPrompt.MAX_OUTPUT_TOKENS)
+        }
+        Thread {
+            val raw = try { job.get(MODEL_WAIT_MS, TimeUnit.MILLISECONDS) } catch (_: Exception) { job.cancel(true); null }
+            val ms = (System.nanoTime() - t0) / 1e6
+            main.post {
+                if (destroyed) return@post
+                val said = app.bharosa.core.check.ScamPrompt.parse(raw)
+                val r = app.bharosa.core.check.ScamCheck.withModel(rules, said)
+                flow.note("${r.readout} · from $from · ${GemmaPrompt.MODEL} on this phone said ${said ?: "nothing"} in ${"%.0f".format(ms)} ms")
+                tell(app.bharosa.core.check.ScamCheck.words(r))
+                rememberCheck(app.bharosa.trusted.AskTrusted.What.Text(text, r, System.currentTimeMillis()))
+            }
+        }.start()
+    }
+
+    /**
+     * Shared to Bharosa: text is scam-checked, a picture is checked for AI
+     * labels. The picture is read from the sharing app's content Uri once, in
+     * memory. Since 20 Dec it stays in memory (up to 8 MB) for 15 minutes so the
+     * person can send it to a trusted person; only then is a copy saved to
+     * Pictures/Bharosa for WhatsApp to read (removed after half an hour). Shared text
+     * is kept in memory for "read this"; Share > Read aloud reads it instead.
+     */
+    private fun onShared(i: Intent?) {
+        if (i?.action != Intent.ACTION_SEND || firstRun != null) return
+        val type = i.type.orEmpty()
+        if (type.startsWith("text/")) {
+            // EXTRA_TEXT is a CharSequence: styled text from some apps reads as null through getStringExtra.
+            val text = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() } ?: return
+            i.action = null
+            lastText = text
+            // Share > "Read aloud with Bharosa" (the .ReadAloud alias) reads it instead of checking it.
+            if (i.component?.className?.endsWith(".ReadAloud") == true) { readAloud(text, "a shared text"); return }
+            scamCheck(text.takeLast(app.bharosa.core.check.ScamCheck.MAX_TEXT), "a shared message")
+            return
+        }
+        if (type.startsWith("image/")) {
+            @Suppress("DEPRECATION") val uri = i.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
+            i.action = null
+            // Only another app's content:// picture, never a file or Bharosa's own data (core SharedUri).
+            if (!app.bharosa.core.entry.SharedUri.acceptable(uri.scheme, uri.authority, packageName)) { flow.note("AI check: refused a shared address that is not another app's picture"); return }
+            caption.text = THINKING.get(lang.tag)
+            Thread {
+                val bytes = try {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(64 * 1024)
+                        while (out.size() < MAX_PHOTO_BYTES) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+                        out.toByteArray()
+                    }
+                } catch (_: Exception) { null }
+                main.post {
+                    if (destroyed) return@post
+                    if (bytes == null) { flow.note("AI check: could not open the shared picture"); tell(app.bharosa.core.check.AiCheck.SHARE_A_PHOTO); return@post }
+                    val r = app.bharosa.core.check.AiCheck.check(bytes)
+                    flow.note("${r.readout} · ${bytes.size / 1024} KB shared picture, read on this phone")
+                    tell(app.bharosa.core.check.AiCheck.words(r))
+                    // Kept in memory only, and only while it can still be sent to a trusted person.
+                    rememberCheck(app.bharosa.trusted.AskTrusted.What.Photo(bytes.takeIf { it.size <= MAX_ASK_PHOTO_BYTES }, r, System.currentTimeMillis()))
+                }
+            }.start()
+            return
+        }
+        // A voice note, call recording or video (20 Dec): said plainly that the sound can't be judged; the
+        // words with it are checked, and the Ask buttons send the recording itself (trusted/SharedMedia, AskTrusted).
+        val kind = app.bharosa.core.check.RecordingCheck.kindOf(type) ?: return
+        @Suppress("DEPRECATION") val media = i.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
+        i.action = null
+        if (!app.bharosa.core.entry.SharedUri.acceptable(media.scheme, media.authority, packageName)) { flow.note("Recording check: refused a shared address that is not another app's file"); return }
+        val words = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        caption.text = THINKING.get(lang.tag)
+        Thread {
+            val read = try { app.bharosa.trusted.SharedMedia.read(this, media, type, kind, words) } catch (_: Exception) { null }
+            main.post {
+                if (destroyed) return@post
+                if (read == null) { flow.note("Recording check: could not open the shared recording"); tell(app.bharosa.core.check.RecordingCheck.COULD_NOT_OPEN); return@post }
+                flow.note(read.result.readout + " · read on this phone")
+                tell(app.bharosa.core.check.RecordingCheck.words(read.result))
+                rememberCheck(app.bharosa.trusted.AskTrusted.What.Recording(kind, read.result, read.file, read.atMillis))
+            }
+        }.start()
+    }
+
+    // ---- stop anywhere, trusted people, read aloud (20 Dec) -------------------
+
+    /** StopBus: this screen's speech, mic and yes question, the flow, and the service's jobs. Changes nothing on the phone. */
+    private fun stopHere(source: String) {
+        if (destroyed) return
+        voices.output.stop()
+        micStop()
+        if (awaiting != null) { awaiting = null; yesNo.visibility = View.GONE }
+        flow.stop(source)
+        app.bharosa.access.BharosaAccess.stopEverything()
+    }
+
+    /** "Stop", "ruko", "ఆపు": stops everything that runs (StopBus), then shows that it stopped. */
+    private fun stopAll(source: String, said: String) {
+        app.bharosa.voice.StopBus.stop(source)
+        flow.note("Heard ($source): \"$said\" · stop: speech, listening and any task stopped; nothing more changed")
+        caption.text = STOPPED.get(lang.tag)
+    }
+
+    private fun micStop() {
+        if (micOpen) { micOpen = false; earcons.play(app.bharosa.core.voice.Earcon.Kind.STOP) }
+        voices.input.stop()
+    }
+
+    private fun freshCheck(): app.bharosa.trusted.AskTrusted.What? =
+        lastCheck?.takeIf { System.currentTimeMillis() - it.atMillis < app.bharosa.trusted.AskTrusted.FRESH_MS }
+
+    private fun rememberCheck(w: app.bharosa.trusted.AskTrusted.What) {
+        lastCheck = w
+        trustedRow?.visibility = View.VISIBLE
+    }
+
+    /** "Ask my son", "beta se poocho", "maa abbayini adugu" after a check. False when it is not such a sentence. */
+    private fun onTrustedAsk(said: String): Boolean {
+        val what = freshCheck() ?: return false
+        if (!app.bharosa.core.trusted.TrustedAsk.isAsk(said, askTrusted.store.load())) return false
+        flow.note("Heard: \"$said\" · ask a trusted person about the last check")
+        showAsk(askTrusted.askBySaying(said, what, lang.tag))
+        return true
+    }
+
+    /** The Ask buttons: the first person on the list, or the next one after the last asked. */
+    private fun askTrustedButton(first: Boolean) {
+        val what = freshCheck() ?: run { trustedRow?.visibility = View.GONE; return }
+        showAsk(if (first) askTrusted.askFirst(what, lang.tag) else askTrusted.askSomeoneElse(what, lang.tag))
+    }
+
+    private fun showAsk(o: app.bharosa.trusted.AskTrusted.Outcome) {
+        when (o) {
+            is app.bharosa.trusted.AskTrusted.Outcome.Opened -> { flow.note(o.log); caption.text = o.say; voices.output.say(lang, o.say) }
+            is app.bharosa.trusted.AskTrusted.Outcome.PickContact -> {
+                caption.text = o.say; voices.output.say(lang, o.say)
+                askAfterPick = true
+                try { @Suppress("DEPRECATION") startActivityForResult(app.bharosa.trusted.ContactPick.intent(), app.bharosa.trusted.ContactPick.REQ) }
+                catch (_: RuntimeException) { askAfterPick = false; flow.note("Trusted list: no contacts app to pick from") }
+            }
+            is app.bharosa.trusted.AskTrusted.Outcome.Failed -> { caption.text = o.say; voices.output.say(lang, o.say) }
+        }
+    }
+
+    /** A contact came back from the picker: add them to the trusted list, then ask them if that is why it was opened. */
+    private fun onTrustedPicked(data: Intent?) {
+        val wanted = askAfterPick
+        askAfterPick = false
+        val p = app.bharosa.trusted.ContactPick.person(this, data)
+        if (p == null) { flow.note("Trusted list: no contact picked"); return }
+        val list = askTrusted.store.add(p)
+        flow.note("Trusted list: added a ${p.relation.say.en} (${list.size} on the list)")
+        val what = freshCheck()
+        if (wanted && what != null) {
+            // The person picked, also when a full list did not take them (index -1; review, 20 Dec).
+            val i = list.indexOf(p)
+            showAsk(askTrusted.open(list.people.getOrNull(i) ?: p, i, what, lang.tag))
+        }
+    }
+
+    /** "Read this": the last shared text, else the words on the app behind Bharosa (never a password screen). */
+    private fun onReadAsk(said: String): Boolean {
+        if (!app.bharosa.core.read.ReadWords.isReadAsk(said)) return false
+        val seen = app.bharosa.access.BharosaAccess.frontWords()?.takeIf { !it.privateScreen }
+        // Never a payment or bank app, nor a screen with card, account or password details (security review).
+        val refused = seen?.let { f -> app.bharosa.core.read.ReadWords.screenRefusal(f.text, app.bharosa.core.explain.ExplainTour.moneyApp(f.pkg,
+            try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(f.pkg, 0)).toString() } catch (_: Exception) { null })) }
+        val front = seen?.takeIf { refused == null }
+        val text = lastText ?: front?.text
+        flow.note("Heard: \"$said\" · read aloud: " + when { lastText != null -> "the last shared text"; text != null -> "the screen of ${front?.pkg}"; refused != null -> "refused, a private or money screen of ${seen?.pkg}"; else -> "nothing to read" })
+        if (text == null) { tell((refused ?: app.bharosa.core.read.ReadWords.NOTHING_TO_READ)); return true }
+        readAloud(text, null)
+        return true
+    }
+
+    /** Reads [text] aloud part by part (read/TextReader). Codes in it are said as "a code", never read out. */
+    private fun readAloud(text: String, from: String?) {
+        // Never while a mic listens: shared words read aloud must not be heard as the person's yes (security review).
+        if (app.bharosa.core.voice.MicGate.shared.listening(android.os.SystemClock.elapsedRealtime())) { flow.note("Read aloud skipped: Bharosa is listening"); return }
+        val safe = app.bharosa.core.notify.ReadAloud.hideCodes(text, CODE_HIDDEN.get(lang.tag))
+        if (from != null) flow.note("Read aloud: ${from}, ${safe.length} characters, read on this phone")
+        if (!reader.start(safe, lang)) { tell(app.bharosa.core.read.ReadWords.NOTHING_TO_READ); return }
+        caption.text = READING.get(lang.tag)
+    }
+
+    /** The menu's "Read my messages aloud": off by default; on needs Android's notification access too. */
+    private fun toggleReadMessages() {
+        val mr = app.bharosa.notify.MessageReader
+        if (mr.enabled(this)) {
+            mr.setEnabled(this, false)
+            app.bharosa.voice.StopBus.stop("menu")
+            flow.note("Read messages aloud: turned off")
+            tell(READ_MESSAGES_STOPPED)
+        } else {
+            mr.setEnabled(this, true)
+            flow.note("Read messages aloud: turned on" + if (mr.hasAccess(this)) "" else "; asking for notification access")
+            if (mr.hasAccess(this)) tell(app.bharosa.core.notify.ReadAloud.TURNED_ON)
+            else {
+                tell(READ_MESSAGES_ACCESS)
+                try { startActivity(mr.accessSettings(this)) } catch (_: RuntimeException) {
+                    try { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (_: RuntimeException) { }
+                }
+            }
+        }
+        redrawHome()
     }
 
     // ---- tasks in other apps (access/StepRunner) -----------------------------
@@ -678,7 +1087,8 @@ class MainActivity : Activity() {
             main.post {
                 if (destroyed) return@post
                 refreshModel()
-                flow.note(if (ok) "Model: ${GemmaPrompt.MODEL} ${m.status}, loaded in ${"%.0f".format(ms)} ms, on this phone"
+                flow.note(if (m is app.bharosa.model.CloudEngine) "Model: ${ModelEngine.label(m)}. Requests go over the internet to Bharosa's server and Google Gemini; keywords still decide on disagreement"
+                    else if (ok) "Model: ${GemmaPrompt.MODEL} ${m.status}, loaded in ${"%.0f".format(ms)} ms, on this phone"
                     else "Model: ${GemmaPrompt.MODEL} ${m.status}; keywords pick (rung 3)")
             }
         }
@@ -694,10 +1104,15 @@ class MainActivity : Activity() {
     private fun hear(text: String?, source: String, listenMs: Double? = null, detail: String? = null) {
         val m = model
         val said = text?.trim().orEmpty()
+        if (app.bharosa.core.voice.StopWords.isStop(said)) { stopAll(source, said); return }
         val kw = if (said.isEmpty()) null else Matcher.read(said)
         if (said.isNotEmpty()) app.bharosa.access.BharosaAccess.stopExplain()
+        if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onTrustedAsk(said)) return
+        if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onReadAsk(said)) return
+        if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onCheck(said)) return
         if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onExplain(said)) return
         if (kw != null && kw.matches.isEmpty() && kw.refused.isEmpty() && onScreenTask(said, source)) return
+        netMark = NetCalls.total
         if (m == null || !m.ready || kw == null || kw.refused.isNotEmpty() || kw.matches.size > 1 || hot()) {
             flow.heard(text, source, listenMs, detail); return
         }
@@ -705,14 +1120,16 @@ class MainActivity : Activity() {
         val t0 = System.nanoTime()
         val job = modelThread.submit<String?> { m.ask(said) }
         Thread {
-            val raw = try { job.get(MODEL_WAIT_MS, TimeUnit.MILLISECONDS) } catch (_: Exception) { job.cancel(true); null }
+            val raw = try { job.get(waitMs(), TimeUnit.MILLISECONDS) } catch (_: Exception) { job.cancel(true); null }
             val ms = (System.nanoTime() - t0) / 1e6
             main.post {
                 if (destroyed) return@post
                 if (raw != null) modelAnswers[said] = raw
                 try {
                     flow.heard(text, source, listenMs, listOfNotNull(detail,
-                        "${GemmaPrompt.MODEL} ${if (raw != null) "replied" else "gave no reply"} in ${"%.0f".format(ms)} ms").joinToString(" · "))
+                        "${ModelEngine.label(m)} ${if (raw != null) "replied" else "gave no reply"} in ${"%.0f".format(ms)} ms" +
+                            (if (raw != null) m.lastRate?.label()?.let { ", $it" } ?: "" else "") +
+                            (if (m is app.bharosa.model.CloudEngine) " (over the internet)" else "")).joinToString(" · "))
                 } finally { modelAnswers.remove(said) }
             }
         }.start()
@@ -746,12 +1163,15 @@ class MainActivity : Activity() {
             menu.add(0, MENU_PERMISSIONS, 1, say(UiWords.PERMISSIONS)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             menu.add(0, MENU_LANGUAGES, 2, say(UiWords.LANGUAGES)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             menu.add(0, MENU_MODEL, 3, say(UiWords.MODEL)).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
+            menu.add(0, MENU_READ_MESSAGES, 4, say(if (app.bharosa.notify.MessageReader.enabled(this@MainActivity)) READ_MESSAGES_OFF else READ_MESSAGES_ON))
+                .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_DETAILS -> { toggleDetails(); true }
                     MENU_PERMISSIONS -> { showFirstRun(); true }
                     MENU_LANGUAGES -> { showLanguages(); true }
                     MENU_MODEL -> { showModel(); true }
+                    MENU_READ_MESSAGES -> { toggleReadMessages(); true }
                     else -> false
                 }
             }
@@ -770,8 +1190,29 @@ class MainActivity : Activity() {
         }
         col.addView(langs, k.matchWrap())
 
-        // What Bharosa is saying, large, for people who can't hear it well.
+        // The mic: the one big action, a glowing orb at the top of the screen.
+        val mic = k.orb(twoLine(UiWords.SPEAK)) { mic() }.apply {
+            textSize = if (lang == Lang.EN) 26f else 21f
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, android.R.drawable.ic_btn_speak_now, 0, 0)
+            compoundDrawablePadding = k.dp(4)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(k.onPrimary)
+            contentDescription = say(UiWords.SPEAK)
+        }
+        col.addView(mic, (mic.layoutParams as LinearLayout.LayoutParams).apply { topMargin = k.dp(20) })
+        // Hold to talk (20 Dec): hold the orb and let go to send; a tap still listens, a tap while listening stops.
+        app.bharosa.voice.HoldToTalkTouch.attach(mic, app.bharosa.voice.HoldToTalkTouch(
+            listening = { micOpen },
+            speaking = { voices.output.speaking || reader.playing },
+            onHush = { voices.output.stop(); if (reader.playing) reader.pause() },
+            onStart = { mic() },
+            onSend = { voices.input.finish() },
+            onStop = { micStop() },
+            onHolding = { h -> if (h) caption.text = LET_GO.get(lang.tag) },
+        ))
+
+        // What Bharosa is saying, large, for people who can't hear it well: a speech bubble under the orb.
         val talk = k.card(k.card, 20)
+        talk.addView(k.eyebrow("Bharosa").apply { setPadding(0, 0, 0, k.dp(6)); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
         caption = k.text(say(UiWords.PROMPT), 26f, bold = true, color = k.onContainer).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
@@ -783,22 +1224,20 @@ class MainActivity : Activity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         talk.addView(hint)
-        col.addView(talk, k.matchWrap(16))
+        col.addView(talk, k.matchWrap(20))
+
+        // After a scam or AI check: ask a trusted person (20 Dec). Hidden until there is a check to ask about.
+        val ask = k.row().apply { visibility = if (freshCheck() != null) View.VISIBLE else View.GONE }
+        ask.addView(k.button(twoLine(ASK_FIRST), Kit.Style.TONAL, 19f) { askTrustedButton(first = true) }, k.weight(12))
+        ask.addView(k.button(twoLine(ASK_ELSE), Kit.Style.OUTLINED, 19f) { askTrustedButton(first = false) }, k.weight(0))
+        trustedRow = ask
+        col.addView(ask, k.matchWrap(12))
 
         // Yes and No, right under the question while Bharosa asks.
         yesNo = k.row().apply { visibility = View.GONE }
         yesNo.addView(k.button(twoLine(UiWords.YES), Kit.Style.FILLED, 26f, fill = k.yes) { deliver(Reply.Tapped(Confirm.Answer.YES)) }, k.weight(12, 104))
         yesNo.addView(k.button(twoLine(UiWords.NO), Kit.Style.FILLED, 26f, fill = k.no) { deliver(Reply.Tapped(Confirm.Answer.NO)) }, k.weight(0, 104))
         col.addView(yesNo, k.matchWrap(12))
-
-        // The mic: the one big action.
-        val mic = k.button(twoLine(UiWords.SPEAK), Kit.Style.FILLED, 28f) { mic() }.apply {
-            setCompoundDrawablesRelativeWithIntrinsicBounds(android.R.drawable.ic_btn_speak_now, 0, 0, 0)
-            compoundDrawablePadding = k.dp(12)
-            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(k.onPrimary)
-            contentDescription = say(UiWords.SPEAK)
-        }
-        col.addView(mic, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, k.dp(128)).apply { topMargin = k.dp(16) })
 
         // Or type it.
         val typeRow = k.row()
@@ -807,7 +1246,7 @@ class MainActivity : Activity() {
             setTextColor(k.onSurface); setHintTextColor(k.muted)
             minHeight = k.dp(64)
             setPadding(k.dp(16), k.dp(12), k.dp(16), k.dp(12))
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(k.card); cornerRadius = k.dp(20).toFloat(); setStroke(k.dp(1), k.outline) }
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(k.card); cornerRadius = k.dp(32).toFloat(); setStroke(k.dp(1), k.outline) }
             // Should-fix 8: a hardware Enter (scrcpy) arrives as key down and key up; send once, on down.
             setOnEditorActionListener { _, actionId, event ->
                 val key = when {
@@ -831,7 +1270,10 @@ class MainActivity : Activity() {
         for ((id, label) in Recipes.labels) {
             val tile = k.button(twoLine(label), Kit.Style.TONAL, 19f) { flow.tapped(id, BigButtons.slots(id)) }.apply {
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                minHeight = k.dp(96); minimumHeight = k.dp(96)
+                minHeight = k.dp(104); minimumHeight = k.dp(104)
+                // A cyan dot on a fix for the phone, a violet one on an everyday task.
+                setCompoundDrawablesRelativeWithIntrinsicBounds(k.dot(if (id.kind == RecipeId.Kind.FIX) k.cyan else k.violet), null, null, null)
+                compoundDrawablePadding = k.dp(12)
             }
             val lp = android.widget.GridLayout.LayoutParams(
                 android.widget.GridLayout.spec(n / 2), android.widget.GridLayout.spec(n % 2, 1f)).apply {
@@ -862,7 +1304,7 @@ class MainActivity : Activity() {
         details.addView(k.text("Step readout", 16f, bold = true).apply { setPadding(0, k.dp(12), 0, k.dp(4)) })
         readout = TextView(this).apply {
             typeface = Typeface.MONOSPACE; textSize = 12f
-            setBackgroundColor(Color.rgb(20, 20, 20)); setTextColor(Color.rgb(170, 255, 170))
+            setBackgroundColor(Color.rgb(4, 5, 8)); setTextColor(Color.rgb(124, 245, 196))
             setPadding(k.dp(8), k.dp(8), k.dp(8), k.dp(8)); setTextIsSelectable(true)
         }
         details.addView(readout)
@@ -891,6 +1333,7 @@ class MainActivity : Activity() {
         lang = l
         getSharedPreferences("ui", MODE_PRIVATE).edit().putString("lang", l.tag).apply()
         app.bharosa.access.BharosaAccess.lang = l.tag
+        app.bharosa.entry.BharosaWidget.refresh(this)   // the home-screen widget's words follow the language
         voices.input.prepare(l)          // load the speech model for this language early, if there is one
         readEngine()
         redrawHome()
@@ -901,6 +1344,18 @@ class MainActivity : Activity() {
     companion object {
         /** The longest the model may take on one sentence before the keywords pick alone. */
         const val MODEL_WAIT_MS = 6_000L
+        private val CLOUD_ON = app.bharosa.core.flow.Words(
+            "Cloud AI is on. Your requests go over the internet to Google Gemini. Bharosa still asks before changing anything.",
+            "क्लाउड AI चालू है। आपके अनुरोध इंटरनेट से Google Gemini तक जाते हैं। कुछ भी बदलने से पहले भरोसा अब भी पूछता है।",     // needs native check
+            "క్లౌడ్ AI ఆన్‌లో ఉంది. మీ అభ్యర్థనలు ఇంటర్నెట్ ద్వారా Google Gemini కి వెళ్తాయి. ఏదైనా మార్చే ముందు భరోసా ఇప్పటికీ అడుగుతుంది.")  // needs native check
+        private val CLOUD_WHY = app.bharosa.core.flow.Words(
+            "Cloud AI: with no model file on the phone, Bharosa can use Google Gemini over the internet. The scam check never uses it.",
+            "क्लाउड AI: फ़ोन पर मॉडल फ़ाइल न हो तो भरोसा इंटरनेट से Google Gemini इस्तेमाल कर सकता है। धोखे की जाँच इसे कभी इस्तेमाल नहीं करती।", // needs native check
+            "క్లౌడ్ AI: ఫోన్‌లో మోడల్ ఫైల్ లేకపోతే భరోసా ఇంటర్నెట్ ద్వారా Google Gemini వాడగలదు. మోసం తనిఖీ దాన్ని ఎప్పుడూ వాడదు.")     // needs native check
+        private val CLOUD_TURN_OFF = app.bharosa.core.flow.Words("Turn cloud AI off", "क्लाउड AI बंद करें", "క్లౌడ్ AI ఆపండి")   // needs native check
+        private val CLOUD_TURN_ON = app.bharosa.core.flow.Words("Turn cloud AI on (uses internet)", "क्लाउड AI चालू करें (इंटरनेट)", "క్లౌడ్ AI ఆన్ చేయండి (ఇంటర్నెట్)") // needs native check
+        /** A shared picture is read up to this size for its AI labels (they sit near the start). */
+        private const val MAX_PHOTO_BYTES = 24 * 1024 * 1024
         /** Shown while the model reads the sentence (Hindi and Telugu need a native check, like the other lines). */
         private val THINKING = app.bharosa.core.flow.Words("One moment…", "एक पल…", "ఒక్క క్షణం…")
         private const val REQ_MIC = 1
@@ -921,5 +1376,24 @@ class MainActivity : Activity() {
         private const val MENU_LANGUAGES = 3
         private const val MENU_MODEL = 4
         private const val REQ_PICK_MODEL = 41
+        private const val MENU_READ_MESSAGES = 5
+        /** A shared picture up to this size is kept in memory to send to a trusted person. */
+        private const val MAX_ASK_PHOTO_BYTES = 8 * 1024 * 1024
+        // 20 Dec lines. Hindi and Telugu need a native check, like the others.
+        private val STOPPED = app.bharosa.core.flow.Words("Stopped.", "रोक दिया।", "ఆపేశాను.")                                 // needs native check
+        private val LET_GO = app.bharosa.core.flow.Words("Listening. Let go when you're done.", "सुन रहा हूँ। बोलकर छोड़ दीजिए।", "వింటున్నాను. చెప్పాక వదలండి.") // needs native check
+        private val READING = app.bharosa.core.flow.Words("Reading it aloud. Say stop to stop.", "पढ़कर सुना रहा हूँ। रोकने के लिए 'रुको' कहिए।",
+            "చదివి వినిపిస్తున్నాను. ఆపాలంటే 'ఆపు' అనండి.")                                                                // needs native check
+        private val CODE_HIDDEN = app.bharosa.core.flow.Words("a code", "एक कोड", "ఒక కోడ్")
+        private val ASK_FIRST = Say("Ask someone I trust", "भरोसेमंद से पूछो", "నమ్మినవారిని అడుగు")                       // needs native check
+        private val ASK_ELSE = Say("Ask someone else", "किसी और से पूछो", "ఇంకొకరిని అడుగు")                              // needs native check
+        private val READ_MESSAGES_ON = Say("Read my messages aloud", "मेरे संदेश पढ़कर सुनाओ", "నా సందేశాలు చదివి వినిపించు") // needs native check
+        private val READ_MESSAGES_OFF = Say("Stop reading my messages", "संदेश पढ़ना बंद करो", "సందేశాలు చదవడం ఆపు")         // needs native check
+        private val READ_MESSAGES_STOPPED = app.bharosa.core.flow.Words("I won't read your messages aloud any more.",
+            "अब मैं आपके संदेश नहीं पढ़ूँगा।", "ఇక మీ సందేశాలు చదవను.")                                                     // needs native check
+        private val READ_MESSAGES_ACCESS = app.bharosa.core.flow.Words(
+            "One more step: on the next page, turn on Bharosa so it can see new messages.",
+            "एक कदम और: अगले पेज पर भरोसा चालू कीजिए ताकि वह नए संदेश देख सके।",
+            "ఇంకో అడుగు: తర్వాతి పేజీలో భరోసాను ఆన్ చేయండి, అప్పుడు కొత్త సందేశాలు చూడగలదు.")                            // needs native check
     }
 }

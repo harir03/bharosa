@@ -26,10 +26,11 @@ object Readout {
 
     /**
      * The header line judges read on the mirrored screen. "Bharosa network
-     * calls" is a constant 0 and says only what is true: Bharosa has no
-     * INTERNET permission, so it cannot make one. It does not claim the
-     * phone's own speech service stays offline; [VoiceClaims] says that per
-     * request (review B4).
+     * calls" is [netCalls], the cloud AI's requests since the app started
+     * ([NetCalls]; the cloud AI is Bharosa's only network use since 20 Dec),
+     * with whether the cloud AI is on now ([VoiceClaims.network]). It is 0 only
+     * while nothing was sent. It does not claim the phone's own speech service
+     * stays offline; [VoiceClaims] says that per request (review B4).
      */
     fun header(
         thermalStatus: Int?,
@@ -38,14 +39,21 @@ object Readout {
         lastTotalMs: Double?,
         liveMs: Double?,
         ram: Ram? = null,
+        /** The model's last reply speed, when a model answered (TokenRate.label: "18.4 tok/s (estimate)"). */
+        rate: app.bharosa.core.model.TokenRate? = null,
+        /** Bharosa's network calls since the app started ([NetCalls.total]). */
+        netCalls: Int = 0,
+        /** The cloud AI is on now. */
+        cloudOn: Boolean = false,
     ): String = buildString {
-        append(VoiceClaims.NETWORK)
+        append(VoiceClaims.network(netCalls, cloudOn))
         append("  ·  Heat: ").append(thermalStatus?.let { Meter.thermalName(it) } ?: "?")
         batteryTempC?.let { append(String.format(Locale.US, " (%.1f °C)", it)) }
         append("  ·  Battery: ").append(batteryPct?.let { "$it%" } ?: "?")
         append("  ·  Last request: ").append(lastTotalMs?.let { millis(it) } ?: "—")
         if (liveMs != null) append("  ·  Now: ").append(millis(liveMs))
         ram?.let { append("  ·  ").append(ram(it)) }
+        rate?.label()?.let { append("  ·  Model: ").append(it) }
     }
 
     /**

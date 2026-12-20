@@ -7,7 +7,8 @@ package app.bharosa.core
  *
  * Rungs built today: MODEL (Gemma 4 E2B, core/model/Gemma.kt ModelPicker;
  * the app runs the model) and KEYWORDS (KeywordPicker below). EMBEDDING
- * (multilingual-e5-small, issue #8 default) is not built.
+ * (core/embed/EmbeddingPicker.kt, 20 Dec) is in the ladder only when the
+ * phone has ONNX Runtime and a sentence model (app/embed/EmbedEngine.kt).
  */
 
 /** A picker that can also return several requests heard in one sentence. */

@@ -6,7 +6,7 @@ This repository is public, so this file holds no email address, phone number, pa
 
 ## 1. What Bharosa is
 
-An Android helper for older people who speak Telugu, Hindi or English. They say what is wrong ("WhatsApp messages aren't coming", "calls don't ring") and Bharosa finds the cause on the phone, says the fix, waits for a spoken or tapped yes, does it, and checks it worked. It runs on the phone with no internet permission. Entry for the iQOO Builders Cup, India edition (Reskilll), Smart Living track.
+An Android helper for older people who speak Telugu, Hindi or English. They say what is wrong ("WhatsApp messages aren't coming", "calls don't ring") and Bharosa finds the cause on the phone, says the fix, waits for a spoken or tapped yes, does it, and checks it worked. It runs on the phone; its one internet use is the labelled cloud AI (Hari's call, 20 Dec), which answers when no model file is on the phone, is on by default, can be turned off in Settings, and is never used by the scam check. Entry for the iQOO Builders Cup, India edition (Reskilll), Smart Living track.
 
 ## 2. How the work went (summary of the conversation)
 
@@ -38,26 +38,31 @@ An Android helper for older people who speak Telugu, Hindi or English. They say 
 | 20 Dec | An issue for "is what's on the screen a scam or fake" | Issue #17, not built |
 | 20 Dec | A scratch pad, then this handbook | `docs/SCRATCHPAD.md`, this file |
 | 20 Dec | When something looks impossible, find another route first | Standing rule. It got Gemma into the cloud APK through LiteRT-LM's C library |
+| 20 Dec | Remake the app: more fixes and tasks, every way in, guide and onboarding, safety helpers, a new UI | `build/remake` (five parts merged, then `remake/route`): 11 more recipes, embedding rung, side-key sheet, widget, headset button, trusted people, reading aloud, activity list, onboarding controller, a Compose UI that is the Gradle build's launcher (the no-SDK APK keeps the old screen) |
 
 Decisions along the way:
 - Fix the phone first, everyday tasks second. No earlier winner repaired the phone itself.
 - Every change waits for a yes. Only Undo, within 30 minutes, acts without one.
-- No internet permission. Payments, OTPs, passwords and the lock screen are refused.
+- Internet only for the labelled cloud AI (since 20 Dec; on by default, off in Settings, never for the scam check). Payments, OTPs, passwords and the lock screen are refused.
 - Gemma 4 E2B replaces Qwen3. Keywords and big buttons always work without the model.
 - Kev decision models dropped for Round 2: English only, no Android build.
 
 ## 3. What the app does now
 
-The full list with the test status of each item is in `docs/FEATURE_CHECKLIST.md` (26 tested here, 62 built but checkable only on a phone, 12 not built, 20 claims or plans). In short:
+The full list with the test status of each item is in `docs/FEATURE_CHECKLIST.md` (39 tested here, 75 built but checkable only on a phone, 11 not built, 20 claims or plans). In short:
 
-- **Fixes, each after a yes:** calls not ringing, an app's messages not coming, messages late (battery page), internet not working (airplane mode, Data Saver, no network, slow 2G-only network), text too small, screen too dark, phone full.
-- **Everyday tasks:** torch, alarm and daily medicine alarm, volume, doctor's visit in the calendar (read back), route to a place, "what time on Friday?" (asks only what's missing), two tasks in one sentence.
+- **Fixes, each after a yes:** calls not ringing, an app's messages not coming, messages late (battery page), internet not working (airplane mode, Data Saver, no network, slow 2G-only network), text too small, screen too dark, phone full; since the 20 Dec remake also Bluetooth earphones, Wi-Fi, mic or camera blocked for an app, auto-rotate, keyboard language.
+- **Everyday tasks:** torch, alarm and daily medicine alarm, volume, doctor's visit in the calendar (read back), route to a place, "what time on Friday?" (asks only what's missing), two tasks in one sentence; since the remake also timer, reminder, open an app, call a family member (the dialer opens, the person presses call), today's calendar.
+- **Checks (20 Dec):** share a message to have it scam-checked, a picture for AI labels, or ask "is this a scam?" about the screen behind the side key. Read on the phone; the model can only add a warning.
+- **Helpers (remake):** trusted people (the message is prepared, the person presses Send), reading long text and WhatsApp/SMS messages aloud (off by default, never codes or bank alerts), stop by voice, hold to talk, listening chimes, today's activity with Undo.
+- **Model ladder:** Gemma 4 E2B on the phone, an optional labelled cloud AI, an embedding rung (ONNX, not shipped in the APK yet), keywords, big buttons.
 - **In other apps:** a task done one step at a time, a yes before every step. Gemma proposes the steps; with no model it opens an app and searches in it. Payment and bank apps are only opened.
 - **Guided mode:** ring, gliding pointer and spoken step where Bharosa may not press.
 - **Explain:** "what is on this screen?" walks the page; "what should I do here?" with the camera (needs the model).
 - **Voice:** Telugu, Hindi and English, saved; problems said on screen; voice-typing fallback.
-- **Setting up:** 8-step onboarding; Languages screen with downloads; Gemma model screen (get the file in the browser, then pick it).
-- **Ways in:** launcher, side key as the digital assistant, Quick Settings tile, floating mic.
+- **Setting up:** 8-step onboarding; Languages screen with downloads; Gemma model screen (get the file in the browser, then pick it). Since the remake the onboarding opens each page, points (never presses) at Allow and moves on when granted.
+- **Ways in:** launcher, side key (a sheet that listens and reads the screen behind it), Quick Settings tile, floating mic with voice bars, home-screen widget with three shortcuts, headset button, Share and Share > Read aloud. Each opens the build's own main screen (`Entry.home`).
+- **Two screens, one per build:** the Gradle build launches the new Compose UI (`app/src/compose`, black-and-white blueprint); the no-SDK APK still launches the old screen.
 - **Look:** quiet blueprint (blue, white ink, cyan labels, drafting grid), big text, captions, a Details card with the live meter and the step readout.
 
 ## 4. Links
@@ -104,7 +109,7 @@ Reference repositories are kept as shallow submodules under `third_party/` (see 
 
 ## 7. Build and run
 
-**Cloud route (no Android SDK, no Google Maven):** `tools/apk-nosdk/build.sh [keystore]`. It uses Ubuntu's aapt2, dx, zipalign and apksigner and Robolectric's Android jars from Maven Central, fetches the LiteRT-LM C library and JNA by checksum, and fails if the INTERNET permission is in the APK. Keep using the same debug key, or updates won't install over the old app. The key is kept outside the repo.
+**Cloud route (no Android SDK, no Google Maven):** `tools/apk-nosdk/build.sh [keystore]`. It uses Ubuntu's aapt2, dx, zipalign and apksigner and Robolectric's Android jars from Maven Central, fetches the LiteRT-LM C library and JNA by checksum, and fails if the INTERNET permission is missing from the APK (the cloud AI needs it since 20 Dec). Keep using the same debug key, or updates won't install over the old app. The key is kept outside the repo.
 
 **Laptop route (Gradle, the real build):** in `android/`, run `.\gradlew.bat :core:test :app:assembleDebug` (see `android/README.md`). This build includes the Kotlin Gemma engine.
 

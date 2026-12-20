@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget picker preview for launchers before Android 12 (newer ones show the layout itself). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/widget_bg" android:width="250dp" android:height="180dp" />
+    <item android:width="64dp" android:height="64dp" android:top="20dp" android:left="20dp" android:drawable="@drawable/widget_mic_bg" />
+    <item android:width="40dp" android:height="40dp" android:top="32dp" android:left="32dp" android:drawable="@drawable/widget_mic" />
+    <item android:width="66dp" android:height="52dp" android:top="112dp" android:left="12dp" android:drawable="@drawable/widget_btn" />
+    <item android:width="66dp" android:height="52dp" android:top="112dp" android:left="92dp" android:drawable="@drawable/widget_btn" />
+    <item android:width="66dp" android:height="52dp" android:top="112dp" android:left="172dp" android:drawable="@drawable/widget_btn" />
+</layer-list>

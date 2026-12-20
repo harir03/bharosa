@@ -26,6 +26,14 @@ object Guard {
         "com.android.systemui",
     )
 
+    /**
+     * Android's runtime permission dialog. Bharosa never presses anything in
+     * it, but during onboarding, after the person tapped Allow in Bharosa,
+     * the guide may point at the dialog's own Allow button
+     * ([refuse] with pointInPermissionDialog). Installers and system UI stay refused.
+     */
+    val PERMISSION_DIALOG_PACKAGES = setOf("com.android.permissioncontroller", "com.google.android.permissioncontroller")
+
     /** android.text.InputType class|variation of password fields: text password, visible, web, number password. */
     private val SENSITIVE_INPUT = setOf(0x81, 0x91, 0xe1, 0x12)
     fun sensitiveInput(type: Int) = (type and 0xfff) in SENSITIVE_INPUT
@@ -65,12 +73,16 @@ object Guard {
         return enPrivate.any { it.containsMatchIn(l) } || PRIVATE_INDIC.any { it in label }
     }
 
-    /** Null when the screen may be acted on; otherwise the first reason it may not. */
-    fun refuse(s: Screen): Refusal? = when {
+    /**
+     * Null when the screen may be acted on; otherwise the first reason it may not.
+     * [pointInPermissionDialog] lets the guide (which only points) read the
+     * runtime permission dialog; every other rule still holds, and the tap job never passes it.
+     */
+    fun refuse(s: Screen, pointInPermissionDialog: Boolean = false): Refusal? = when {
         s.locked -> Refusal.LOCKED
         !s.screenOn -> Refusal.SCREEN_OFF
         s.pkg == OWN_PACKAGE -> Refusal.OWN_APP
-        s.pkg in BLOCKED_PACKAGES -> Refusal.BLOCKED_APP
+        s.pkg in BLOCKED_PACKAGES && !(pointInPermissionDialog && s.pkg in PERMISSION_DIALOG_PACKAGES) -> Refusal.BLOCKED_APP
         s.window != WindowKind.APP -> Refusal.NOT_AN_APP_WINDOW
         s.nodes.any { it.visible && (it.password || (it.editable && sensitiveInput(it.inputType))) } -> Refusal.PASSWORD_FIELD
         s.nodes.any { it.visible && private(it.label) } -> Refusal.PRIVATE_SCREEN

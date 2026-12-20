@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A plain white microphone (on the blue circle), drawn for Bharosa: a capsule, a cup and a stand. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFF" android:pathData="M9,5 A3,3 0 0 1 15,5 L15,11 A3,3 0 0 1 9,11 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M6,11 A6,6 0 0 0 18,11 M12,17 L12,21 M9,21 L15,21" />
+</vector>

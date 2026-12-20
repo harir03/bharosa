@@ -28,13 +28,82 @@ sealed class Found {
 object Finder {
     private const val MAX_CLIMB = 3
 
-    private fun norm(s: String) = s.lowercase().replace(Regex("\\s+"), " ").trim()
+    private val ZERO_WIDTH = Regex("[\\u200B-\\u200F\\u2060\\uFEFF\\u00AD]")
+    /** Punctuation that makers add or drop ("Do not disturb." / "Do Not Disturb", "Wi‑Fi" / "Wi-Fi"); letters, marks and digits stay. */
+    private val PUNCT = Regex("[\\p{P}\\p{S}&&[^&+]]")
+
+    /**
+     * Lower case, one space, Unicode NFKC, no zero-width joiners (Telugu and
+     * Hindi labels often differ only in those), no punctuation, "&" as "and".
+     */
+    internal fun norm(s: String): String {
+        val n = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC)
+        return n.lowercase().replace(ZERO_WIDTH, "").replace("&", " and ").replace(PUNCT, " ").replace(Regex("\\s+"), " ").trim()
+    }
 
     /** Exact label, or the label starting with the wanted words ("Show notifications" in "Show notifications On"). */
     fun labelMatches(label: String, wanted: List<String>): Boolean {
         val l = norm(label)
         if (l.isEmpty()) return false
-        return wanted.any { w -> val n = norm(w); n.isNotEmpty() && (l == n || l.startsWith("$n ") || l.startsWith("$n,")) }
+        return wanted.any { w -> val n = norm(w); n.isNotEmpty() && (l == n || l.startsWith("$n ")) }
+    }
+
+    /** The whole label and nothing more: a dialog's "Allow" button, never the "Allow Do Not Disturb" row. */
+    fun wholeMatches(label: String, wanted: List<String>): Boolean {
+        val l = norm(label)
+        return l.isNotEmpty() && wanted.any { norm(it) == l }
+    }
+
+    private val STOP = setOf("the", "a", "an", "for", "of", "to", "on", "in", "and", "app", "apps")
+
+    private fun words(s: String) = norm(s).split(' ').filter { it.isNotEmpty() && it !in STOP }.toSet()
+
+    /** Edits to turn [a] into [b], stopping early past [max]. */
+    internal fun distance(a: String, b: String, max: Int): Int {
+        if (kotlin.math.abs(a.length - b.length) > max) return max + 1
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1); cur[0] = i
+            var best = cur[0]
+            for (j in 1..b.length) {
+                cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+                best = minOf(best, cur[j])
+            }
+            if (best > max) return max + 1
+            prev = cur
+        }
+        return prev[b.length]
+    }
+
+    /**
+     * The guide's second try, only when no label matched exactly: makers word
+     * the same switch differently ("Allow notifications" / "Allow notifications
+     * from WhatsApp" / "Notifications allowed"), and our Hindi, Telugu and
+     * OriginOS labels are guesses. Three ways, each on its own:
+     * - every word of the wanted label is in the row's label, in any order
+     *   (wanted needs 2+ words, or one word of 6+ letters, and the row at most
+     *   4 extra words, so "On" never matches a long sentence);
+     * - one or two letters off ("Do not disturbe", a font's ligature), for
+     *   labels of 6+ letters (2 off only from 12+);
+     * - the row's label sits inside a short wanted label ("Notifications" for
+     *   wanted "App notifications"), only when it has 2+ words or 8+ letters.
+     * The guide only points, never presses, so it may use these; the tap job never does.
+     */
+    fun looseMatches(label: String, wanted: List<String>): Boolean {
+        val l = norm(label)
+        if (l.isEmpty()) return false
+        val lw = words(label)
+        return wanted.any { w ->
+            val n = norm(w)
+            val ww = words(w)
+            if (n.isEmpty() || ww.isEmpty()) return@any false
+            val bigEnough = ww.size >= 2 || n.length >= 6
+            val allWords = bigEnough && lw.containsAll(ww) && lw.size - ww.size <= 4
+            val max = if (n.length >= 12) 2 else if (n.length >= 6) 1 else 0
+            val typo = max > 0 && distance(l, n, max) <= max
+            val inside = (lw.size >= 2 || l.length >= 8) && n.contains(l) && n.length - l.length <= 12
+            allWords || typo || inside
+        }
     }
 
     /** Clickable node for i: itself or a parent up to 3 levels up. */
@@ -60,9 +129,12 @@ object Finder {
      * The guard first, then the label. Two different rows with the label is a
      * miss (never guess); the same row reached twice (text and its switch) is one.
      */
-    fun find(s: Screen, wanted: List<String>, allowed: List<String> = emptyList()): Found {
-        Guard.refuse(s)?.let { return Found.Refused(it) }
-        val hits = s.nodes.indices.filter { s.nodes[it].visible && labelMatches(s.nodes[it].label, wanted) }
+    fun find(s: Screen, wanted: List<String>, allowed: List<String> = emptyList(), loose: Boolean = false,
+             pointInPermissionDialog: Boolean = false, whole: Boolean = false): Found {
+        Guard.refuse(s, pointInPermissionDialog)?.let { return Found.Refused(it) }
+        val exact = s.nodes.indices.filter { s.nodes[it].visible && (if (whole) wholeMatches(s.nodes[it].label, wanted) else labelMatches(s.nodes[it].label, wanted)) }
+        val hits = if (exact.isNotEmpty() || !loose || whole) exact
+            else s.nodes.indices.filter { s.nodes[it].visible && !s.nodes[it].editable && looseMatches(s.nodes[it].label, wanted) }
         if (hits.isEmpty()) return Found.Missed(Miss.NOT_FOUND)
         val rows = hits.mapNotNull { h -> clickable(s, h)?.let { h to it } }.distinctBy { it.second }
         if (rows.isEmpty()) return Found.Missed(Miss.NOT_FOUND)

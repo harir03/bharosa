@@ -1,5 +1,4 @@
-// Not run on the cloud computer: Robolectric needs androidx.test from Google's Maven,
-// which is blocked there. Run on the laptop: ./gradlew :app:testDebugUnitTest
+// Run with the Android SDK: ./gradlew :app:testDebugUnitTest (first run 20 Dec, cloud computer).
 package app.bharosa.voice
 
 import app.bharosa.Lang
@@ -16,7 +15,7 @@ import org.robolectric.annotation.Config
 
 /** The selector falls back to Android's recognizer, with a reason, until sherpa has everything it needs. */
 @RunWith(RobolectricTestRunner::class)
-@Config(manifest = Config.NONE, sdk = [35])
+@Config(manifest = Config.NONE, sdk = [36])
 class VoicesTest {
     private val ctx = RuntimeEnvironment.getApplication()
     private val lines = mutableListOf<String>()
