@@ -133,8 +133,11 @@ Five links, from the team lead's portal, by Sun 20 Dec, 23:59 IST (internal targ
 - Demo video and team video: Hari records them.
 - Team names on the slide and a contact address on the site.
 - A native check of every Hindi and Telugu line marked "needs native check".
-- `main` still carries the old commit history; cleaning it needs a force-push to `main`, which waits for Hari's yes.
+- `main` still carries the old commit history with the reference names (and since 20 Dec so does `build/prototype-1`, which now follows `main`); cleaning it needs a force-push to `main`, which waits for Hari's yes.
 - Whether to make a GitHub release with the APK (a public post, so Hari decides).
-- The laptop clone needs a fresh clone, or a reset to `origin/build/prototype-1`, after the history rewrite.
 - Issues #2 to #12 (tool decisions) are still open; #17 (scam check) is an idea for later.
 - Another cup entry is also named Bharosa; the rename question is still with Hari.
+
+## 10. Next steps
+
+The goals left open when the work stopped on 20 Dec, with where each one's partial work is, are listed in `docs/SCRATCHPAD.md` under "Next steps": Hindi and English only, permissions first, Gemma inside the APK, the Hindi and English fallback picker (multilingual-e5-small), and bringing every doc, the deck, the site and both APKs up to date. The cloud fallback over the Gemini API is done on `main`.
